@@ -56,3 +56,5 @@ uv run --locked python examples/onboarding/main.py --token-env AURORA_API_TOKEN 
 开发服务器可读取根目录环境文件中的 AURORA_API_TOKEN 和可选 AURORA_API_URL，通过本机同源接口提供运行期连接默认值；生产构建和 preview 保持手动连接。令牌不写浏览器存储或静态构建。
 
 Panel 提供实例选择、交流与只读状态。Enter 发送、Shift+Enter 换行，输入法选词不会误发送。可发送图片、PDF 和 UTF-8 文本文件，每条最多 8 个、合计 10 MiB；实际模型能力决定能否处理。附件草稿只在页面内存，发送后内容进入后端历史和快照。模型思考独立折叠展示。
+
+单独安装命令行包时，本地命令使用 `aurora-cli`；`serve` 和 `--connect` 需要 `aurora-cli[api]`。项目统一安装已包含 API 依赖。

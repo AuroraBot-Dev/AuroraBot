@@ -50,3 +50,29 @@ assembly_file = "assembly.toml"
 日常修改集中在[模型](./models.md)、[工具](./tools.md)、[上下文](./context.md)和[记忆](./memory.md)。增加一项能力需要选择包含它的组合；仅新增参数文件不会启用能力。
 
 TUI 可编辑后端明确开放的业务 TOML，详见[界面指南](./clients.md#编辑配置)。完整装配、环境文件和数据目录仍在本机管理。跨基线升级前保留备份，并按对应版本说明建立配置。
+
+## 查看插件与装配关系
+
+查看当前环境已安装的插件及其能力说明：
+
+```sh
+uv run --locked aurora plugin list
+uv run --locked aurora plugin show aurora_agent.react --format json
+```
+
+检查数据目录选择的装配文件：
+
+```sh
+uv run --locked aurora --data-dir build/onboarding assembly plan --format json
+uv run --locked aurora --data-dir build/onboarding assembly plan --format mermaid
+```
+
+计划查询不启动模型、工具或后台来源。输出包含实例、状态地址、资源引用、连接与生命周期依赖；工具集合保留待展开规则。缺少所选插件的安装目录时会报错。
+
+需要查看启动后实际展开的工具成员和连接时，在后端停止后执行：
+
+```sh
+uv run --locked aurora --data-dir build/onboarding assembly graph --format json
+```
+
+该命令会正常启动所选宿主、导出实际图，然后关闭并落盘。它会连接配置中的外部服务、启动后台来源，需要独占数据目录；不能通过它查询另一个正在运行的后端。两个装配命令都支持 text、json、mermaid，默认输出 text。

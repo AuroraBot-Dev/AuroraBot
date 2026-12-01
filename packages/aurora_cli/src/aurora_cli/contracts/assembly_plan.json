@@ -1,0 +1,10 @@
+{
+  "help": "查看所选文件的静态装配计划，不启动资源；--format 支持 text/json/mermaid",
+  "runtime": false,
+  "arguments": [
+    {
+      "name": "format",
+      "option": true
+    }
+  ]
+}

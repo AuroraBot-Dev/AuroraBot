@@ -63,7 +63,11 @@ class Host:
     def mount(self, components: Iterable[LifecycleComponent]) -> None:
         """程序化应用显式交付已经构造和连接的组件，与文件装配共用生命周期。"""
         self.graph = RuntimeGraph(
-            self.graph.instances, (*self.graph.components, *components), self.graph.connections, self.graph.members
+            self.graph.instances,
+            (*self.graph.components, *components),
+            self.graph.connections,
+            self.graph.members,
+            self.graph.bindings,
         )
 
     async def start(self, *, configure: Callable[[], object] | None = None) -> None:

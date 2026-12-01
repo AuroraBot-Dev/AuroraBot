@@ -1,5 +1,6 @@
 """将 CLI 命令交给应用宿主执行；组件与生命周期由 aurora_host 管理。"""
 
+from dataclasses import replace
 from pathlib import Path
 from typing import cast
 
@@ -31,6 +32,6 @@ async def execute(
                 host.ctx.set(CONFIG, config)
 
         await host.start(configure=configure)
-        return cast(int, await host.run(execute_command, command, context, values))
+        return cast(int, await host.run(execute_command, command, replace(context, host=host), values))
     finally:
         await host.stop()

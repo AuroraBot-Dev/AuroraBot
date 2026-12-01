@@ -4,13 +4,16 @@ from collections.abc import Callable, Mapping
 from copy import deepcopy
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, TextIO
+from typing import TYPE_CHECKING, Any, TextIO
 
 from aurora_core.discovery import Plugin
 from aurora_core.ids import Id
 from aurora_core.registry import DefinitionRegistry, RegistryEntry
 
 from ._meta import COMMANDS, CONFIG, HOST_DEFINITIONS
+
+if TYPE_CHECKING:
+    from aurora_host import AssemblyPlan, Host
 
 __all__ = [
     "COMMANDS",
@@ -49,6 +52,9 @@ class CommandContext:
     output: TextIO
     registry: DefinitionRegistry
     commands: tuple[Command, ...]
+    plan: "AssemblyPlan | None" = None
+    assembly_file: Path | None = None
+    host: "Host | None" = None
 
 
 def command_plugin(

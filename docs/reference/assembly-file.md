@@ -35,4 +35,6 @@ ReAct 的 main 实例调用 infer 槽时执行 model_call。请求与结果使�
 
 ## 查询依据
 
+使用 `aurora --assembly-file PATH assembly plan --format json` 读取静态计划；使用 `aurora --data-dir DATA assembly graph --format mermaid` 正常启动后导出实际图并关闭。资源、成员与生命周期边的含义见[查询参考](public-ids.md)。
+
 [装配 schema 与解析器](../../packages/aurora_host/src/aurora_host/assembly.py)定义完整字段约束；[发行预设](../../packages/aurora_bot/src/aurora_bot/presets/)提供可运行组合；[产品预设回归](../../tests/e2e/test_product_presets.py)验证初始化、资源就绪与关闭。架构关系见[装配与生命周期](../architecture/assembly.md)。

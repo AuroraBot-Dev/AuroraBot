@@ -35,9 +35,9 @@
 
 ## 历史与待定项
 
-[插件能力盘点](archive/2026-11-27/plugin-capability-boundaries.md)和[新基线实施计划](archive/2026-11-27/plugin-new-baseline-plan.md)保留迁移依据。计划中的 W01–W08 已完成；W09 查询命令及最终收口仍按原计划核对。[更早资料](archive/2026-11-09/)保留当时语境。
+[插件能力盘点](archive/2026-11-27/plugin-capability-boundaries.md)和[新基线实施计划](archive/2026-11-27/plugin-new-baseline-plan.md)保留迁移依据。W01–W10 的实现与验收已收口，完成记录见[变更记录](CHAGELOG.md)；历史正文中的拟议接口以当前查询参考为准。[更早资料](archive/2026-11-09/)保留当时语境。
 
-独立 harness、热装配和额外 CLI 图查询仍属后续方向。本文档体系不为规划功能提供使用入口。
+独立 harness、热装配和图编辑器仍属后续方向。本文档体系不为规划功能提供使用入口。
 
 ## 维护边界
 

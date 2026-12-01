@@ -1,11 +1,15 @@
 """版本 2 文件驱动真实 ReAct、模型资源和静态/MCP 工具集合。"""
 
 import asyncio
+import json
 from contextlib import asynccontextmanager
 from copy import deepcopy
+from io import StringIO
 from types import SimpleNamespace
 
 import tomli_w
+from aurora_cli.commands.assembly import graph as export_graph
+from aurora_cli.declarations import CommandContext
 from aurora_control import ExecutionPlug, ExecutionRequest, component_entries
 from aurora_core import Id
 from aurora_core.ctx import StateKey
@@ -119,7 +123,7 @@ def graph():
             },
             "states": {"input": state("member_input"), "output": state("member_output")},
             "depends_on": ["catalog", "executor"],
-            "resources": {}
+            "resources": {"tools": {"instance": reference("clients", "clients")}}
             if name == "static"
             else {"catalog": reference("catalog", "catalog"), "tools": {"clients": reference("clients", "clients")}},
         }
@@ -323,6 +327,27 @@ def test_file_react_swaps_infer_and_expands_mcp_members_with_single_resource_own
                 "static/local",
                 "remote/remote_echo",
             }
+            output = StringIO()
+            context = CommandContext(tmp_path, output, host.registry, (), host=host)
+            export_graph(context, format="json")
+            exported = json.loads(output.getvalue())
+            assert exported["collections"]["remote"] == ["remote/remote_echo"]
+            assert exported["instances"][name + "_call"]["resources"]["chat"] == {
+                "instance": name,
+                "export": "model",
+            }
+            assert any(link["plug"]["instance"] == "remote/remote_echo" for link in exported["connections"])
+            assert "fixture-secret" not in output.getvalue()
+            output.seek(0)
+            output.truncate()
+            export_graph(context, format="text")
+            assert "resource clients → tools.instance" in output.getvalue()
+            output.seek(0)
+            output.truncate()
+            export_graph(context, format="mermaid")
+            assert output.getvalue().startswith("flowchart LR\n")
+            assert "remote/remote_echo" in output.getvalue()
+            assert "tools.instance" in output.getvalue()
             agent = host.graph.instances["react"].instance
             request = ExecutionRequest(name)
             agent.inbox.set(host.ctx, request, [{"id": name, "sequence": 1, "payload": "调用工具"}])

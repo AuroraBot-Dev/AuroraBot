@@ -196,7 +196,11 @@ class AssemblyPlan:
                         priority=connection["priority"],
                     )
                 )
-        return RuntimeGraph(instances, tuple(components), connections, members)
+        bindings = {
+            name: {key: spec[key] for key in ("plugin", "component", "states", "resources")}
+            for name, spec in self.instances.items()
+        }
+        return RuntimeGraph(instances, tuple(components), connections, members, bindings)
 
 
 @dataclass(frozen=True)
@@ -207,6 +211,7 @@ class RuntimeGraph:
     components: tuple[LifecycleComponent, ...]
     connections: list[HookConnection] = field(default_factory=list)
     members: dict[str, Mapping[str, InstanceExport]] = field(default_factory=dict)
+    bindings: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
 
 
 def read_assembly(path: Path) -> AssemblyPlan:
