@@ -61,7 +61,7 @@ uv run --locked python examples/onboarding/main.py --init
 uv run --locked python examples/onboarding/main.py --text "環境を確認し、Aurora の初回起動に不足しているものを教えてください。"
 ```
 
-支援 Bot はこのメッセージを処理して終了します。実際の会話では設定したモデルを呼び出します。継続的な会話、TUI、Panel の接続は[初回起動ガイド](examples/START.md)、正式な Bot の起動は[操作ガイド](docs/operations.md)を参照してください。
+支援 Bot はこのメッセージを処理して終了します。実際の会話では設定したモデルを呼び出します。継続的な会話、TUI、Panel の接続は[初回起動ガイド](examples/START.md)、正式な Bot の起動は[操作ガイド](apps/docsite/guide/operations.md)を参照してください。
 
 ## AIGC
 

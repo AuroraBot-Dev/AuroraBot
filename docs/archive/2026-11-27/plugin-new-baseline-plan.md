@@ -1,8 +1,8 @@
 # 插件体系新基线实施计划
 
-> **实施进度（2026-11-27）。** W01–W08 已完成；W09 的宿主入口与助手装配已随前序工作切换，本轮同步文档，但 CLI 插件目录/装配计划/实际图查询仍待实施。`aurora-meta catalog`、`id list` 和 Python `Host.graph` 已存在，不等同于全部查询入口完成。W10 的分发、安装隔离与检查已在各工作包持续验收，最终收口及审查问题尚未全部完成。本计划保留原决策和工作包完成条件，不能将下文拟议命令当作当前用法。实际行为见[文档索引](INDEX.md)，验收见[变更记录](CHAGELOG.md)。
+> **实施进度（2026-11-27）。** W01–W08 已完成；W09 的宿主入口与助手装配已随前序工作切换，本轮同步文档，但 CLI 插件目录/装配计划/实际图查询仍待实施。`aurora-meta catalog`、`id list` 和 Python `Host.graph` 已存在，不等同于全部查询入口完成。W10 的分发、安装隔离与检查已在各工作包持续验收，最终收口及审查问题尚未全部完成。本计划保留原决策和工作包完成条件，不能将下文拟议命令当作当前用法。实际行为见[文档索引](../../INDEX.md)，验收见[变更记录](../../CHAGELOG.md)。
 
-本计划依据[能力归属与拆分方案](plugin-capability-boundaries.md)和[插件元信息与集中装配方案](aurora-meta-proposal.md)，将包拆分、元信息、实例导出与产品装配作为一次完整的基线切换。代码起点为 `d6217150`，能力清点见 `07ddadd5` 的拆分文档。本文是后续实施清单，本次只新增计划文档。
+本计划依据[能力归属与拆分方案](plugin-capability-boundaries.md)和[插件元信息与集中装配方案](https://github.com/AuroraBot-Dev/AuroraBot/blob/73c5b57a16e97752e9f47d07f81c2740877b7194/docs/aurora-meta-proposal.md)，将包拆分、元信息、实例导出与产品装配作为一次完整的基线切换。代码起点为 `d6217150`，能力清点见 `07ddadd5` 的拆分文档。本文是后续实施清单，本次只新增计划文档。
 
 **直接切换到新基线，不提供旧包、旧入口、旧 ID、旧配置或旧快照的兼容实现。** 开发过程可以小步提交，交付时只有一种声明来源、一种宿主装配入口和一套默认接线。实现以信任开发者为前提，沿用已有执行与资源管理语义，不增加防御性框架。
 
@@ -398,7 +398,7 @@ flowchart TD
 
 ### W01 提取通用工具与中立数据
 
-**改动范围：** [agent/tools.py](https://github.com/AuroraBot-Dev/AuroraBot/blob/d6217150fa40fc72fc7fa580b177705a53eb7398/packages/aurora_agent/src/aurora_agent/tools.py)、[model/contract.py](https://github.com/AuroraBot-Dev/AuroraBot/blob/d6217150fa40fc72fc7fa580b177705a53eb7398/packages/aurora_adapter/src/aurora_adapter/model/contract.py)、[core JSON](../packages/aurora_core/src/aurora_core/json_data.py)、新 `packages/aurora_tools`，以及所有工具消费者。
+**改动范围：** [agent/tools.py](https://github.com/AuroraBot-Dev/AuroraBot/blob/d6217150fa40fc72fc7fa580b177705a53eb7398/packages/aurora_agent/src/aurora_agent/tools.py)、[model/contract.py](https://github.com/AuroraBot-Dev/AuroraBot/blob/d6217150fa40fc72fc7fa580b177705a53eb7398/packages/aurora_adapter/src/aurora_adapter/model/contract.py)、[core JSON](../../../packages/aurora_core/src/aurora_core/json_data.py)、新 `packages/aurora_tools`，以及所有工具消费者。
 
 - 将 JsonValue 归入 core 的 JSON 能力；ToolDefinition、ToolCall 归 tools 中立契约模块。模型消息、MCP、工具执行与 Bot 改为引用同一份类型。
 - 将 ToolSpec、ToolFactory、ToolInstance、ToolExecutor、工具目录、before/after、工具结果与批次数据移到 tools；ReAct 历史解释留在 agent 默认阶段。
@@ -422,20 +422,20 @@ flowchart TD
 
 ### W03 提取生成器并完成真实实例导出
 
-**改动范围：** [core/components.py](../packages/aurora_core/src/aurora_core/components.py)、[core/declarations.py](../packages/aurora_core/src/aurora_core/declarations.py)、[config/build_meta.py](https://github.com/AuroraBot-Dev/AuroraBot/blob/d6217150fa40fc72fc7fa580b177705a53eb7398/packages/aurora_config/build_meta.py)、[构建钩子](../packages/aurora_config/hatch_build.py)、新 `tooling/aurora_meta_build`。
+**改动范围：** [core/components.py](../../../packages/aurora_core/src/aurora_core/components.py)、[core/declarations.py](../../../packages/aurora_core/src/aurora_core/declarations.py)、[config/build_meta.py](https://github.com/AuroraBot-Dev/AuroraBot/blob/d6217150fa40fc72fc7fa580b177705a53eb7398/packages/aurora_config/build_meta.py)、[构建钩子](../../../packages/aurora_config/hatch_build.py)、新 `tooling/aurora_meta_build`。
 
 - 把生成器提取为不依赖运行包的构建工具，加入 workspace 的构建开发依赖；支持多清单、独立符号空间、版本 2 目录和每清单生成模块。
 - 按第 5.1 节补齐 create/export/bind、业务槽与资源显式导出，保留现有 `@plug` 的方法身份语义；core 不导入 control。
 - 清单记录组件状态角色、资源导出/输入名和参数契约；Python 提供实际对象与行为。显式导出缺项在绑定处直接报错，不扫描对象补齐。
 - 用 config 的真实服务和 control 的真实 Serial 组件完成首条方法端口、执行端口两类导出。再用 ModelCall 的资源需求检验 bind，无需构建假的“通用业务插件”。
 - config 清单迁到实现旁，重生成 `_meta.py` 与发行目录；各构建钩子只调用同一生成器，不保留包内生成算法副本。
-- 扩展现有 [元信息契约测试](../tests/contract/test_plugin_metadata.py)，覆盖同发行多插件、真实槽导出、无 SDK 静态读取和 sdist 构建输入；不逐字段堆叠重复测试。
+- 扩展现有 [元信息契约测试](../../../tests/contract/test_plugin_metadata.py)，覆盖同发行多插件、真实槽导出、无 SDK 静态读取和 sdist 构建输入；不逐字段堆叠重复测试。
 
 **完成条件：** 生成、只读核对、静态查询可用于多个发行包；control 的 Slot/Plug 对象经导出后仍可完成状态握手。生成过程不导入模型或 MCP 实现。
 
 ### W04 提取宿主并切换配置入口
 
-**改动范围：** [CLI host](../packages/aurora_cli/src/aurora_cli/host.py)、[CLI 引导](https://github.com/AuroraBot-Dev/AuroraBot/blob/d6217150fa40fc72fc7fa580b177705a53eb7398/packages/aurora_cli/src/aurora_cli/configuration.py)、[config/assembly.py](https://github.com/AuroraBot-Dev/AuroraBot/blob/d6217150fa40fc72fc7fa580b177705a53eb7398/packages/aurora_config/src/aurora_config/assembly.py)、[config/host.py](https://github.com/AuroraBot-Dev/AuroraBot/blob/d6217150fa40fc72fc7fa580b177705a53eb7398/packages/aurora_config/src/aurora_config/host.py)、[ConfigTemplate](../packages/aurora_config/src/aurora_config/templates.py)、新 `packages/aurora_host`。
+**改动范围：** [CLI host](../../../packages/aurora_cli/src/aurora_cli/host.py)、[CLI 引导](https://github.com/AuroraBot-Dev/AuroraBot/blob/d6217150fa40fc72fc7fa580b177705a53eb7398/packages/aurora_cli/src/aurora_cli/configuration.py)、[config/assembly.py](https://github.com/AuroraBot-Dev/AuroraBot/blob/d6217150fa40fc72fc7fa580b177705a53eb7398/packages/aurora_config/src/aurora_config/assembly.py)、[config/host.py](https://github.com/AuroraBot-Dev/AuroraBot/blob/d6217150fa40fc72fc7fa580b177705a53eb7398/packages/aurora_config/src/aurora_config/host.py)、[ConfigTemplate](../../../packages/aurora_config/src/aurora_config/templates.py)、新 `packages/aurora_host`。
 
 - host 持有 AssemblyPlan 读取、实例创建/导出/绑定、两类连接、Lifecycle 与运行图。配置服务仅持有 ConfigSpec、TOML 与编辑能力。
 - 移除宿主对 CommandContext、命令名和产品 assembly ID 的依赖；CLI 作为宿主消费者执行命令。
@@ -448,7 +448,7 @@ flowchart TD
 
 ### W05 解耦 world 与 memory
 
-**改动范围：** [world 包](../packages/aurora_world/)、[Bot memory](https://github.com/AuroraBot-Dev/AuroraBot/tree/d6217150fa40fc72fc7fa580b177705a53eb7398/packages/aurora_bot/src/aurora_bot/memory)、新 `packages/aurora_memory`。
+**改动范围：** [world 包](../../../packages/aurora_world)、[Bot memory](https://github.com/AuroraBot-Dev/AuroraBot/tree/d6217150fa40fc72fc7fa580b177705a53eb7398/packages/aurora_bot/src/aurora_bot/memory)、新 `packages/aurora_memory`。
 
 - world 的 records/state/archive 与 sources/registry/托管分成同包内两个插件；configuration 与 environment 调整 requires 和定义归属。
 - records 与 sources 显式导出组件和资源；sources 接收 records，SourceFactory 通过来源选择得到明确资源引用；对来源内部 start/stop/run/on_context_change 的实现保持直接协议调用。
@@ -461,7 +461,7 @@ flowchart TD
 
 ### W06 导出模型资源、执行组件和工具集合
 
-**改动范围：** 新 model/MCP/tools 包、[agent/model.py](../packages/aurora_agent/src/aurora_agent/model.py)、[react.py](../packages/aurora_agent/src/aurora_agent/react.py)、[react_defaults.py](../packages/aurora_agent/src/aurora_agent/react_defaults.py)、host 集合连接。
+**改动范围：** 新 model/MCP/tools 包、[agent/model.py](../../../packages/aurora_agent/src/aurora_agent/model.py)、[react.py](../../../packages/aurora_agent/src/aurora_agent/react.py)、[react_defaults.py](../../../packages/aurora_agent/src/aurora_agent/react_defaults.py)、host 集合连接。
 
 - model 导出 Chat/Choice/Embedding 资源组件的 prepare/clean 和稳定资源对象；供应商创建与关闭归这些组件，ModelCall 只借用资源。
 - MCPClients、MCPTools 和 MCP world 桥导出各自真实端口、目录与工厂；清单声明动态 ID 范围，查询不触发发现。
@@ -487,7 +487,7 @@ flowchart TD
 
 ### W08 落成完整预设并完成元信息切换
 
-**改动范围：** 新 Bot presets、config 最小预设、全部公开插件清单与 [core registry](../packages/aurora_core/src/aurora_core/registry.py)/[hooks](../packages/aurora_core/src/aurora_core/hooks.py)/declarations。
+**改动范围：** 新 Bot presets、config 最小预设、全部公开插件清单与 [core registry](../../../packages/aurora_core/src/aurora_core/registry.py)/[hooks](../../../packages/aurora_core/src/aurora_core/hooks.py)/declarations。
 
 - 编写 default、MCP、onboarding 完整装配：插件、实例、状态、资源、生命周期连接、五条执行连接和工具集合都在文件中明确出现。
 - 为 world/cadence/memory 形成可执行的选用组合，验证来源启动、运行停止和资源释放的真实先后。需要先准备的资源放在消费者之前，消费者关闭在资源之前。
@@ -500,7 +500,7 @@ flowchart TD
 
 ### W09 更新 CLI、安装助手和客户端
 
-**改动范围：** [CLI](../packages/aurora_cli/)、[onboarding](../examples/onboarding/)、[scripts](../scripts/)、[TS client](../packages/aurora_client/)、Panel/TUI、文档站。
+**改动范围：** [CLI](../../../packages/aurora_cli)、[onboarding](../../../examples/onboarding)、[scripts](../../../scripts)、[TS client](../../../packages/aurora_client)、Panel/TUI、文档站。
 
 - 正式命令统一使用 host；run/serve/bot 启动选择改为新预设文件，参数帮助和 host 模板删除旧入口。serve 的 aiohttp 依赖通过 API extra 安装。
 - 实现第 6.3 节目录、计划和实际图查询，共用声明及运行记录；保留普通 id 查询的含义，避免为了列表启动模型资源。

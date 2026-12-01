@@ -1,5 +1,5 @@
 {
-  "source": "docs/plugin-capability-boundaries.md#附录-a-全部公开插件与定义",
+  "source": "docs/archive/2026-11-27/plugin-capability-boundaries.md#附录-a-全部公开插件与定义",
   "definitions": [
     {
       "previous": "org.aurora.adapter:handlers/mcp/configure",

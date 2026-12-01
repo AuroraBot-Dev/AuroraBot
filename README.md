@@ -61,7 +61,7 @@ uv run --locked python examples/onboarding/main.py --init
 uv run --locked python examples/onboarding/main.py --text "请检查我的环境，告诉我首次启动 Aurora 还缺什么。"
 ```
 
-助手处理这条消息后退出，真实对话会调用你配置的模型。连续对话、TUI 和 Panel 的连接方法见[首次启动指南](examples/START.md)，正式 Bot 的启动见[操作指南](docs/operations.md)。
+助手处理这条消息后退出，真实对话会调用你配置的模型。连续对话、TUI 和 Panel 的连接方法见[首次启动指南](examples/START.md)，正式 Bot 的启动见[操作指南](apps/docsite/guide/operations.md)。
 
 ## AIGC
 

@@ -118,9 +118,9 @@ uv build --all-packages --wheel --find-links build/meta --out-dir build/wheels
 
 - [当前文档索引](docs/INDEX.md)
 - [示例启动指南](examples/START.md)
-- [架构设计](docs/aurorabot-design-v0.2.3.md)
-- [公共 ID 目录](docs/aurorabot-id-catalog-v0.2.3.md)
-- [拆包评估](docs/aurora_agent_extraction_assessment.md)
+- [架构设计](docs/architecture/overview.md)
+- [公共 ID 查询](docs/reference/public-ids.md)
+- [包边界决策](docs/decisions/001-package-boundaries.md)
 - [变更与验收记录](docs/CHAGELOG.md)
 
 文档中的规划内容不等于已实现能力。发生不一致时先核对当前代码、插件清单和测试，不照搬历史交接文档中的待办。
