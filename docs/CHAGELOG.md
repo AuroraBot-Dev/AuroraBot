@@ -1,5 +1,13 @@
 # 变更记录
 
+## 2026-12-01
+
+### 构建面向使用者的 VitePress 文档站
+
+- 在 apps/docsite 建立 VitePress 2.0.0-alpha.21 站点，复用旧站的标识与蓝色品牌方向，提供首页、十篇使用主题、中文本地搜索、浅深色主题与窄屏目录。使用文档按启动、配置、模型、工具、界面、运行、记忆和排障组织，开发资料通过项目文档入口访问。
+- 依赖加入 workspace catalog 与锁文件，提供 dev/build/preview/typecheck；生产产物输出到 .vitepress/dist，支持 DOCS_BASE 子路径。类型检查接入现有工作区检查，静态构建通过 build 命令执行，尚未配置线上部署。站点使用 VitePress 自带能力，旧站来源和许可在项目维护文档中注明。
+- 验收：锁定安装、格式、lint、类型检查与生产构建通过；12 个生成 HTML 页面的 259 处站内链接和锚点通过。浏览器验证桌面、390px 窄屏、中文搜索、主题切换、编辑链接及 /AuroraBot/ 子路径，无页面异常或失败资源；日常 aurora check 8.99 秒通过。仅新增文档站构建与类型检查，未新增业务测试或调用真实供应商。
+
 ## 2026-11-27
 
 ### 修复记忆索引缺少实际模型身份
@@ -158,7 +166,7 @@
 - 新增 6 个测试函数：装饰器绑定和导出一致性、清单/静态目录/运行定义一致性，以及 4 条文件装配用例，分别覆盖真实 world 配置注入与关闭、删除/改接连接与显式插件选择、宿主相对路径与选择互斥、装配失败后释放存储。扩展现有宿主校验的 2 个冲突输入和生命周期失败收尾用例，不增加跨层重复行为矩阵。
 - Python 3.12 已安装开发环境验收：日常 `uv run --locked aurora check` 12.66 秒；完整 `uv run --locked aurora check --full` 39.91 秒，1228 项 Python、131 项前端和 5 项原生终端测试通过，1 项既有 Windows 专属用例在 Linux 上跳过，38 条既有依赖警告保留。保持原有 4 worker，未跳过检查或调用真实模型。
 - 11 个 wheel 构建成功，配置包另完成 sdist → wheel 构建。临时干净环境从 wheel 安装，验证 control 无需 agent/adapter，agent 无需 Bot/CLI/API/模型 SDK，并运行既有控制流和 ReAct 工具夹具；从发行元数据读取插件目录时没有任何 Aurora 模块导入。最终安装 CLI 后跑通文件装配、world TOML 注入、配置不入快照和关闭。实际用户数据未改动。
-- [方案及运行入口](aurora-meta-proposal.md) 已标明本轮已实现范围和待审查部分；README.md、AGENTS.md 未改动。
+- [方案及运行入口](https://github.com/AuroraBot-Dev/AuroraBot/blob/73c5b57a16e97752e9f47d07f81c2740877b7194/docs/aurora-meta-proposal.md) 已标明本轮已实现范围和待审查部分；README.md、AGENTS.md 未改动。
 
 ## 2026-11-25
 
