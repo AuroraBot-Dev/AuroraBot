@@ -15,6 +15,7 @@ from aurora_host.configuration import select_assembly
 from aurora_logging import configure_logging
 
 from . import host
+from ._meta import CMD_ASSEMBLY_GRAPH, CMD_ASSEMBLY_PLAN, CMD_PLUGIN_LIST, CMD_PLUGIN_SHOW
 from .commands import discover_commands, install_commands
 from .declarations import COMMANDS, CommandContext, read_command
 from .execution import execute_command
@@ -51,6 +52,12 @@ async def run_cli(
     if runtime is not None and (options.assembly_file is not None or options.connect is not None):
         parser.error("已提供程序化宿主，不能同时选择 --assembly-file 或 --connect")
     registry = bootstrap() if runtime is None else runtime.registry
+    requested = options.command[0] if options.command else ""
+    if ":" not in requested:
+        if "/" not in requested and len(options.command) > 1 and not options.command[1].startswith("-"):
+            requested += "/" + options.command[1]
+        requested = f"{options.namespace}:commands/{requested}"
+    static_query = requested in {str(CMD_PLUGIN_LIST), str(CMD_PLUGIN_SHOW), str(CMD_ASSEMBLY_PLAN)}
     if (
         options.connect is None
         and options.assembly_file is None
@@ -69,7 +76,10 @@ async def run_cli(
         install_lifecycle_slots(registry)
     if options.assembly_file is not None:
         plugins = tuple(item for item in plugins if item.name in plan.plugins)
-    loaded = load_plugins(explicit=(*discover_commands(), *plugins), enabled=plan.plugins)
+    loaded = load_plugins(
+        explicit=discover_commands() if static_query else (*discover_commands(), *plugins),
+        enabled=() if static_query else plan.plugins,
+    )
     register_plugins(registry, loaded)
     accepted = {
         admission.source
@@ -101,13 +111,20 @@ async def run_cli(
     except (ValueError, KeyError) as error:
         parser.error(f"命令不可用：{name}（{error}）")
     values = parse_command(command, arguments)
+    if command.id == CMD_ASSEMBLY_GRAPH:
+        if values.get("format", "text") not in ("text", "json", "mermaid"):
+            parser.error("装配查询 --format 仅支持 text/json/mermaid")
+        if runtime is None and options.assembly_file is None:
+            parser.error("实际图需要 --assembly-file 或数据目录中的 config/host.toml")
     if options.connect is not None:
         from . import remote
 
         if command.id not in remote.COMMANDS:
             parser.error("--connect 仅支持内置 ctx get/list/set/delete/watch 命令")
         return await remote.execute(options.connect, command.id, values, output, token_env=options.connect_token_env)
-    context = CommandContext(options.root.resolve(), output, registry, tuple(commands.values()))
+    context = CommandContext(
+        options.root.resolve(), output, registry, tuple(commands.values()), plan, options.assembly_file, runtime
+    )
     if not command.runtime:
         if options.config is not None:
             parser.error("--config 仅适用于运行期宿主命令")

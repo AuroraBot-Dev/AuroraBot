@@ -9,11 +9,13 @@
       "aurora-host>=0.1.0",
       "aurora-core>=0.1.0",
       "aurora-config>=0.1.0",
-      "aurora-api>=0.1.0",
       "aurora-logging>=0.1.0",
       "rich>=14,<15",
       "tomlkit>=0.13,<1"
     ],
+    "optional-dependencies": {
+      "api": ["aurora-api>=0.1.0"]
+    },
     "scripts": {
       "aurora": "aurora_cli.main:main"
     }
@@ -235,6 +237,46 @@
           "summary": "启动本机 API；keys 为开放状态 ID 数组（默认 CLI config），endpoints 为显式开放的产品端点 ID 数组",
           "provider": "aurora_cli.commands.serve",
           "contract": "serve",
+          "register_to": {
+            "id": "org.aurora.cli:registries/commands"
+          }
+        },
+        "CMD_PLUGIN_LIST": {
+          "id": "org.aurora.cli:commands/plugin/list",
+          "kind": "command",
+          "summary": "列出已安装的插件静态目录，不加载插件实现",
+          "provider": "aurora_cli.commands.plugin",
+          "contract": "plugin_list",
+          "register_to": {
+            "id": "org.aurora.cli:registries/commands"
+          }
+        },
+        "CMD_PLUGIN_SHOW": {
+          "id": "org.aurora.cli:commands/plugin/show",
+          "kind": "command",
+          "summary": "查看插件清单、契约与发行依赖，不加载插件实现",
+          "provider": "aurora_cli.commands.plugin",
+          "contract": "plugin_show",
+          "register_to": {
+            "id": "org.aurora.cli:registries/commands"
+          }
+        },
+        "CMD_ASSEMBLY_PLAN": {
+          "id": "org.aurora.cli:commands/assembly/plan",
+          "kind": "command",
+          "summary": "查看所选文件的静态装配计划，不启动资源",
+          "provider": "aurora_cli.commands.assembly",
+          "contract": "assembly_plan",
+          "register_to": {
+            "id": "org.aurora.cli:registries/commands"
+          }
+        },
+        "CMD_ASSEMBLY_GRAPH": {
+          "id": "org.aurora.cli:commands/assembly/graph",
+          "kind": "command",
+          "summary": "启动所选宿主并导出实际运行图，随后正常关闭",
+          "provider": "aurora_cli.commands.assembly",
+          "contract": "assembly_graph",
           "register_to": {
             "id": "org.aurora.cli:registries/commands"
           }
@@ -507,6 +549,65 @@
               {
                 "name": "allowed_hosts",
                 "type": "json",
+                "option": true
+              }
+            ]
+          }
+        },
+        "plugin_list": {
+          "format": "json",
+          "file": "contracts/plugin_list.json",
+          "content": {
+            "help": "列出已安装的插件静态目录，不加载插件实现；--format 支持 text/json",
+            "runtime": false,
+            "arguments": [
+              {
+                "name": "format",
+                "option": true
+              }
+            ]
+          }
+        },
+        "plugin_show": {
+          "format": "json",
+          "file": "contracts/plugin_show.json",
+          "content": {
+            "help": "查看插件清单、契约与发行依赖，不加载插件实现；--format 支持 text/json",
+            "runtime": false,
+            "arguments": [
+              {
+                "name": "name"
+              },
+              {
+                "name": "format",
+                "option": true
+              }
+            ]
+          }
+        },
+        "assembly_plan": {
+          "format": "json",
+          "file": "contracts/assembly_plan.json",
+          "content": {
+            "help": "查看所选文件的静态装配计划，不启动资源；--format 支持 text/json/mermaid",
+            "runtime": false,
+            "arguments": [
+              {
+                "name": "format",
+                "option": true
+              }
+            ]
+          }
+        },
+        "assembly_graph": {
+          "format": "json",
+          "file": "contracts/assembly_graph.json",
+          "content": {
+            "help": "启动所选宿主并导出实际运行图，随后正常关闭；--format 支持 text/json/mermaid",
+            "runtime": true,
+            "arguments": [
+              {
+                "name": "format",
                 "option": true
               }
             ]

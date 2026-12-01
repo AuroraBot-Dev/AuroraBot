@@ -1,0 +1,10 @@
+{
+  "help": "列出已安装的插件静态目录，不加载插件实现；--format 支持 text/json",
+  "runtime": false,
+  "arguments": [
+    {
+      "name": "format",
+      "option": true
+    }
+  ]
+}

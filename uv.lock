@@ -319,7 +319,6 @@ name = "aurora-cli"
 version = "0.1.0"
 source = { editable = "packages/aurora_cli" }
 dependencies = [
-    { name = "aurora-api" },
     { name = "aurora-config" },
     { name = "aurora-core" },
     { name = "aurora-host" },
@@ -328,9 +327,14 @@ dependencies = [
     { name = "tomlkit" },
 ]
 
+[package.optional-dependencies]
+api = [
+    { name = "aurora-api" },
+]
+
 [package.metadata]
 requires-dist = [
-    { name = "aurora-api", editable = "packages/aurora_api" },
+    { name = "aurora-api", marker = "extra == 'api'", editable = "packages/aurora_api" },
     { name = "aurora-config", editable = "packages/aurora_config" },
     { name = "aurora-core", editable = "packages/aurora_core" },
     { name = "aurora-host", editable = "packages/aurora_host" },
@@ -338,6 +342,7 @@ requires-dist = [
     { name = "rich", specifier = ">=14,<15" },
     { name = "tomlkit", specifier = ">=0.13,<1" },
 ]
+provides-extras = ["api"]
 
 [[package]]
 name = "aurora-config"

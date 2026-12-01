@@ -25,6 +25,10 @@ CMD_PANEL = Id("org.aurora.cli:commands/panel")
 CMD_TUI = Id("org.aurora.cli:commands/tui")
 CMD_RUN = Id("org.aurora.cli:commands/run")
 CMD_SERVE = Id("org.aurora.cli:commands/serve")
+CMD_PLUGIN_LIST = Id("org.aurora.cli:commands/plugin/list")
+CMD_PLUGIN_SHOW = Id("org.aurora.cli:commands/plugin/show")
+CMD_ASSEMBLY_PLAN = Id("org.aurora.cli:commands/assembly/plan")
+CMD_ASSEMBLY_GRAPH = Id("org.aurora.cli:commands/assembly/graph")
 
 HOST_DEFINITIONS = {
     COMMANDS: Definition(COMMANDS, "registry", "aurora_cli", register_to=Id("org.aurora.core:registries/registries")),
@@ -88,5 +92,23 @@ HOST_DEFINITIONS = {
     ),
     CMD_SERVE: Definition(
         CMD_SERVE, "command", "aurora_cli.commands.serve", register_to=Id("org.aurora.cli:registries/commands")
+    ),
+    CMD_PLUGIN_LIST: Definition(
+        CMD_PLUGIN_LIST, "command", "aurora_cli.commands.plugin", register_to=Id("org.aurora.cli:registries/commands")
+    ),
+    CMD_PLUGIN_SHOW: Definition(
+        CMD_PLUGIN_SHOW, "command", "aurora_cli.commands.plugin", register_to=Id("org.aurora.cli:registries/commands")
+    ),
+    CMD_ASSEMBLY_PLAN: Definition(
+        CMD_ASSEMBLY_PLAN,
+        "command",
+        "aurora_cli.commands.assembly",
+        register_to=Id("org.aurora.cli:registries/commands"),
+    ),
+    CMD_ASSEMBLY_GRAPH: Definition(
+        CMD_ASSEMBLY_GRAPH,
+        "command",
+        "aurora_cli.commands.assembly",
+        register_to=Id("org.aurora.cli:registries/commands"),
     ),
 }
