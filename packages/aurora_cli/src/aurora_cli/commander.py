@@ -10,6 +10,7 @@ from aurora_core.admission import AdmissionStatus, inspect_admissions
 from aurora_core.bootstrap import bootstrap
 from aurora_core.discovery import Plugin, load_plugins, register_plugins
 from aurora_core.lifecycle import install_lifecycle_slots
+from aurora_core.registry import DefinitionRegistry
 from aurora_host import AssemblyPlan, Host, read_assembly
 from aurora_host.configuration import select_assembly
 from aurora_logging import configure_logging
@@ -17,10 +18,28 @@ from aurora_logging import configure_logging
 from . import host
 from ._meta import CMD_ASSEMBLY_GRAPH, CMD_ASSEMBLY_PLAN, CMD_PLUGIN_LIST, CMD_PLUGIN_SHOW
 from .commands import discover_commands, install_commands
-from .declarations import COMMANDS, CommandContext, read_command
+from .declarations import COMMANDS, Command, CommandContext, read_command
 from .execution import execute_command
 from .parsing import parse_command, root_parser
 from .presentation import show_commands
+
+
+def _command_path(
+    commands: Iterable[Command], argv: list[str], namespace: str
+) -> tuple[str, list[str], tuple[Command, ...]]:
+    """按命令目录消费分组路径；末段短名保留给总表解析，缺少子命令时返回分组帮助。"""
+    entries = tuple(commands)
+    name, arguments = argv[0], argv[1:]
+    while ":" not in name:
+        group = tuple(
+            item for item in entries if item.id.namespace == namespace and item.id.local_path.startswith(f"{name}/")
+        )
+        if not group:
+            break
+        if not arguments or arguments[0] in ("--help", "-h"):
+            return name, arguments, group
+        name, arguments = f"{name}/{arguments[0]}", arguments[1:]
+    return name, arguments, ()
 
 
 async def run_cli(
@@ -52,13 +71,24 @@ async def run_cli(
     if runtime is not None and (options.assembly_file is not None or options.connect is not None):
         parser.error("已提供程序化宿主，不能同时选择 --assembly-file 或 --connect")
     registry = bootstrap() if runtime is None else runtime.registry
-    requested = options.command[0] if options.command else ""
-    if ":" not in requested:
-        if "/" not in requested and len(options.command) > 1 and not options.command[1].startswith("-"):
-            requested += "/" + options.command[1]
-        requested = f"{options.namespace}:commands/{requested}"
-    catalog_query = requested in {str(CMD_PLUGIN_LIST), str(CMD_PLUGIN_SHOW)}
-    static_query = catalog_query or requested == str(CMD_ASSEMBLY_PLAN)
+    builtins = discover_commands()
+    builtin_registry = DefinitionRegistry()
+    register_plugins(builtin_registry, builtins)
+    requested = None
+    if options.command:
+        name, _, group = _command_path(
+            (read_command(entry) for entry in builtin_registry.view(register_to=COMMANDS)),
+            options.command,
+            options.namespace,
+        )
+        if not group:
+            try:
+                requested = builtin_registry.resolve(name, namespace=options.namespace, domain="commands").id
+            except (KeyError, ValueError):
+                # 扩展命令及歧义诊断交给所选插件加载后的完整命令目录。
+                pass
+    catalog_query = requested in {CMD_PLUGIN_LIST, CMD_PLUGIN_SHOW}
+    static_query = catalog_query or requested == CMD_ASSEMBLY_PLAN
     if (
         options.connect is None
         and options.assembly_file is None
@@ -79,7 +109,7 @@ async def run_cli(
     if options.assembly_file is not None:
         plugins = tuple(item for item in plugins if item.name in plan.plugins)
     loaded = load_plugins(
-        explicit=discover_commands() if static_query else (*discover_commands(), *plugins),
+        explicit=builtins if static_query else (*builtins, *plugins),
         enabled=() if static_query else plan.plugins,
     )
     register_plugins(registry, loaded)
@@ -94,19 +124,10 @@ async def run_cli(
             print(parser.format_help(), file=output)
         show_commands(commands.values(), output)
         return 0
-    name, arguments = options.command[0], options.command[1:]
-    while ":" not in name:
-        group = [
-            item
-            for item in commands.values()
-            if item.id.namespace == options.namespace and item.id.local_path.startswith(f"{name}/")
-        ]
-        if not group:
-            break
-        if not arguments or arguments[0] in ("--help", "-h"):
-            show_commands(group, output)
-            return 0
-        name, arguments = f"{name}/{arguments[0]}", arguments[1:]
+    name, arguments, group = _command_path(commands.values(), options.command, options.namespace)
+    if group:
+        show_commands(group, output)
+        return 0
     try:
         entry = registry.resolve(name, namespace=options.namespace, domain="commands")
         command = commands[entry.id]

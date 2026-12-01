@@ -30,7 +30,7 @@ def render(context: CommandContext, document: dict[str, Any], format: str) -> No
         for role, reference in spec.get("resources", {}).items():
             references = (
                 {role: reference}
-                if "instance" in reference
+                if isinstance(reference.get("instance"), str)
                 else {f"{role}.{key}": value for key, value in reference.items()}
             )
             for label, value in references.items():

@@ -123,7 +123,7 @@ def graph():
             },
             "states": {"input": state("member_input"), "output": state("member_output")},
             "depends_on": ["catalog", "executor"],
-            "resources": {}
+            "resources": {"tools": {"instance": reference("clients", "clients")}}
             if name == "static"
             else {"catalog": reference("catalog", "catalog"), "tools": {"clients": reference("clients", "clients")}},
         }
@@ -340,9 +340,14 @@ def test_file_react_swaps_infer_and_expands_mcp_members_with_single_resource_own
             assert "fixture-secret" not in output.getvalue()
             output.seek(0)
             output.truncate()
+            export_graph(context, format="text")
+            assert "resource clients → tools.instance" in output.getvalue()
+            output.seek(0)
+            output.truncate()
             export_graph(context, format="mermaid")
             assert output.getvalue().startswith("flowchart LR\n")
             assert "remote/remote_echo" in output.getvalue()
+            assert "tools.instance" in output.getvalue()
             agent = host.graph.instances["react"].instance
             request = ExecutionRequest(name)
             agent.inbox.set(host.ctx, request, [{"id": name, "sequence": 1, "payload": "调用工具"}])

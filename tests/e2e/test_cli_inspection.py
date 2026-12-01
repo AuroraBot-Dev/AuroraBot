@@ -30,13 +30,14 @@ for command in (
     ['plugin', 'list'],
     ['org.aurora.cli:commands/plugin/show', 'aurora_model.litellm'],
     ['assembly/plan'],
+    ['plan'],
 ):
     output = StringIO()
     assert asyncio.run(run_cli(['--assembly-file', sys.argv[1], '-d', sys.argv[2], *command, '--format', 'json'], output=output)) == 0
     result = json.loads(output.getvalue())
     if command[0] == 'plugin':
         assert any(item['name'] == 'aurora_model.litellm' for item in result)
-    elif command[0] == 'assembly/plan':
+    elif command[0] in ('assembly/plan', 'plan'):
         assert result['kind'] == 'plan'
         assert any(item['component'] == 'react' and item['slots'] for item in result['instances'].values())
         assert result['collections'] and all(item['status'] == 'pending' for item in result['collections'])
