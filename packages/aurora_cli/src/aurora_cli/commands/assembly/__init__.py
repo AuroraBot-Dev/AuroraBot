@@ -41,7 +41,7 @@ def render(context: CommandContext, document: dict[str, Any], format: str) -> No
         for rule in document["collections"]:
             edges.append((rule["collection"], rule["slot"]["instance"], f"待展开 → {rule['slot']['id']}"))
     if format == "text":
-        print(f"装配 {document['kind']}", file=context.output)
+        print(f"装配 {document['kind']} {document.get('assembly_file', '')}".rstrip(), file=context.output)
         for name, spec in instances.items():
             print(f"实例 {name}: {json.dumps(spec, ensure_ascii=False)}", file=context.output)
         for source, target, label in edges:
@@ -68,7 +68,7 @@ def render(context: CommandContext, document: dict[str, Any], format: str) -> No
 def plan(context: CommandContext, *, format: str = "text") -> None:
     if context.plan is None or context.assembly_file is None:
         raise ValueError("装配计划需要 --assembly-file 或数据目录中的 config/host.toml")
-    render(context, describe_plan(context.plan), format)
+    render(context, {**describe_plan(context.plan), "assembly_file": str(context.assembly_file.resolve())}, format)
 
 
 def graph(context: CommandContext, *, format: str = "text") -> None:

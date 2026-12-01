@@ -20,23 +20,40 @@ ID 格式为 `<namespace>:<domain>/<local_path>`，例如 `org.aurora.agent:reac
 在已安装工作区或发行包的环境中执行：
 
 ```sh
+uv run --locked aurora plugin list
+uv run --locked aurora plugin show aurora_agent.react --format json
 uv run --locked aurora-meta catalog aurora-agent
-uv run --locked aurora-meta catalog aurora-bot
 ```
 
-目录包含插件、定义、组件角色与端口，只读取发行数据。entry point 分组为 `aurora.plugins`，名称与 `Plugin.name` 一致。core/CLI 使用宿主目录。
+`plugin list/show` 只读取已安装发行包中的静态目录，不导入能力插件、启动模型或 MCP，也不需要供应商 SDK。show 包含发行信息和 optional-dependencies、entry point、公共定义、组件角色与端口、契约及动态定义；list 支持 text/json，show 的 text 输出附完整 JSON。没有静态目录的第三方插件不会出现在列表中，指定缺失或歧义名称会报错。
+
+entry point 分组为 `aurora.plugins`，名称与 `Plugin.name` 一致。core/CLI 使用宿主目录；查看整个发行包（含宿主目录）可用开发工具 `aurora-meta catalog`。
+
+## 查询装配计划与实际图
+
+全局选项放在命令前；使用 `--assembly-file PATH`，或通过 `--data-dir` 下的 config/host.toml 选择文件：
+
+```sh
+uv run --locked aurora --data-dir build/onboarding assembly plan --format json
+uv run --locked aurora --assembly-file build/onboarding/config/assembly.toml assembly plan --format mermaid
+uv run --locked aurora --data-dir build/onboarding assembly graph --format json
+```
+
+两个命令均支持 text（默认）、json、mermaid。plan 读取文件与静态目录，显示实例参数、状态地址、资源引用、端口、生命周期依赖、静态连接和标为 pending 的集合规则。它不创建数据目录、不加载能力实现，也不验证运行资源是否可连接；不是一次成功启动的证明。
+
+graph 使用当前命令创建的宿主，完成恢复、config、prepare、start 后导出实际实例、端口连接、动态成员和资源拥有者，再正常停止、关闭和落盘。它需要独占数据目录及所选插件的运行依赖，会按配置启动 MCP、模型资源和后台来源；启动失败时直接报错，不输出静态计划代替实际图。它不连接另一个已运行的后端，`--connect` 仍只支持 ctx 命令。
+
+图中的 resources 按 `{ instance, export }` 标出资源提供方，exports 列出实例实际导出的资源名；不序列化资源对象、运行凭证或业务状态值。JSON 保留完整结构，Mermaid 用实线展示执行、资源、生命周期及成员关系；计划中的集合边标明待展开。Python 使用 `Host.graph` 读取同一运行记录，`aurora_host.inspection.describe_graph` 可生成纯数据快照。
 
 ## 查询选定运行定义
-
-先按[首次启动](../../examples/START.md)初始化助手，再执行：
 
 ```sh
 uv run --locked aurora --data-dir build/onboarding id list
 ```
 
-该命令登记所选插件，要求安装其运行依赖，但不执行 prepare/start。MCP 动态工具在读取服务目录后出现，ID 使用 `org.aurora.mcp:tools/<本地工具名>`。Python `Host.graph` 可读取实际实例与连接。
+该命令登记所选插件，要求安装其运行依赖，但不执行 prepare/start。MCP 动态工具在读取服务目录后出现，ID 使用 `org.aurora.mcp:tools/<本地工具名>`；需要查看动态成员时使用实际图。
 
-独立 CLI 插件目录、装配计划和实际图命令仍在历史计划中，当前使用上述查询入口。
+CLI 本地查询无需 API/aiohttp。单独安装 CLI 后，使用 serve 或远程 ctx 需要安装 `aurora-cli[api]`；统一安装包已包含 API。
 
 ## 修改与对账
 

@@ -43,6 +43,9 @@ for command in (
     else:
         assert result['manifest']['definitions'] and result['distribution']['optional-dependencies']['litellm']
 """
+    script += (
+        "\nassert asyncio.run(run_cli(['--assembly-file', 'missing.toml', 'plugin/list'], output=StringIO())) == 0\n"
+    )
     data = tmp_path / "unused"
     result = subprocess.run(
         [sys.executable, "-c", script, str(path), str(data)],

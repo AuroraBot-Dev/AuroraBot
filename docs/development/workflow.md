@@ -23,9 +23,10 @@ uv run --locked aurora check --full
 pnpm exec uv run --locked pytest tests/e2e/test_onboarding.py tests/e2e/test_package_boundaries.py -q
 uv build tooling/aurora_meta_build --wheel --out-dir build/meta
 uv build --all-packages --wheel --find-links build/meta --out-dir build/wheels
+uv run --locked python scripts/verify_wheels.py --wheels build/wheels --python 3.12
 ```
 
-依赖或分发内容变化时，在干净环境安装 wheel，确认 control 无需 agent / 模型，agent 无需 bot / CLI / API；工作区导入不能替代验收。
+依赖或分发内容变化时，在干净环境安装 wheel，确认 control 无需 agent / 模型，agent 无需 bot / CLI / API；工作区导入不能替代验收。verify_wheels 在临时目录安装指定 wheel，复用现有夹具验证 control/tools/model/agent/host、MCP 三种安装组合、memory、无 API 的 CLI、最小 Bot、onboarding 和完整预设；不会调用真实供应商。此分发验收单独执行，不计入源码检查的 60 秒预算。
 
 ## 测试与夹具
 
@@ -57,7 +58,7 @@ catalog 读取已安装发行包的静态目录，不导入插件或创建资源
 
 ## CI 与发布
 
-GitHub 的 `CI` 工作流对 `main` 的 push 和 PR 执行 Python 3.12 / 3.13 完整检查，使用 `.node-version`、`packageManager` 与锁文件安装环境。Python 3.12 作业额外构建全部 wheel 和 Panel，并保存 Actions 产物。原生 TUI 验收包含在 `aurora check --full` 中。`apps/landing` 目前仅有工作区包声明。
+GitHub 的 `CI` 工作流对 `main` 的 push 和 PR 执行 Python 3.12 / 3.13 完整检查，使用 `.node-version`、`packageManager` 与锁文件安装环境。Python 3.12 作业额外构建全部 wheel 和 Panel、运行工作区外安装矩阵，并保存 Actions 产物。原生 TUI 验收包含在 `aurora check --full` 中。`apps/landing` 目前仅有工作区包声明。
 
 `apps/docsite` 使用 VitePress 2.x，独立维护使用指南；`docs/` 维护架构、决策和开发参考。根目录执行 `pnpm --filter @aurorabot/docsite dev` 启动文档站，`pnpm --filter @aurorabot/docsite build` 构建静态产物到 `apps/docsite/.vitepress/dist`；详细说明见[维护文档站](docsite.md)。当前只提供构建与预览，尚未配置域名或自动部署。
 

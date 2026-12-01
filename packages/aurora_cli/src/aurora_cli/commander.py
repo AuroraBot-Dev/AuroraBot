@@ -57,18 +57,20 @@ async def run_cli(
         if "/" not in requested and len(options.command) > 1 and not options.command[1].startswith("-"):
             requested += "/" + options.command[1]
         requested = f"{options.namespace}:commands/{requested}"
-    static_query = requested in {str(CMD_PLUGIN_LIST), str(CMD_PLUGIN_SHOW), str(CMD_ASSEMBLY_PLAN)}
+    catalog_query = requested in {str(CMD_PLUGIN_LIST), str(CMD_PLUGIN_SHOW)}
+    static_query = catalog_query or requested == str(CMD_ASSEMBLY_PLAN)
     if (
         options.connect is None
         and options.assembly_file is None
         and options.data_dir is not None
         and runtime is None
+        and not catalog_query
         and (options.data_dir / "config/host.toml").exists()
     ):
         options.assembly_file = select_assembly(options.data_dir)
     plan = (
         read_assembly(options.assembly_file)
-        if options.assembly_file is not None
+        if options.assembly_file is not None and not catalog_query
         else AssemblyPlan.parse({"schema_version": 2, "plugins": [], "instances": {}})
     )
     install_commands(registry)
