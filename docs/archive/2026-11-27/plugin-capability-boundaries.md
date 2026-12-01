@@ -1,6 +1,6 @@
 # 插件能力归属与包及宿主装配拆分方案
 
-> **迁移前历史盘点。** 正文中的“当前”指 `d6217150`，并非 W08 后的代码；原 18 个入口和 145 项定义保留作为迁移对账依据。W01–W08 已完成后的职责见[当前架构](aurorabot-design-v0.2.3.md)，实际端口见[公共 ID 目录](aurorabot-id-catalog-v0.2.3.md)，清单格式见[元信息约定](aurora-meta-proposal.md)。本页目标图不是当前运行图。
+> **迁移前历史盘点。** 正文中的“当前”指 `d6217150`，并非 W08 后的代码；原 18 个入口和 145 项定义保留作为迁移对账依据。W01–W08 已完成后的职责见[当前架构](https://github.com/AuroraBot-Dev/AuroraBot/blob/73c5b57a16e97752e9f47d07f81c2740877b7194/docs/aurorabot-design-v0.2.3.md)，实际端口见[公共 ID 目录](https://github.com/AuroraBot-Dev/AuroraBot/blob/73c5b57a16e97752e9f47d07f81c2740877b7194/docs/aurorabot-id-catalog-v0.2.3.md)，清单格式见[元信息约定](https://github.com/AuroraBot-Dev/AuroraBot/blob/73c5b57a16e97752e9f47d07f81c2740877b7194/docs/aurora-meta-proposal.md)。本页目标图不是当前运行图。
 
 核对日期：2026-11-27。代码基线：合并 PR #107 后的 `d6217150`。状态：待审查的拆分方案，仅新增本文；其他插件元信息迁移暂停。第 2—6 节与附录描述当前实现，第 7—10 节描述建议目标，不能把目标中的包名、插件名和连接当成已存在接口。
 
@@ -47,7 +47,7 @@
 | `aurora_client` 与 `apps/*`      | TS ctx 客户端、TUI、Panel、文档站与落地页                                                                     | 不是 Python 插件装配层；界面消费描述和状态，不持有后端对象或代做 Python 接线                                                    |
 | 根安装包与 `examples/onboarding` | 依赖集合、安装配置助手、用户侧启动预设                                                                        | 产品分发与应用组合；不能反过来成为 core/agent 的依赖                                                                            |
 
-依据：[各包发行声明](../packages/)、[core](../packages/aurora_core/src/aurora_core/)、[CLI 宿主](../packages/aurora_cli/src/aurora_cli/host.py)、[当前配置装配器](https://github.com/AuroraBot-Dev/AuroraBot/blob/d6217150fa40fc72fc7fa580b177705a53eb7398/packages/aurora_config/src/aurora_config/assembly.py)、[Bot 装配](https://github.com/AuroraBot-Dev/AuroraBot/blob/d6217150fa40fc72fc7fa580b177705a53eb7398/packages/aurora_bot/src/aurora_bot/assembly.py)。
+依据：[各包发行声明](../../../packages)、[core](../../../packages/aurora_core/src/aurora_core)、[CLI 宿主](../../../packages/aurora_cli/src/aurora_cli/host.py)、[当前配置装配器](https://github.com/AuroraBot-Dev/AuroraBot/blob/d6217150fa40fc72fc7fa580b177705a53eb7398/packages/aurora_config/src/aurora_config/assembly.py)、[Bot 装配](https://github.com/AuroraBot-Dev/AuroraBot/blob/d6217150fa40fc72fc7fa580b177705a53eb7398/packages/aurora_bot/src/aurora_bot/assembly.py)。
 
 ### 2.1 当前插件启用边界
 
@@ -72,7 +72,7 @@
 
 执行插头对象的 definition_id 指向 `component` 定义；实际登记的插头 ID 是 `<组件 ID>/execute`。执行槽通常是 `<组件 ID>/children`，也可以使用 ReAct 具名阶段或工具 before/after 槽。附录列的是实际 hook ID，避免把组件 ID 与插头 ID 混为一谈。
 
-来源：[执行契约](../packages/aurora_control/src/aurora_control/execution.py)、[hook 机制](../packages/aurora_core/src/aurora_core/hooks.py)、[生命周期](../packages/aurora_core/src/aurora_core/lifecycle.py)。
+来源：[执行契约](../../../packages/aurora_control/src/aurora_control/execution.py)、[hook 机制](../../../packages/aurora_core/src/aurora_core/hooks.py)、[生命周期](../../../packages/aurora_core/src/aurora_core/lifecycle.py)。
 
 ### 3.2 core 的五个生命周期槽
 
@@ -132,7 +132,7 @@ flowchart LR
   Config -.->|Lifecycle 调用| Run[加载 ConfigSpec 对应 TOML 并注入 ctx]
 ```
 
-这是 [assembly.toml](../packages/aurora_config/src/aurora_config/assembly.toml) 的唯一连接，priority=0。配置端点没有额外 hook；服务关闭由 stop_accepting 清空端点的 files 引用。启用 world/configuration 仅添加声明，不创建 world 来源。
+这是 [assembly.toml](../../../packages/aurora_config/src/aurora_config/assembly.toml) 的唯一连接，priority=0。配置端点没有额外 hook；服务关闭由 stop_accepting 清空端点的 files 引用。启用 world/configuration 仅添加声明，不创建 world 来源。
 
 ### 4.3 默认 Bot 与 MCP Bot 的实例身份
 
@@ -205,7 +205,7 @@ flowchart LR
 
 这里 world.configuration 与 world 两个插件共同服务一个 A/world 生命周期组件，是“一个插件一个实例”不成立的现成例子。API、模型协议、environment、memory、MCP world 和 MCP Bot 这些插件也不能凭插件名各画一套生命周期线：有些只提供协议/工厂，有些复用上述所有者。
 
-来源：[DefaultAssembly.components](https://github.com/AuroraBot-Dev/AuroraBot/blob/d6217150fa40fc72fc7fa580b177705a53eb7398/packages/aurora_bot/src/aurora_bot/assembly.py)、[MCP Bot](https://github.com/AuroraBot-Dev/AuroraBot/blob/d6217150fa40fc72fc7fa580b177705a53eb7398/packages/aurora_adapter/src/aurora_adapter/mcp/bot.py)、[MCPClients](https://github.com/AuroraBot-Dev/AuroraBot/blob/d6217150fa40fc72fc7fa580b177705a53eb7398/packages/aurora_adapter/src/aurora_adapter/mcp/clients.py)、[MCPTools](https://github.com/AuroraBot-Dev/AuroraBot/blob/d6217150fa40fc72fc7fa580b177705a53eb7398/packages/aurora_adapter/src/aurora_adapter/mcp/tools.py)、[world 配置](../packages/aurora_world/src/aurora_world/configuration.py)、[cadence](../packages/aurora_bot/src/aurora_bot/cadence/forwarder.py)。
+来源：[DefaultAssembly.components](https://github.com/AuroraBot-Dev/AuroraBot/blob/d6217150fa40fc72fc7fa580b177705a53eb7398/packages/aurora_bot/src/aurora_bot/assembly.py)、[MCP Bot](https://github.com/AuroraBot-Dev/AuroraBot/blob/d6217150fa40fc72fc7fa580b177705a53eb7398/packages/aurora_adapter/src/aurora_adapter/mcp/bot.py)、[MCPClients](https://github.com/AuroraBot-Dev/AuroraBot/blob/d6217150fa40fc72fc7fa580b177705a53eb7398/packages/aurora_adapter/src/aurora_adapter/mcp/clients.py)、[MCPTools](https://github.com/AuroraBot-Dev/AuroraBot/blob/d6217150fa40fc72fc7fa580b177705a53eb7398/packages/aurora_adapter/src/aurora_adapter/mcp/tools.py)、[world 配置](../../../packages/aurora_world/src/aurora_world/configuration.py)、[cadence](../../../packages/aurora_bot/src/aurora_bot/cadence/forwarder.py)。
 
 ## 5 当前业务执行与数据接线
 
@@ -242,7 +242,7 @@ infer 槽先调用模型，后解释响应。默认图没有给 `react/finish`�
 
 `org.aurora.agent:handlers/react_agent/execute` 已导出，但默认 Bot 是通过 `_activate → agent.execute` 普通调用进入，没有一条“AgentRuntime 插槽 → ReAct 插头”的真实 hook 连接。目标若要把这条边转成端口，需要单独定义和迁移，不能在现状图中补造。
 
-来源：[ReActDefaults.connect](../packages/aurora_agent/src/aurora_agent/react_defaults.py)、[ReActAgent](../packages/aurora_agent/src/aurora_agent/react.py)、[AgentRuntime](../packages/aurora_agent/src/aurora_agent/runtime.py)、[DefaultAssembly._activate](https://github.com/AuroraBot-Dev/AuroraBot/blob/d6217150fa40fc72fc7fa580b177705a53eb7398/packages/aurora_bot/src/aurora_bot/assembly.py)。
+来源：[ReActDefaults.connect](../../../packages/aurora_agent/src/aurora_agent/react_defaults.py)、[ReActAgent](../../../packages/aurora_agent/src/aurora_agent/react.py)、[AgentRuntime](../../../packages/aurora_agent/src/aurora_agent/runtime.py)、[DefaultAssembly._activate](https://github.com/AuroraBot-Dev/AuroraBot/blob/d6217150fa40fc72fc7fa580b177705a53eb7398/packages/aurora_bot/src/aurora_bot/assembly.py)。
 
 ### 5.2 工具实例插入执行器
 
@@ -315,7 +315,7 @@ WorldSources 负责 SourceInstance.start/stop/aclose 和可选 run 主循环；e
 
 自动压缩记忆由 DefaultAssembly 给 HistoryCompactor 注入 CompactionMemory；它不是 tools/before_call 或 after_call 上的现有处理器。动作证据通过 ToolExecutor.recorder、观察转换通过回调注入，也不能伪装成已存在的 hook。
 
-来源：[来源协议与托管](../packages/aurora_world/src/aurora_world/sources.py)、[事件记录](../packages/aurora_world/src/aurora_world/records.py)、[MCP world](https://github.com/AuroraBot-Dev/AuroraBot/blob/d6217150fa40fc72fc7fa580b177705a53eb7398/packages/aurora_adapter/src/aurora_adapter/mcp/world.py)、[记忆工具](https://github.com/AuroraBot-Dev/AuroraBot/blob/d6217150fa40fc72fc7fa580b177705a53eb7398/packages/aurora_bot/src/aurora_bot/memory/__init__.py)、[自动压缩记忆](https://github.com/AuroraBot-Dev/AuroraBot/blob/d6217150fa40fc72fc7fa580b177705a53eb7398/packages/aurora_bot/src/aurora_bot/memory/automatic.py)。
+来源：[来源协议与托管](../../../packages/aurora_world/src/aurora_world/sources.py)、[事件记录](../../../packages/aurora_world/src/aurora_world/records.py)、[MCP world](https://github.com/AuroraBot-Dev/AuroraBot/blob/d6217150fa40fc72fc7fa580b177705a53eb7398/packages/aurora_adapter/src/aurora_adapter/mcp/world.py)、[记忆工具](https://github.com/AuroraBot-Dev/AuroraBot/blob/d6217150fa40fc72fc7fa580b177705a53eb7398/packages/aurora_bot/src/aurora_bot/memory/__init__.py)、[自动压缩记忆](https://github.com/AuroraBot-Dev/AuroraBot/blob/d6217150fa40fc72fc7fa580b177705a53eb7398/packages/aurora_bot/src/aurora_bot/memory/automatic.py)。
 
 ### 5.5 API 与命令的真实连接
 
@@ -336,7 +336,7 @@ flowchart LR
 
 [onboarding host.toml](https://github.com/AuroraBot-Dev/AuroraBot/blob/d6217150fa40fc72fc7fa580b177705a53eb7398/examples/onboarding/config.tomls/host.toml) 启用 MCP Bot、配置、模型、agent 和 API 共 11 个入口。它不启用 world、cadence、memory；业务 B=onboarding，生命周期 A=default。实际生命周期为 `aurora_config → MCPClients → MCPTools → default/model → default/bot` 的依赖链；执行图使用第 5.1 节的 B=onboarding，加上筛选出的 terminal MCP 工具。API 是否监听取决于启动命令，不由这 11 个插件自动决定。
 
-control 的五种组件没有进入默认 Bot 的当前 hook 拓扑。其真实组合示例保存在[控制流回归夹具](../tests/fixtures/runtime_apps/control_flow/main.py)，不是新增用户示例。以下实线表示执行插头插入 children 槽：
+control 的五种组件没有进入默认 Bot 的当前 hook 拓扑。其真实组合示例保存在[控制流回归夹具](../../../tests/fixtures/runtime_apps/control_flow/main.py)，不是新增用户示例。以下实线表示执行插头插入 children 槽：
 
 ```mermaid
 flowchart BT
@@ -635,7 +635,7 @@ flowchart LR
 
 静态计数的边界是 18 个 entry point、145 个定义、42 个插头、14 个业务槽；core 五槽与 CLI 内部命令另列，MCP 动态目录不计数。图中参数化工具、source_id 以及条件分支依据对应工厂代码展开规则描述；用户实际运行图需要宿主加载其配置后另行查询。
 
-本文继承[元信息与集中装配方案](aurora-meta-proposal.md)已落地的试点事实，但目标包边界、多清单组织和宿主归属以本次审查结论为后续讨论输入，不把旧方案的文件布局当成不可调整的约束。
+本文继承[元信息与集中装配方案](https://github.com/AuroraBot-Dev/AuroraBot/blob/73c5b57a16e97752e9f47d07f81c2740877b7194/docs/aurora-meta-proposal.md)已落地的试点事实，但目标包边界、多清单组织和宿主归属以本次审查结论为后续讨论输入，不把旧方案的文件布局当成不可调整的约束。
 
 ## 附录 A 全部公开插件与定义
 
@@ -754,7 +754,7 @@ flowchart LR
 
 ### A.6 aurora_agent.model
 
-入口：`aurora_agent.model:plugin`；[定义来源](../packages/aurora_agent/src/aurora_agent/model.py)。requires：无。
+入口：`aurora_agent.model:plugin`；[定义来源](../../../packages/aurora_agent/src/aurora_agent/model.py)。requires：无。
 
 执行实例 `B/model` 的插头接 ReAct.infer；与持有客户端的 A/model 区分，见第 5.1 节。
 
@@ -772,7 +772,7 @@ flowchart LR
 
 ### A.7 aurora_agent.react
 
-入口：`aurora_agent.react:plugin`；[定义来源](../packages/aurora_agent/src/aurora_agent/react.py)。requires：无。
+入口：`aurora_agent.react:plugin`；[定义来源](../../../packages/aurora_agent/src/aurora_agent/react.py)。requires：无。
 
 执行实例 B 提供六个阶段槽；默认连接五条，finish/error 为空；其 execute 由 runtime 普通调用，见第 5.1 节。
 
@@ -797,7 +797,7 @@ flowchart LR
 
 ### A.8 aurora_agent.react_defaults
 
-入口：`aurora_agent.react_defaults:plugin`；[定义来源](../packages/aurora_agent/src/aurora_agent/react_defaults.py)。requires：`aurora_agent.react`、`aurora_agent.model`、`aurora_agent.tools`。
+入口：`aurora_agent.react_defaults:plugin`；[定义来源](../../../packages/aurora_agent/src/aurora_agent/react_defaults.py)。requires：`aurora_agent.react`、`aurora_agent.model`、`aurora_agent.tools`。
 
 三个实例为 `B/build_prompt`、`B/interpret_response`、`B/record_observation`，连接见第 5.1 节。
 
@@ -842,7 +842,7 @@ flowchart LR
 
 ### A.10 aurora_api
 
-入口：`aurora_api.endpoints:plugin`；[定义来源](../packages/aurora_api/src/aurora_api/endpoints.py)。requires：无。
+入口：`aurora_api.endpoints:plugin`；[定义来源](../../../packages/aurora_api/src/aurora_api/endpoints.py)。requires：无。
 
 只有端点接收目录，无 hook 实例。HTTP/WS 服务、端点选择与 ctx 访问见第 5.5 节。
 
@@ -916,7 +916,7 @@ A/model 与 A/bot 承载生命周期；B 及其工具承载业务执行；映射
 
 ### A.12 aurora_bot.cadence
 
-入口：`aurora_bot.cadence:plugin`；[定义来源](../packages/aurora_bot/src/aurora_bot/cadence/__init__.py)。requires：`aurora_bot.assembly`、`aurora_world`、`aurora_config`。
+入口：`aurora_bot.cadence:plugin`；[定义来源](../../../packages/aurora_bot/src/aurora_bot/cadence/__init__.py)。requires：`aurora_bot.assembly`、`aurora_world`、`aurora_config`。
 
 A/cadence 承载四阶段生命周期；内部 ctx 订阅和 runtime.submit 是普通协作，见第 4.4、5.4 节。
 
@@ -964,7 +964,7 @@ A/cadence 承载四阶段生命周期；内部 ctx 订阅和 runtime.submit 是�
 
 ### A.14 aurora_config
 
-入口：`aurora_config:plugin`；[定义来源](../packages/aurora_config/src/aurora_config/service.py)。requires：无。
+入口：`aurora_config:plugin`；[定义来源](../../../packages/aurora_config/src/aurora_config/service.py)。requires：无。
 
 ConfigurationService 实例 `aurora_config`，LOAD 接其 core/config，见第 4.2 节；端点经普通服务绑定获得配置文件访问。
 
@@ -985,7 +985,7 @@ LOAD 由 `@plug` 绑定，清单不限制目标槽；当前配置预设把它接
 
 ### A.15 aurora_control
 
-入口：`aurora_control:plugin`；[定义来源](../packages/aurora_control/src/aurora_control/__init__.py)。requires：无。
+入口：`aurora_control:plugin`；[定义来源](../../../packages/aurora_control/src/aurora_control/__init__.py)。requires：无。
 
 默认 Bot 未接入这些控制节点。Serial/Branch/While/Parallel 的真实组合见第 5.6 节；通用 Controller 提供同样的 execute/children 契约，按装配选择运行函数。
 
@@ -1046,7 +1046,7 @@ LOAD 由 `@plug` 绑定，清单不限制目标槽；当前配置预设把它接
 
 ### A.17 aurora_world.configuration
 
-入口：`aurora_world.configuration:plugin`；[定义来源](../packages/aurora_world/src/aurora_world/configuration.py)。requires：`aurora_world`、`aurora_config`。
+入口：`aurora_world.configuration:plugin`；[定义来源](../../../packages/aurora_world/src/aurora_world/configuration.py)。requires：`aurora_world`、`aurora_config`。
 
 configure 与 WorldSources 四阶段处理器共用 A/world 作用域，见第 4.4 节；配置声明本身不创建来源实例。
 
@@ -1065,7 +1065,7 @@ configure 与 WorldSources 四阶段处理器共用 A/world 作用域，见第 4
 
 ### A.18 aurora_world.environment
 
-入口：`aurora_world.environment:plugin`；[定义来源](../packages/aurora_world/src/aurora_world/environment.py)。requires：`aurora_world`。
+入口：`aurora_world.environment:plugin`；[定义来源](../../../packages/aurora_world/src/aurora_world/environment.py)。requires：`aurora_world`。
 
 时间、天气 SourceSpec 由 A/world 创建成 source_id 实例；生命周期回调属于 SourceInstance 协议，不是 hook 插头，见第 5.4 节。
 
@@ -1086,24 +1086,24 @@ configure 与 WorldSources 四阶段处理器共用 A/world 作用域，见第 4
 
 | 内部插件                                                                                        | command ID                           | executor 或 operation                   | runtime |
 | ----------------------------------------------------------------------------------------------- | ------------------------------------ | --------------------------------------- | ------- |
-| [aurora_cli.commands.about](../packages/aurora_cli/src/aurora_cli/commands/about/__init__.py)   | `org.aurora.cli:commands/about`      | `dispatch`                              | 否      |
-| [aurora_cli.commands.check](../packages/aurora_cli/src/aurora_cli/commands/check/__init__.py)   | `org.aurora.cli:commands/check`      | `dispatch`                              | 否      |
-| [aurora_cli.commands.ctx](../packages/aurora_cli/src/aurora_cli/commands/ctx/__init__.py)       | `org.aurora.cli:commands/ctx/get`    | `org.aurora.core:operations/ctx/get`    | 是      |
-| [aurora_cli.commands.ctx](../packages/aurora_cli/src/aurora_cli/commands/ctx/__init__.py)       | `org.aurora.cli:commands/ctx/set`    | `org.aurora.core:operations/ctx/set`    | 是      |
-| [aurora_cli.commands.ctx](../packages/aurora_cli/src/aurora_cli/commands/ctx/__init__.py)       | `org.aurora.cli:commands/ctx/delete` | `org.aurora.core:operations/ctx/delete` | 是      |
-| [aurora_cli.commands.ctx](../packages/aurora_cli/src/aurora_cli/commands/ctx/__init__.py)       | `org.aurora.cli:commands/ctx/list`   | `list_states`                           | 是      |
-| [aurora_cli.commands.ctx](../packages/aurora_cli/src/aurora_cli/commands/ctx/__init__.py)       | `org.aurora.cli:commands/ctx/watch`  | `watch_states`                          | 是      |
-| [aurora_cli.commands.donk](../packages/aurora_cli/src/aurora_cli/commands/donk/__init__.py)     | `org.aurora.cli:commands/donk/show`  | `partial(dispatch, 'show')`             | 否      |
-| [aurora_cli.commands.donk](../packages/aurora_cli/src/aurora_cli/commands/donk/__init__.py)     | `org.aurora.cli:commands/donk/major` | `partial(dispatch, 'major')`            | 否      |
-| [aurora_cli.commands.donk](../packages/aurora_cli/src/aurora_cli/commands/donk/__init__.py)     | `org.aurora.cli:commands/donk/minor` | `partial(dispatch, 'minor')`            | 否      |
-| [aurora_cli.commands.donk](../packages/aurora_cli/src/aurora_cli/commands/donk/__init__.py)     | `org.aurora.cli:commands/donk/patch` | `partial(dispatch, 'patch')`            | 否      |
-| [aurora_cli.commands.help](../packages/aurora_cli/src/aurora_cli/commands/help/__init__.py)     | `org.aurora.cli:commands/help`       | `dispatch`                              | 否      |
-| [aurora_cli.commands.id](../packages/aurora_cli/src/aurora_cli/commands/id/__init__.py)         | `org.aurora.cli:commands/id/list`    | `execute`                               | 否      |
-| [aurora_cli.commands.launch](../packages/aurora_cli/src/aurora_cli/commands/launch/__init__.py) | `org.aurora.cli:commands/bot`        | `partial(dispatch, 'bot')`              | 否      |
-| [aurora_cli.commands.launch](../packages/aurora_cli/src/aurora_cli/commands/launch/__init__.py) | `org.aurora.cli:commands/panel`      | `partial(dispatch, 'panel')`            | 否      |
-| [aurora_cli.commands.launch](../packages/aurora_cli/src/aurora_cli/commands/launch/__init__.py) | `org.aurora.cli:commands/tui`        | `partial(dispatch, 'tui')`              | 否      |
-| [aurora_cli.commands.run](../packages/aurora_cli/src/aurora_cli/commands/run/__init__.py)       | `org.aurora.cli:commands/run`        | `dispatch`                              | 是      |
-| [aurora_cli.commands.serve](../packages/aurora_cli/src/aurora_cli/commands/serve/__init__.py)   | `org.aurora.cli:commands/serve`      | `dispatch`                              | 是      |
+| [aurora_cli.commands.about](../../../packages/aurora_cli/src/aurora_cli/commands/about/__init__.py)   | `org.aurora.cli:commands/about`      | `dispatch`                              | 否      |
+| [aurora_cli.commands.check](../../../packages/aurora_cli/src/aurora_cli/commands/check/__init__.py)   | `org.aurora.cli:commands/check`      | `dispatch`                              | 否      |
+| [aurora_cli.commands.ctx](../../../packages/aurora_cli/src/aurora_cli/commands/ctx/__init__.py)       | `org.aurora.cli:commands/ctx/get`    | `org.aurora.core:operations/ctx/get`    | 是      |
+| [aurora_cli.commands.ctx](../../../packages/aurora_cli/src/aurora_cli/commands/ctx/__init__.py)       | `org.aurora.cli:commands/ctx/set`    | `org.aurora.core:operations/ctx/set`    | 是      |
+| [aurora_cli.commands.ctx](../../../packages/aurora_cli/src/aurora_cli/commands/ctx/__init__.py)       | `org.aurora.cli:commands/ctx/delete` | `org.aurora.core:operations/ctx/delete` | 是      |
+| [aurora_cli.commands.ctx](../../../packages/aurora_cli/src/aurora_cli/commands/ctx/__init__.py)       | `org.aurora.cli:commands/ctx/list`   | `list_states`                           | 是      |
+| [aurora_cli.commands.ctx](../../../packages/aurora_cli/src/aurora_cli/commands/ctx/__init__.py)       | `org.aurora.cli:commands/ctx/watch`  | `watch_states`                          | 是      |
+| [aurora_cli.commands.donk](../../../packages/aurora_cli/src/aurora_cli/commands/donk/__init__.py)     | `org.aurora.cli:commands/donk/show`  | `partial(dispatch, 'show')`             | 否      |
+| [aurora_cli.commands.donk](../../../packages/aurora_cli/src/aurora_cli/commands/donk/__init__.py)     | `org.aurora.cli:commands/donk/major` | `partial(dispatch, 'major')`            | 否      |
+| [aurora_cli.commands.donk](../../../packages/aurora_cli/src/aurora_cli/commands/donk/__init__.py)     | `org.aurora.cli:commands/donk/minor` | `partial(dispatch, 'minor')`            | 否      |
+| [aurora_cli.commands.donk](../../../packages/aurora_cli/src/aurora_cli/commands/donk/__init__.py)     | `org.aurora.cli:commands/donk/patch` | `partial(dispatch, 'patch')`            | 否      |
+| [aurora_cli.commands.help](../../../packages/aurora_cli/src/aurora_cli/commands/help/__init__.py)     | `org.aurora.cli:commands/help`       | `dispatch`                              | 否      |
+| [aurora_cli.commands.id](../../../packages/aurora_cli/src/aurora_cli/commands/id/__init__.py)         | `org.aurora.cli:commands/id/list`    | `execute`                               | 否      |
+| [aurora_cli.commands.launch](../../../packages/aurora_cli/src/aurora_cli/commands/launch/__init__.py) | `org.aurora.cli:commands/bot`        | `partial(dispatch, 'bot')`              | 否      |
+| [aurora_cli.commands.launch](../../../packages/aurora_cli/src/aurora_cli/commands/launch/__init__.py) | `org.aurora.cli:commands/panel`      | `partial(dispatch, 'panel')`            | 否      |
+| [aurora_cli.commands.launch](../../../packages/aurora_cli/src/aurora_cli/commands/launch/__init__.py) | `org.aurora.cli:commands/tui`        | `partial(dispatch, 'tui')`              | 否      |
+| [aurora_cli.commands.run](../../../packages/aurora_cli/src/aurora_cli/commands/run/__init__.py)       | `org.aurora.cli:commands/run`        | `dispatch`                              | 是      |
+| [aurora_cli.commands.serve](../../../packages/aurora_cli/src/aurora_cli/commands/serve/__init__.py)   | `org.aurora.cli:commands/serve`      | `dispatch`                              | 是      |
 
 CLI 自举另登记 `org.aurora.cli:registries/commands`、`org.aurora.cli:schemas/command`、`org.aurora.cli:configs/default` 及其配置状态，不另包装成命令插件。Bot 的三个产品命令仍归附录 A 的 aurora_bot.assembly，不重复算入这 18 个内部命令。
 

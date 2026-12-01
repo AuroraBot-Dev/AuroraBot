@@ -61,7 +61,7 @@ Set `provider`, `model`, and any required `base_url` in `build/onboarding/config
 uv run --locked python examples/onboarding/main.py --text "Check my environment and tell me what is missing for the first Aurora startup."
 ```
 
-The assistant processes this message and exits; real conversations call your configured model. See the [first-run guide](examples/START.md) for continuous conversations, TUI and Panel connections, and [operations](docs/operations.md) for starting the main Bot.
+The assistant processes this message and exits; real conversations call your configured model. See the [first-run guide](examples/START.md) for continuous conversations, TUI and Panel connections, and [operations](apps/docsite/guide/operations.md) for starting the main Bot.
 
 ## AIGC
 
