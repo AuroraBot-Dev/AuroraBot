@@ -1,0 +1,10 @@
+{
+  "help": "启动所选宿主并导出实际运行图，随后正常关闭；--format 支持 text/json/mermaid",
+  "runtime": true,
+  "arguments": [
+    {
+      "name": "format",
+      "option": true
+    }
+  ]
+}

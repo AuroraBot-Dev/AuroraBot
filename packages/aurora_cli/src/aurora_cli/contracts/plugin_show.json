@@ -1,0 +1,13 @@
+{
+  "help": "查看插件清单、契约与发行依赖，不加载插件实现；--format 支持 text/json",
+  "runtime": false,
+  "arguments": [
+    {
+      "name": "name"
+    },
+    {
+      "name": "format",
+      "option": true
+    }
+  ]
+}
