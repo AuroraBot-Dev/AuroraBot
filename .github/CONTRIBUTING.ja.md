@@ -40,15 +40,15 @@ uv run --locked python examples/onboarding/main.py --init
 uv run --locked python examples/onboarding/main.py --text "環境を確認し、Aurora の初回起動に不足しているものを教えてください。"
 ```
 
-支援 Bot はこのメッセージを処理して終了します。実際の会話では設定したモデルを呼び出します。継続的な会話、TUI、Panel の接続は[初回起動ガイド](../examples/START.md)、正式な Bot の起動は[操作ガイド](../docs/operations.md)を参照してください。
+支援 Bot はこのメッセージを処理して終了します。実際の会話では設定したモデルを呼び出します。継続的な会話、TUI、Panel の接続は[初回起動ガイド](../examples/START.md)、正式な Bot の起動は[操作ガイド](../apps/docsite/guide/operations.md)を参照してください。
 
 テストと静的解析を実行するだけなら、実際のモデルキーは不要です。キーはローカルの `.env` かプロセスの環境にのみ書き込みます。キー、実際の会話、モデルの完全な応答、workspace event、アップロードしたファイル、実行ログをコミットしないでください。
 
 ## 変更の前に
 
-公開 contract、永続化、module 境界を変更する場合は、Bot のユースケース、不変条件、検証方法を明確にしてください。開発上の制約は [AGENTS.md](../AGENTS.md)、各コンポーネントの責務は[システム概要](../docs/aurorabot-design-v0.2.3.md)を参照してください。大きな設計は Issue や Discussion で議論します。
+公開 contract、永続化、module 境界を変更する場合は、Bot のユースケース、不変条件、検証方法を明確にしてください。開発上の制約は [AGENTS.md](../AGENTS.md)、各コンポーネントの責務は[システム概要](../docs/architecture/overview.md)を参照してください。大きな設計は Issue や Discussion で議論します。
 
-ドキュメントには現在の使い方、機能、制限を記載し、変更経緯は [docs/CHAGELOG.md](../docs/CHAGELOG.md) に記録します。簡体中文を基準とし、対応する翻訳も更新してください。
+ドキュメントには現在の使い方、機能、制限を記載します。独立した変更ごとに変更内容と検証結果を `CHANGELOG/entries/YYYYMMDD-<author>-<topic>.md` に記録し、コードと同じ PR に含めます。同じタスクの追加修正では既存の記録を更新し、ブランチ間でもファイル名を維持します。形式とリリース要約については [CHANGELOG の規約](../CHANGELOG/INDEX.md) を参照してください。簡体中文を基準とし、対応する翻訳も更新してください。
 
 ## 閉じたループを保つ
 

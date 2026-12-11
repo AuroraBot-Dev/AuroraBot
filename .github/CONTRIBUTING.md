@@ -41,15 +41,15 @@ uv run --locked python examples/onboarding/main.py --init
 uv run --locked python examples/onboarding/main.py --text "请检查我的环境，告诉我首次启动 Aurora 还缺什么。"
 ```
 
-助手处理这条消息后退出，真实对话会调用你配置的模型。连续对话、TUI 和 Panel 的连接方法见[首次启动指南](../examples/START.md)，正式 Bot 的启动见[操作指南](../docs/operations.md)。
+助手处理这条消息后退出，真实对话会调用你配置的模型。连续对话、TUI 和 Panel 的连接方法见[首次启动指南](../examples/START.md)，正式 Bot 的启动见[操作指南](../apps/docsite/guide/operations.md)。
 
 仅运行测试和静态检查不需要真实模型密钥。密钥只写入本地 `.env` 或进程环境；不要提交密钥、真实对话、完整模型回复、工作区事件、上传文件或运行日志。
 
 ## 在改动之前
 
-涉及公共契约、持久化或模块边界时，先明确 Bot 用例、不变量和验证方法。开发约束见 [AGENTS.md](../AGENTS.md)，组件职责见[系统总览](../docs/aurorabot-design-v0.2.3.md)。较大设计通过 Issue 或 Discussion 讨论。
+涉及公共契约、持久化或模块边界时，先明确 Bot 用例、不变量和验证方法。开发约束见 [AGENTS.md](../AGENTS.md)，组件职责见[系统总览](../docs/architecture/overview.md)。较大设计通过 Issue 或 Discussion 讨论。
 
-文档直接说明当前用法、能力和限制，变更经过写入 [docs/CHAGELOG.md](../docs/CHAGELOG.md)。公开说明以简体中文为准，并同步更新对应翻译。
+文档直接说明当前用法、能力和限制。每项独立变更与验收写入 `CHANGELOG/entries/YYYYMMDD-<author>-<topic>.md`，随代码在同一 PR 中提交；同一任务更新原条目，跨分支保留文件名。格式与发布汇总见 [CHANGELOG 约定](../CHANGELOG/INDEX.md)。公开说明以简体中文为准，并同步更新对应翻译。
 
 ## 保持闭环完整
 
@@ -140,7 +140,7 @@ pnpm --filter @aurorabot/panel build  # 构建 Panel
 pnpm exec uv run --locked aurora check --full  # 完整质量检查
 ```
 
-运行命令与连接选项见[操作指南](../docs/operations.md)，检查范围见[开发与验证](../docs/development.md)。
+运行命令与连接选项见[操作指南](../apps/docsite/guide/operations.md)，检查范围见[开发与验证](../docs/development/workflow.md)。
 
 新增 TypeScript 工程脚本放在 `scripts/*.ts`，通过 `pnpm exec node scripts/<name>.ts` 或根 `package.json` 的脚本运行。
 

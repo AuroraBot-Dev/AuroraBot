@@ -47,7 +47,7 @@ PowerShell 可先设置 `$env:DOCS_BASE = '/AuroraBot/'`。
 
 页面在站点目录直接编写 Markdown，导航与侧栏在 `.vitepress/config.ts`，品牌样式在 `.vitepress/theme/style.css`。编辑链接指向 GitHub 主线对应页面，功能分支内容合入后可访问。
 
-内容更新检查链接和锚点；主题或配置更新运行类型检查与生产构建，验证桌面与窄屏导航、本地搜索和主题切换。构建启用死链检查。验收记录统一写入 [CHAGELOG](../CHAGELOG.md)。
+内容更新检查链接和锚点；主题或配置更新运行类型检查与生产构建，验证桌面与窄屏导航、本地搜索和主题切换。构建启用死链检查。验收记录写入本次变更的独立条目，格式见 [CHANGELOG 约定](../../CHANGELOG/INDEX.md)。
 
 ## 复用来源
 
