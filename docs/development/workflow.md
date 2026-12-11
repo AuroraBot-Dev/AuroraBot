@@ -60,6 +60,8 @@ catalog 读取已安装发行包的静态目录，不导入插件或创建资源
 
 发布准备从 `main` 切出 `release/<目标版本>`，隔离该版本的验收与必要修复。分支名不等于已发布版本；不得借发布准备夹带下一周期功能。发布修复应合回 `main` 并同步至 `dev`、`nightly`。当前 Release 工作流仍要求标签提交属于 `main`，因此发布前需将相应发布准备合入 `main`；仅创建 release 分支不会启用从该分支直接发布。
 
+新架构仍处于 pre-stable 阶段，继续使用 `0.x`，不承诺公共接口已经稳定。本轮发布准备目标暂定 `v0.8.0`，使用 `release/v0.8.0`；这是下一版的准备目标，不表示已经发布或通过发布验收。当前包版本仍为 `0.1.0`，发行版本、内部包版本及依赖兼容范围须在发布准备中明确并落实，不能仅凭创建分支视为版本升级完成。
+
 ## CI 与发布
 
 GitHub 的 `CI` 工作流对 `nightly`、`dev`、`main` 和 `release/**` 的 push 及目标为这些分支的 PR 执行 Python 3.12 / 3.13 完整检查，使用 `.node-version`、`packageManager` 与锁文件安装环境。Python 3.12 作业额外构建全部 wheel 和 Panel、运行工作区外安装矩阵，并保存 Actions 产物。原生 TUI 验收包含在 `aurora check --full` 中。`apps/landing` 目前仅有工作区包声明。

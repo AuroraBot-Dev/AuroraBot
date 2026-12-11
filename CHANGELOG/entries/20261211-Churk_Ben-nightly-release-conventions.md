@@ -9,6 +9,7 @@
 - 日常开发从 nightly 切出分支，验证后合并回 nightly，按 nightly、dev、main 逐级集成。AGENTS、三种语言贡献指南与开发流程同步约定，发布准备分支从 main 切出。
 - 历史变更档案迁入 `CHANGELOG/legacy/CHANGELOG.md`，保留正文与章节锚点，更新文档引用并重定位档案内的相对链接。
 - CI 检查覆盖 nightly、dev、main 和 release 分支；文档站对这些目标分支的相关 PR 执行构建，部署仍仅从 main 进行。
+- 新架构继续采用 0.x，处于 pre-stable 阶段；下一版准备目标暂定 v0.8.0，发布准备分支从 main 切出。创建分支不等于修改包版本、打标签或完成发布验收。
 
 ## 兼容性与迁移
 
