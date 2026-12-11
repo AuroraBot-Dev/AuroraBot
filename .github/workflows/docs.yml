@@ -1,0 +1,80 @@
+name: Docs
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - apps/docsite/**
+      - tooling/tsconfig/**
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - .node-version
+      - .github/workflows/docs.yml
+  pull_request:
+    branches: [main]
+    paths:
+      - apps/docsite/**
+      - tooling/tsconfig/**
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - .node-version
+      - .github/workflows/docs.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: 构建文档站
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DOCS_BASE: /${{ github.event.repository.name }}/
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - name: 安装锁定工作区依赖
+        run: pnpm install --frozen-lockfile
+      - name: 检查类型并构建文档站
+        run: |
+          pnpm --filter @aurorabot/docsite typecheck
+          pnpm --filter @aurorabot/docsite build
+      - name: 上传 Pages 产物
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: apps/docsite/.vitepress/dist
+
+  deploy:
+    name: 发布文档站
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - uses: actions/configure-pages@v5
+      - name: 部署 GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

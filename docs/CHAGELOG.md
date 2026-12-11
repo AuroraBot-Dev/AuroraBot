@@ -1,5 +1,13 @@
 # 变更记录
 
+## 2026-12-11
+
+### 接入文档站 GitHub Pages 自动部署
+
+- 新增独立 Docs 工作流：站点、锁文件、运行时版本、共享 TypeScript 配置及工作流变更触发 PR 构建检查，合入 main 后发布；允许从 main 手动重新部署，其他分支只构建。复用现有 Node、pnpm 声明和锁定依赖，以 `/AuroraBot/` 为构建路径，产物为 `apps/docsite/.vitepress/dist`。
+- GitHub Pages 沿用 `https://aurorabot-dev.github.io/AuroraBot/`，发布来源改用 GitHub Actions；发布作业独占 pages/OIDC 写权限，使用现有 github-pages 环境并串行部署。维护文档同步发布入口、环境设置和自定义域名下的路径调整要求。
+- 本地验收：文档站类型检查和生产构建通过；12 个生成 HTML 页面的 377 处站内链接、资源与锚点通过；actionlint 1.7.12、工作流 Prettier 与差异检查通过。仅调整部署和维护文档，未新增业务测试、未运行全项目检查或调用真实模型。
+
 ## 2026-12-01
 
 ### 修复 PR #111 的短名查询与资源映射导出
