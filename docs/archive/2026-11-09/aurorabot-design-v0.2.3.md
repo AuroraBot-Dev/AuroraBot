@@ -9,7 +9,7 @@
 
 配套附件：[公共 ID 目录](aurorabot-id-catalog-v0.2.3.md)。保留规划身份并列出当前组件定义；名称存在不表示行为或字段已经冻结。
 
-执行能力由三个平级包分担：`aurora_control` 提供执行契约与四种控制组合，`aurora_agent` 提供 ReAct、模型调用、工具执行与运行调度，`aurora_bot` 负责默认装配、资源和产品入口。五条可运行示例见 [启动指南](START.md)，执行定义见 [公共 ID 目录第 6 节](aurorabot-id-catalog-v0.2.3.md#6-控制agentbot-与世界定义)，独立 harness 的边界与后续工作见 [拆包评估](aurora_agent_extraction_assessment.md)。本文其余规划部分保留设计语境，当前验收范围见 [变更记录](../../CHAGELOG.md)。
+执行能力由三个平级包分担：`aurora_control` 提供执行契约与四种控制组合，`aurora_agent` 提供 ReAct、模型调用、工具执行与运行调度，`aurora_bot` 负责默认装配、资源和产品入口。五条可运行示例见 [启动指南](START.md)，执行定义见 [公共 ID 目录第 6 节](aurorabot-id-catalog-v0.2.3.md#6-控制agentbot-与世界定义)，独立 harness 的边界与后续工作见 [拆包评估](aurora_agent_extraction_assessment.md)。本文其余规划部分保留设计语境，当前验收范围见 [变更记录](../../CHANGELOG.md)。
 
 ## 1. 项目概述
 
@@ -625,7 +625,7 @@ Monorepo 使用 Python `uv workspace` 与 TypeScript `pnpm workspace`，Python �
 - 执行能力拆分为平级的 `aurora_control` 与 `aurora_agent`：control 承载执行契约和四种控制组合，agent 承载 ReAct、模型调用、工具执行、默认阶段与运行调度；`aurora_bot` 保留配置、默认装配、资源所有权和产品入口。
 - 公共 ID 与插件入口按包归属：control 使用 `org.aurora.control`，agent 使用 `org.aurora.agent`；发现分组为 `aurora.plugins`，运行时不提供旧导入路径、旧插件名或旧 ID 别名。
 - AgentRuntime 通过宿主提供的 agent 获取、执行与占用查询连接，不再访问 `DefaultAssembly` 私有成员；运行句柄仍只存在于进程内。
-- 文档基线对齐时补充 M2 已完成状态：LiteLLM 适配、TOML 模型 profiles 与角色绑定、基本工具往返、CLI `run submit/activate/cancel`、取消与重启恢复均已验收；当时 M3 与 D10 尚未开始。当前进度见第 13 节，后续变更见[变更记录](../../CHAGELOG.md)。
+- 文档基线对齐时补充 M2 已完成状态：LiteLLM 适配、TOML 模型 profiles 与角色绑定、基本工具往返、CLI `run submit/activate/cancel`、取消与重启恢复均已验收；当时 M3 与 D10 尚未开始。当前进度见第 13 节，后续变更见[变更记录](../../CHANGELOG.md)。
 - 配置声明、结构校验、TOML 模板与 config 阶段服务归属 `aurora_config`；core 保留通用状态、持久化与生命周期机制。
 - 明确独立 harness 的目标集合为 core、adapter.model、control 与 agent，并记录拆包边界、测试与后续工作。
 - 同步包职责、命名空间、依赖方向、目录与里程碑；补充 `aurora_logging`、`aurora_world` 的当前边界。

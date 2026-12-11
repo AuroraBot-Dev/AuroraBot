@@ -32,3 +32,8 @@ Thumbs.db
 
 # User Configuration
 /data/
+
+# Temp Dictionary
+/tmp/
+tmp/
+.tmp/

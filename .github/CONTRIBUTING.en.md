@@ -40,15 +40,15 @@ Set `provider`, `model`, and any required `base_url` in `build/onboarding/config
 uv run --locked python examples/onboarding/main.py --text "Check my environment and tell me what is missing for the first Aurora startup."
 ```
 
-The assistant processes this message and exits; real conversations call your configured model. See the [first-run guide](../examples/START.md) for continuous conversations, TUI and Panel connections, and [operations](../docs/operations.md) for starting the main Bot.
+The assistant processes this message and exits; real conversations call your configured model. See the [first-run guide](../examples/START.md) for continuous conversations, TUI and Panel connections, and [operations](../apps/docsite/guide/operations.md) for starting the main Bot.
 
 Running tests and static checks does not require real model keys. Keys live only in the local `.env` or the process environment; never commit keys, real conversations, full model replies, workspace events, uploaded files, or run logs.
 
 ## Before making changes
 
-For changes to public contracts, persistence, or module boundaries, identify the Bot use case, invariants, and verification method. See [AGENTS.md](../AGENTS.md) for development constraints and the [system overview](../docs/aurorabot-design-v0.2.3.md) for component responsibilities. Discuss larger designs in Issues or Discussions.
+For changes to public contracts, persistence, or module boundaries, identify the Bot use case, invariants, and verification method. See [AGENTS.md](../AGENTS.md) for development constraints and the [system overview](../docs/architecture/overview.md) for component responsibilities. Discuss larger designs in Issues or Discussions.
 
-Documentation describes current usage, capabilities, and limits. Record changes in [docs/CHAGELOG.md](../docs/CHAGELOG.md). Simplified Chinese is authoritative; keep corresponding translations in sync.
+Documentation describes current usage, capabilities, and limits. Record each independent change and its validation in `CHANGELOG/entries/YYYYMMDD-<author>-<topic>.md`, included in the same PR as the code. Update the existing entry for follow-up work on the same task and retain its filename across branches. See the [changelog conventions](../CHANGELOG/INDEX.md) for the format and release summaries. Simplified Chinese is authoritative; keep corresponding translations in sync.
 
 ## Keep the loop closed
 
