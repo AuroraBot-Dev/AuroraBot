@@ -52,13 +52,19 @@ catalog 读取已安装发行包的静态目录，不导入插件或创建资源
 
 ## 文档与提交
 
-当前入口集中在 [项目索引](../INDEX.md)，START.md 保持为首次启动短指南。文档描述职责、公共约定和使用行为；实现步骤、私有方法与算法细节留在代码及测试。公开接口、配置或行为变化时同步主题文档，内部重构不要求重写使用指南。配置、操作、上下文与架构分别维护，旧计划和讨论保留归档标记；每项独立变更与验收写入 `CHANGELOG/entries/YYYYMMDD-<author>-<topic>.md`，随代码在同一 PR 中提交，同一任务更新原条目。文件名跨分支保持稳定，发布摘要链接原条目；格式与汇总规则见 [CHANGELOG 约定](../../CHANGELOG/INDEX.md)，历史记录保留在 [docs/CHANGELOG.md](../CHANGELOG.md)。
+当前入口集中在 [项目索引](../INDEX.md)，START.md 保持为首次启动短指南。文档描述职责、公共约定和使用行为；实现步骤、私有方法与算法细节留在代码及测试。公开接口、配置或行为变化时同步主题文档，内部重构不要求重写使用指南。配置、操作、上下文与架构分别维护，旧计划和讨论保留归档标记；每项独立变更与验收写入 `CHANGELOG/entries/YYYYMMDD-<author>-<topic>.md`，随代码在同一 PR 中提交，同一任务更新原条目。文件名跨分支保持稳定，发布摘要链接原条目；格式与汇总规则见 [CHANGELOG 约定](../../CHANGELOG/INDEX.md)，历史记录保留在 [CHANGELOG/legacy/CHANGELOG.md](../../CHANGELOG/legacy/CHANGELOG.md)。
 
 按项目 AGENTS.md 使用中文注释、docstring 与提交说明，小步提交，在功能分支验证后通过 PR 合并。README.md 和 AGENTS.md 的修改遵守用户确认规则；不改写用户数据来适配示例或测试。
 
+日常开发从 `nightly` 切出短期分支，验证后合并回 `nightly`；阶段性集成按 `nightly → dev → main` 推进。仓库保留同名历史 `nightly` 标签，命令中需要明确分支时使用 `refs/heads/nightly`，例如 `git switch -c feat/<功能名> refs/heads/nightly`。
+
+发布准备从 `main` 切出 `release/<目标版本>`，隔离该版本的验收与必要修复。分支名不等于已发布版本；不得借发布准备夹带下一周期功能。发布修复应合回 `main` 并同步至 `dev`、`nightly`。当前 Release 工作流仍要求标签提交属于 `main`，因此发布前需将相应发布准备合入 `main`；仅创建 release 分支不会启用从该分支直接发布。
+
+新架构仍处于 pre-stable 阶段，继续使用 `0.x`，不承诺公共接口已经稳定。本轮发布准备目标暂定 `v0.8.0`，使用 `release/v0.8.0`；这是下一版的准备目标，不表示已经发布或通过发布验收。当前包版本仍为 `0.1.0`，发行版本、内部包版本及依赖兼容范围须在发布准备中明确并落实，不能仅凭创建分支视为版本升级完成。
+
 ## CI 与发布
 
-GitHub 的 `CI` 工作流对 `main` 的 push 和 PR 执行 Python 3.12 / 3.13 完整检查，使用 `.node-version`、`packageManager` 与锁文件安装环境。Python 3.12 作业额外构建全部 wheel 和 Panel、运行工作区外安装矩阵，并保存 Actions 产物。原生 TUI 验收包含在 `aurora check --full` 中。`apps/landing` 目前仅有工作区包声明。
+GitHub 的 `CI` 工作流对 `nightly`、`dev`、`main` 和 `release/**` 的 push 及目标为这些分支的 PR 执行 Python 3.12 / 3.13 完整检查，使用 `.node-version`、`packageManager` 与锁文件安装环境。Python 3.12 作业额外构建全部 wheel 和 Panel、运行工作区外安装矩阵，并保存 Actions 产物。原生 TUI 验收包含在 `aurora check --full` 中。`apps/landing` 目前仅有工作区包声明。
 
 `apps/docsite` 使用 VitePress 2.x，独立维护使用指南；`docs/` 维护架构、决策和开发参考。根目录执行 `pnpm --filter @aurorabot/docsite dev` 启动文档站，`pnpm --filter @aurorabot/docsite build` 构建静态产物到 `apps/docsite/.vitepress/dist`。独立 `Docs` 工作流在相关 PR 中验证构建，合入 `main` 后自动发布到 GitHub Pages；支持从 `main` 手动重新发布，未绑定自定义域名。部署路径、环境设置与维护说明见[维护文档站](docsite.md)。
 

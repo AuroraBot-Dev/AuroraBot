@@ -82,9 +82,9 @@ Consequences of violations:
 
 ## Submit your work
 
-1. Create a short-lived branch from `main`; use `feat/<name>` for features, and `fix/` or `refact/` for fixes or refactoring.
+1. Create a short-lived branch from `nightly`; use `feat/<name>` for features, and `fix/` or `refact/` for fixes or refactoring.
 2. Keep each Pull Request focused on one reviewable goal, with matching tests and documentation.
-3. Set `main` as the merge target and describe behavioral changes, verification results, and related Issues.
+3. Target `nightly` for everyday contributions and describe behavioral changes, verification results, and related Issues. Integration proceeds through `nightly → dev → main`.
 4. Wait for CI and review, then delete the finished branch.
 
 ## Verification

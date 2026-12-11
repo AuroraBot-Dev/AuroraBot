@@ -35,7 +35,7 @@
 
 ## 历史与待定项
 
-[插件能力盘点](archive/2026-11-27/plugin-capability-boundaries.md)和[新基线实施计划](archive/2026-11-27/plugin-new-baseline-plan.md)保留迁移依据。W01–W10 的实现与验收已收口，完成记录见[变更记录](CHANGELOG.md)；历史正文中的拟议接口以当前查询参考为准。[更早资料](archive/2026-11-09/)保留当时语境。
+[插件能力盘点](archive/2026-11-27/plugin-capability-boundaries.md)和[新基线实施计划](archive/2026-11-27/plugin-new-baseline-plan.md)保留迁移依据。W01–W10 的实现与验收已收口，完成记录见[变更记录](../CHANGELOG/legacy/CHANGELOG.md)；历史正文中的拟议接口以当前查询参考为准。[更早资料](archive/2026-11-09/)保留当时语境。
 
 独立 harness、热装配和图编辑器仍属后续方向。本文档体系不为规划功能提供使用入口。
 
