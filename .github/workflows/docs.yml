@@ -12,7 +12,7 @@ on:
       - .node-version
       - .github/workflows/docs.yml
   pull_request:
-    branches: [main]
+    branches: [main, dev, nightly, 'release/**']
     paths:
       - apps/docsite/**
       - tooling/tsconfig/**

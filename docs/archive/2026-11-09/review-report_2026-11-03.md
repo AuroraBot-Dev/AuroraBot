@@ -289,5 +289,5 @@ uv run --locked python scripts/generate.py --check
 
 - 初稿关于“实际登记 108 个定义”和第 3 节生成检查等结论属于原基线的审查记录，不表示当前所有动态登记项仍为该数量。
 - 初稿记录用户已确认 docs/opencode_like_mcp_config.md 中两个 token 为测试用途且已删除；本次复核未重新核验凭证历史，不把该历史记录转化为新增处理任务。
-- 本次仅更新本报告及 docs/CHANGELOG.md，不修改实现、README.md、AGENTS.md 或用户配置；保留工作区其他任务的修改。
+- 本次仅更新本报告及 CHANGELOG/legacy/CHANGELOG.md，不修改实现、README.md、AGENTS.md 或用户配置；保留工作区其他任务的修改。
 - 设计规划不等于已实现能力；本报告将已确认缺陷、条件性风险、维护建议与未来能力分开定性。

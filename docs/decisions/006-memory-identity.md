@@ -16,4 +16,4 @@
 
 索引可识别实际模型和端点变更，同时允许凭证轮换。更换向量模型需要一次有成本的重建；存储和模型之间共享身份协议。
 
-依据：[模型资源](../../packages/aurora_model/src/aurora_model/resources.py)、[记忆存储](../../packages/aurora_memory/src/aurora_memory/store.py)、[2026-11-27 验收](../CHANGELOG.md#修复记忆索引缺少实际模型身份)。
+依据：[模型资源](../../packages/aurora_model/src/aurora_model/resources.py)、[记忆存储](../../packages/aurora_memory/src/aurora_memory/store.py)、[2026-11-27 验收](../../CHANGELOG/legacy/CHANGELOG.md#修复记忆索引缺少实际模型身份)。
