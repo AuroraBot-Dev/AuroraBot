@@ -31,11 +31,11 @@
 - [公共 ID 查询](reference/public-ids.md)：身份规则、静态目录与运行定义；完整条目从清单查询。
 - [开发与验证](development/workflow.md)：检查、生成、分发和发布。
 - [维护文档站](development/docsite.md)：VitePress 构建、内容边界和复用来源。
-- [变更与验收](CHAGELOG.md)：按日期保存变更结果与验证证据。
+- [变更与验收](../CHANGELOG/INDEX.md)：按独立变更保存结果与验证证据，并提供版本汇总约定。
 
 ## 历史与待定项
 
-[插件能力盘点](archive/2026-11-27/plugin-capability-boundaries.md)和[新基线实施计划](archive/2026-11-27/plugin-new-baseline-plan.md)保留迁移依据。W01–W10 的实现与验收已收口，完成记录见[变更记录](CHAGELOG.md)；历史正文中的拟议接口以当前查询参考为准。[更早资料](archive/2026-11-09/)保留当时语境。
+[插件能力盘点](archive/2026-11-27/plugin-capability-boundaries.md)和[新基线实施计划](archive/2026-11-27/plugin-new-baseline-plan.md)保留迁移依据。W01–W10 的实现与验收已收口，完成记录见[变更记录](CHANGELOG.md)；历史正文中的拟议接口以当前查询参考为准。[更早资料](archive/2026-11-09/)保留当时语境。
 
 独立 harness、热装配和图编辑器仍属后续方向。本文档体系不为规划功能提供使用入口。
 
