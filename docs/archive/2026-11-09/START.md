@@ -236,7 +236,7 @@ pnpm --filter @aurorabot/panel preview
 
 前端按 `layouts`、`views`、`components`、`composables`、`stores`、`services` 分工，工程结构与依赖边界见[架构设计](aurorabot-design-v0.2.3.md#102-界面动作边界)。开发时运行 `pnpm --filter @aurorabot/panel typecheck` 检查 TypeScript 与严格模板类型，`pnpm exec vitest run apps/aurora_panel` 执行服务和页面回归；图标从 `@lucide/vue` 按需导入，KunUI 品牌 token 统一在 `src/theme/index.css` 配置，强调色 `#4B79EC` 和对比色 `#ECBE4B` 与 TUI 一致。
 
-本切片未提供 ctx/TOML 编辑、浏览器偏好持久化或完整 Markdown 渲染。界面与连接回归见 `apps/aurora_panel/tests`、`tests/e2e/test_panel.py`，浏览器和布局验收记录见 [变更记录](../../CHAGELOG.md)。
+本切片未提供 ctx/TOML 编辑、浏览器偏好持久化或完整 Markdown 渲染。界面与连接回归见 `apps/aurora_panel/tests`、`tests/e2e/test_panel.py`，浏览器和布局验收记录见 [变更记录](../../CHANGELOG.md)。
 
 ### 浏览器访问与运行期认证
 
@@ -264,7 +264,7 @@ WS 先检查 Origin/Host，再要求在 10 秒内发送首帧 `{ "access_token":
 
 生产反向代理须终止 TLS、支持 WS Upgrade，并原样转发 Origin、Authorization 和明确允许的 Host。将公开域名加入 `--allowed-host`、页面的 HTTPS 来源加入 `--allowed-origin`，按需保留本机 Host 以供 CLI/TUI 使用；API 不信任 Forwarded/X-Forwarded-* 来改变来源或认证判断。后端不直接监听公网，不支持代理路径前缀。令牌只在进程内使用，要求 32–256 位 URL 安全字符；更换环境变量后重启宿主和客户端才能轮换，已连接 WS 随宿主关闭断开。
 
-来源与浏览器传输规则参考 [CORS](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS) 和 [WebSocket 构造器](https://developer.mozilla.org/en-US/docs/Web/API/WebSocket/WebSocket)。认证与默认装配回归见 `packages/aurora_api/tests/contract/test_browser_access.py`、`tests/e2e/test_browser_conversation.py`；真实浏览器验收记录见 [变更记录](../../CHAGELOG.md)。
+来源与浏览器传输规则参考 [CORS](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS) 和 [WebSocket 构造器](https://developer.mozilla.org/en-US/docs/Web/API/WebSocket/WebSocket)。认证与默认装配回归见 `packages/aurora_api/tests/contract/test_browser_access.py`、`tests/e2e/test_browser_conversation.py`；真实浏览器验收记录见 [变更记录](../../CHANGELOG.md)。
 
 
 ## 持续巡检宿主
@@ -413,7 +413,7 @@ assembly = "org.aurora.bot:assemblies/default"
 
 ## 使用已有配置启动真实模型后端
 
-模型与 MCP 统一安装包为 `aurora-adapter`，模块分别为 `aurora_adapter.model` 和 `aurora_adapter.mcp`。独立模型配置插件安装 `[model]`，LiteLLM 安装 `[litellm]`；默认 bot 已依赖后者。模型配置位于 `<data-dir>/config/org.aurora.adapter/model/profiles.toml` 与 `model/bindings.toml`，MCP 配置位于同一命名空间下的 `mcp.toml`。旧包、插件名、配置路径和公共 ID 的迁移见[变更记录](../../CHAGELOG.md#2026-11-04)，宿主不自动迁移旧数据。
+模型与 MCP 统一安装包为 `aurora-adapter`，模块分别为 `aurora_adapter.model` 和 `aurora_adapter.mcp`。独立模型配置插件安装 `[model]`，LiteLLM 安装 `[litellm]`；默认 bot 已依赖后者。模型配置位于 `<data-dir>/config/org.aurora.adapter/model/profiles.toml` 与 `model/bindings.toml`，MCP 配置位于同一命名空间下的 `mcp.toml`。旧包、插件名、配置路径和公共 ID 的迁移见[变更记录](../../CHANGELOG.md#2026-11-04)，宿主不自动迁移旧数据。
 
 三种快捷启动统一由 `scripts/` 中的脚本维护，`aurora` 与根目录 pnpm 命令调用同一份脚本，无须填写启动参数：
 

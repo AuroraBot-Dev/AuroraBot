@@ -8,9 +8,11 @@
 - 更改 README.md 或 AGENTS.md 需要用户确认；用户明确要求修改该文件即视为确认，不重复询问。
   - README.md 一般保持稳定，不轻易改动。
   - 可以捕捉用户提出的要求，并询问是否记录到 AGENTS.md。
-- 变更说明和验收记录写入[变更文档](docs/CHAGELOG.md)，不另外创建过程记录；用户明确指定独立文档时按指定位置编写。
 - 拆包或调整接口时同步处理依赖、公共 ID、插件入口、配置、消费者、示例和文档，不留下未经要求的兼容别名、转发层或重复实现。
 - 涉及 Github 操作的行为优先通过 gh-cli 完成.
+- 每项独立变更在 `CHANGELOG/entries/YYYYMMDD-<author>-<topic>.md` 维护一份说明和验收记录，随代码在同一 PR 中提交；同一任务的后续修正更新原条目，不按提交、贡献者或目标分支重复建档。文件名创建后保持稳定，多位贡献者写入正文。
+- 条目记录实际行为、兼容性与迁移影响、验证命令和结果，以及贡献者与关联 PR（有编号后补齐）；不将目标分支或计划发布日期写成已合入、已发布事实。跨分支合并或 cherry-pick 保留条目身份，适配差异在原条目中注明。
+- 记录格式及发布汇总见 [CHANGELOG 约定](CHANGELOG/INDEX.md)。发布时按实际纳入的变更整理 `CHANGELOG/releases/<version>.md`，链接原条目并保留原文件；日常 PR 不逐条更新共享索引。`docs/CHANGELOG.md` 仅保留历史，不再追加；不另外创建过程记录，用户明确指定独立文档时按指定位置编写。
 
 ## 项目结构
 
@@ -37,7 +39,8 @@
 │   ├── aurora_panel/          # Vue Web 界面
 │   ├── docsite/               # 文档站
 │   └── landing/               # 落地页
-├── docs/                     # 设计与公共 ID 文档
+├── CHANGELOG/                # 独立变更与验收记录、版本汇总
+├── docs/                     # 设计与公共 ID 文档、历史变更档案
 ├── examples/                 # 首次安装配置助手：朴素 ReAct + terminal MCP
 ├── scripts/                  # 开发与按需生成脚本
 ├── tooling/                  # TS、lint 与样式工具共享配置
@@ -121,6 +124,6 @@ uv build --all-packages --wheel --find-links build/meta --out-dir build/wheels
 - [架构设计](docs/architecture/overview.md)
 - [公共 ID 查询](docs/reference/public-ids.md)
 - [包边界决策](docs/decisions/001-package-boundaries.md)
-- [变更与验收记录](docs/CHAGELOG.md)
+- [变更与验收记录](CHANGELOG/INDEX.md)
 
 文档中的规划内容不等于已实现能力。发生不一致时先核对当前代码、插件清单和测试，不照搬历史交接文档中的待办。

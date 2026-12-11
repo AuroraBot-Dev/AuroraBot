@@ -2,7 +2,7 @@
 
 > 历史归档：2026-11-09。保留当时的设计、计划与验收语境，不作为当前功能承诺或操作指南；当前入口见 [文档索引](../../INDEX.md)。
 
-M2 已于 2026-10-31 完成并通过整体验收；本文保留 M2 期间的交接语境，不能作为当前待办清单。当前执行包定义见 [公共 ID 目录](aurorabot-id-catalog-v0.2.3.md)，可运行入口见 [示例指南](START.md)，交付与验收范围见 [变更记录](../../CHAGELOG.md)。
+M2 已于 2026-10-31 完成并通过整体验收；本文保留 M2 期间的交接语境，不能作为当前待办清单。当前执行包定义见 [公共 ID 目录](aurorabot-id-catalog-v0.2.3.md)，可运行入口见 [示例指南](START.md)，交付与验收范围见 [变更记录](../../CHANGELOG.md)。
 
 ## 1. 从哪里继续
 
@@ -17,7 +17,7 @@ M2 的内部顺序是从确定性本地工具开始，再用假模型完成“�
 3. [设计文档](aurorabot-design-v0.2.3.md)：第 4、5、7、8 节的已实现边界。
 4. [公共 ID 目录](aurorabot-id-catalog-v0.2.3.md)：第 5 节模型协议与第 6 节 control、agent、bot 定义。
 5. [示例指南](START.md)：core、control、独立 agent、默认 bot 与持续宿主的启动方式。
-6. [变更记录](../../CHAGELOG.md)：按日期及条目上下文阅读，历史描述不覆盖当前接口。
+6. [变更记录](../../CHANGELOG.md)：按日期及条目上下文阅读，历史描述不覆盖当前接口。
 
 接手时先检查工作区和最新提交，保留用户改动，不重新实现已交付切片。
 
@@ -118,7 +118,7 @@ CLI 基础能力：
 
 ## 5. 接续任务与待定决策
 
-M2 全部任务已完成，整体验收见 [变更记录](../../CHAGELOG.md) 的 M2.8 条目；当前 M3 的接续队列见 [计划第 11 节](plan.md)。
+M2 全部任务已完成，整体验收见 [变更记录](../../CHANGELOG.md) 的 M2.8 条目；当前 M3 的接续队列见 [计划第 11 节](plan.md)。
 
 | 决策 | M2 已确定 | M2 后仍需处理 |
 | --- | --- | --- |
@@ -155,4 +155,4 @@ uv run aurora --plugin aurora_control --plugin aurora_agent.model --plugin auror
 - [控制示例](../../../tests/e2e/test_control_flow_example.py)、[独立 Agent 示例](../../../tests/e2e/test_react_defaults_example.py)：真实进程、退出码与最终快照。
 - [宿主关闭](../../../tests/e2e/test_lifecycle_persistence.py)、[CLI 进程](../../../tests/e2e/test_cli.py)：在途写入、最终落盘和重启恢复。
 
-检查范围与改动相称，真实模型冒烟与离线测试分别报告；没有实际连接时不宣称真实模型已验证。注释、docstring 和提交使用中文，提交以动词开头、小步交付；README.md、AGENTS.md 修改须先经用户确认，变更叙述集中在 docs/CHAGELOG.md。
+检查范围与改动相称，真实模型冒烟与离线测试分别报告；没有实际连接时不宣称真实模型已验证。注释、docstring 和提交使用中文，提交以动词开头、小步交付；README.md、AGENTS.md 修改须先经用户确认，变更叙述集中在 docs/CHANGELOG.md。
