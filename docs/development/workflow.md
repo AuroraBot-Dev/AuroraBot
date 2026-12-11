@@ -60,7 +60,7 @@ catalog 读取已安装发行包的静态目录，不导入插件或创建资源
 
 GitHub 的 `CI` 工作流对 `main` 的 push 和 PR 执行 Python 3.12 / 3.13 完整检查，使用 `.node-version`、`packageManager` 与锁文件安装环境。Python 3.12 作业额外构建全部 wheel 和 Panel、运行工作区外安装矩阵，并保存 Actions 产物。原生 TUI 验收包含在 `aurora check --full` 中。`apps/landing` 目前仅有工作区包声明。
 
-`apps/docsite` 使用 VitePress 2.x，独立维护使用指南；`docs/` 维护架构、决策和开发参考。根目录执行 `pnpm --filter @aurorabot/docsite dev` 启动文档站，`pnpm --filter @aurorabot/docsite build` 构建静态产物到 `apps/docsite/.vitepress/dist`；详细说明见[维护文档站](docsite.md)。当前只提供构建与预览，尚未配置域名或自动部署。
+`apps/docsite` 使用 VitePress 2.x，独立维护使用指南；`docs/` 维护架构、决策和开发参考。根目录执行 `pnpm --filter @aurorabot/docsite dev` 启动文档站，`pnpm --filter @aurorabot/docsite build` 构建静态产物到 `apps/docsite/.vitepress/dist`。独立 `Docs` 工作流在相关 PR 中验证构建，合入 `main` 后自动发布到 GitHub Pages；支持从 `main` 手动重新发布，未绑定自定义域名。部署路径、环境设置与维护说明见[维护文档站](docsite.md)。
 
 维护者发布时先在单独的版本 PR 中同步工作区包版本，然后为已合入 `main` 的提交创建尚未使用的 `vX.Y.Z` 或 `vX.Y.Z-alpha/beta/rc.N` 标签。在 Actions 中从 `main` 手动运行 `Release` 并填写该标签。流程验证标签存在、主线归属及全部 Python 包版本，复用 CI 验证标签指向的确定提交，通过后创建附带 wheel 的 GitHub Release；不上传 PyPI，不自动创建或移动标签，不覆盖现有 Release。
 

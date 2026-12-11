@@ -20,7 +20,7 @@ pnpm --filter @aurorabot/docsite build
 pnpm --filter @aurorabot/docsite preview
 ```
 
-静态产物位于 `apps/docsite/.vitepress/dist`，保留 `.html` URL，可使用普通静态服务器。现有工作区检查会运行站点类型检查；静态构建通过上述命令执行，尚未配置域名或自动部署。
+静态产物位于 `apps/docsite/.vitepress/dist`，保留 `.html` URL，可使用普通静态服务器。现有工作区检查会运行站点类型检查；静态构建通过上述命令执行。
 
 子路径部署在构建和预览时设置 `DOCS_BASE`，值以 `/` 开头和结尾。Bash 示例：
 
@@ -30,6 +30,18 @@ DOCS_BASE=/AuroraBot/ pnpm --filter @aurorabot/docsite preview
 ```
 
 PowerShell 可先设置 `$env:DOCS_BASE = '/AuroraBot/'`。
+
+## 自动部署
+
+文档站发布到 [GitHub Pages](https://aurorabot-dev.github.io/AuroraBot/)，使用仓库子路径 `/AuroraBot/`，未绑定自定义域名。[Docs 工作流](../../.github/workflows/docs.yml)读取根目录声明的 Node、pnpm 版本，以锁定依赖执行类型检查与生产构建，构建同时检查文档死链。
+
+- 面向 `main` 的 PR 修改站点、依赖、TypeScript 共享配置或部署工作流时，只执行构建验证。
+- 对应改动合入 `main` 后，上传 `apps/docsite/.vitepress/dist` 并部署到 `github-pages` 环境。
+- 需要重新发布时，在 Actions 中选择 `Docs` → `Run workflow`，分支选择 `main`。其他分支手动运行只验证构建。
+
+仓库 Settings → Pages → Build and deployment 的 Source 使用 `GitHub Actions`；`github-pages` 环境的部署分支规则允许 `main`。部署权限仅授予发布作业，使用 `GITHUB_TOKEN` 和 OIDC，无需额外密钥；部署串行执行，不取消正在发布的任务。Actions 的部署环境链接指向线上站点。
+
+若以后绑定自定义域名，需同步调整工作流的 `DOCS_BASE` 并重新构建，不能直接复用仓库子路径产物。部署流程参考 [VitePress 官方指南](https://vitepress.dev/guide/deploy#github-pages)。
 
 ## 维护与验证
 
