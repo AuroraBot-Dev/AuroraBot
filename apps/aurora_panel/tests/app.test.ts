@@ -6,6 +6,7 @@ import type { Router } from 'vue-router';
 import { createApp, nextTick } from 'vue';
 import { createMemoryHistory } from 'vue-router';
 
+import { RemoteError } from '@aurorabot/client';
 import { createPinia, disposePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -42,6 +43,13 @@ function input(selector: string, value: string) {
   const node = element<HTMLInputElement | HTMLTextAreaElement>(selector);
   node.value = value;
   node.dispatchEvent(new Event('input', { bubbles: true }));
+}
+function clickButton(label: string) {
+  const target = [...document.querySelectorAll<HTMLButtonElement>('button')].find(
+    (button) => button.textContent?.trim() === label,
+  );
+  if (!target) throw new Error(`缺少按钮 ${label}`);
+  target.click();
 }
 async function connect() {
   input('input[data-testid=endpoint]', 'http://localhost:10270');
@@ -311,6 +319,79 @@ describe('浏览器工作台页面交互', () => {
     expect(element<HTMLTextAreaElement>('.composer textarea').value).toBe('');
     expect(client.closed).toBe(true);
     expect(clients.every((item) => item.sent.length === 0)).toBe(true);
+  });
+
+  it('按宿主配置 ID 编辑已有字段，保留注释和未知字段，冲突不重试', async () => {
+    const client = await connect();
+    const file = {
+      id: 'org.aurora.agent:configs/react_defaults',
+      path: 'custom/prompts.toml',
+      state: 'org.aurora.agent:state/defaults',
+    };
+    const plugin = { id: 'test.sky:configs/extra', path: 'other/prompts.toml', state: 'test.sky:state/extra' };
+    const revision = 'b'.repeat(64);
+    const content = '# 提示词\r\nsystem_prompt = "原文" # 保留\r\n[custom]\r\nsystem_prompt = "保持原样"\r\n';
+    const save = vi.fn().mockRejectedValue(new RemoteError('configuration_conflict', '配置变化', 409));
+    client.configuration = {
+      list: async () => [file, plugin],
+      get: async ({ id }) => ({ id, revision, content }),
+      save,
+    };
+    clickButton('设置');
+    await settle();
+    expect(element('.settings-nav').textContent).not.toContain('长期记忆');
+    clickButton('扩展配置');
+    await settle();
+    expect(element('.toml').textContent).toContain('保持原样');
+    expect(document.querySelector('.settings-content textarea')).toBeNull();
+    input('.settings-nav input', 'system_prompt');
+    await nextTick();
+    element('.settings-nav input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await settle();
+    input('.settings-content textarea', '第一行\n第二行');
+    await nextTick();
+    clickButton('检查修改 · 1');
+    await nextTick();
+    expect(save).not.toHaveBeenCalled();
+    clickButton('确认保存');
+    await settle();
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(save).toHaveBeenCalledWith({
+      id: file.id,
+      revision,
+      content: content.replace('"原文"', String.raw`"第一行\n第二行"`),
+    });
+    expect(element('.settings-content').textContent).toContain('草稿已保留');
+    expect(element<HTMLTextAreaElement>('.settings-content textarea').value).toBe('第一行\n第二行');
+    await useWorkbenchStore(pinia).disconnect();
+    await settle();
+    expect(element('.settings-nav').textContent).not.toContain('后端配置');
+    expect(document.querySelector('.settings-content textarea')).toBeNull();
+  });
+
+  it('已有回复排在新提交之前，查找按字面匹配且不改变消息顺序', async () => {
+    const client = await connect();
+    client.emit({
+      id: 'org.aurora.bot:state/react_work',
+      location: { instance_id: 'main', run_id: 'previous', part: 'model_output' },
+      value: { execution_id: 'older', text: '旧消息 [.*] 和 [.*]' },
+    });
+    input('.composer textarea', '新消息');
+    element('form.composer').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await settle();
+    expect(element('.run-group').textContent).toContain('旧消息');
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', ctrlKey: true }));
+    await nextTick();
+    input('.find input', '[.*]');
+    await settle();
+    const hits = document.querySelectorAll('mark');
+    expect(hits).toHaveLength(2);
+    expect(hits[0]?.classList.contains('hit')).toBe(true);
+    element<HTMLButtonElement>('button[aria-label=下一处]').click();
+    expect(hits[1]?.classList.contains('hit')).toBe(true);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await nextTick();
+    expect(document.querySelectorAll('mark')).toHaveLength(0);
   });
 
   it('非法 API 地址在表单中反馈，不建立订阅连接', async () => {
