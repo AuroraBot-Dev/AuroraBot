@@ -1,3 +1,4 @@
+import type { StateRecord } from '@aurorabot/client';
 import type { CliRenderer } from '@opentui/core';
 
 import { BoxRenderable, InputRenderable, ScrollBoxRenderable, TextRenderable } from '@opentui/core';
@@ -11,11 +12,14 @@ export class StatusPage {
   readonly root: BoxRenderable;
   readonly scroll: ScrollBoxRenderable;
   private readonly content: TextRenderable;
+  private displayed?: StateRecord;
   private readonly model: Workbench;
-  private selected = 0;
+  private readonly renderer: CliRenderer;
+  private selected?: string;
   private readonly selection: TextRenderable;
   constructor(renderer: CliRenderer, model: Workbench) {
     this.model = model;
+    this.renderer = renderer;
     this.root = new BoxRenderable(renderer, {
       flexDirection: 'column',
       flexGrow: 1,
@@ -37,11 +41,11 @@ export class StatusPage {
       focusedTextColor: colors.text,
     });
     this.filter.on('input', () => {
-      this.selected = 0;
+      this.selected = undefined;
       this.render();
     });
     this.root.add(this.filter);
-    this.selection = text(renderer, '', { fg: colors.accentLight, height: 2, truncate: true });
+    this.selection = text(renderer, '', { fg: colors.accentLight, wrapMode: 'none', truncate: true });
     this.root.add(this.selection);
     this.scroll = new ScrollBoxRenderable(renderer, {
       id: 'state-scroll',
@@ -59,39 +63,43 @@ export class StatusPage {
     this.root.add(this.scroll);
   }
   current() {
-    return this.records()[this.selected];
+    return this.selected ? this.model.records.get(this.selected) : undefined;
   }
   move(offset: number): void {
-    this.selected = Math.max(0, Math.min(this.records().length - 1, this.selected + offset));
-    this.render();
+    this.render(offset);
   }
-  render(): void {
-    const records = this.records();
-    this.selected = Math.min(this.selected, Math.max(0, records.length - 1));
-    const current = records[this.selected];
-    this.selection.content = current
-      ? visibleText(`选中 ${this.selected + 1}/${records.length} ${current.id}\n${JSON.stringify(current.location)}`)
-      : '';
-    this.content.content = visibleText(
-      `${records.length} 个状态\n\n${
-        records
-          .slice(0, 100)
-          .map(
-            (record, index) =>
-              `${index === this.selected ? '▶ ' : '  '}${record.id}\n${JSON.stringify(record.location)}\n${JSON.stringify(record.value, null, 2).slice(0, 8000)}`,
-          )
-          .join('\n\n') || '暂无匹配状态。'
-      }`,
+  render(offset = 0): void {
+    if (!this.root.visible) return;
+    const filter = this.filter.value.trim().toLowerCase();
+    const records = [...this.model.records].filter(
+      ([, record]) =>
+        (!record.location.instance_id || record.location.instance_id === this.model.instance) &&
+        (!filter || `${record.id} ${JSON.stringify(record.location)}`.toLowerCase().includes(filter)),
     );
-  }
-  private records() {
-    const filter = this.filter.value.toLocaleLowerCase();
-    return [...this.model.records.values()]
-      .filter(
-        (record) =>
-          (!record.location.instance_id || record.location.instance_id === this.model.instance) &&
-          `${record.id} ${JSON.stringify(record.location)}`.toLocaleLowerCase().includes(filter),
-      )
-      .slice(0, 100);
+    const previous = records.findIndex(([key]) => key === this.selected);
+    const index = Math.max(0, Math.min(records.length - 1, previous + offset));
+    const key = records[index]?.[0];
+    if (this.selected !== key) this.scroll.scrollTo(0);
+    this.selected = key;
+    const current = this.current();
+    const rows = this.renderer.height >= 26 ? 5 : 1;
+    const start = Math.max(0, Math.min(index - Math.floor(rows / 2), records.length - rows));
+    this.selection.content = visibleText(
+      records
+        .slice(start, start + rows)
+        .map(([address, record], position) => {
+          const prefix = address === key ? '▶' : ' ';
+          return `${prefix} ${start + position + 1}/${records.length}  ${record.id}  ${JSON.stringify(record.location)}`;
+        })
+        .join('\n'),
+    );
+    if (!current) {
+      this.content.content = filter ? '暂无匹配状态。' : '暂无状态。';
+    } else if (this.displayed !== current) {
+      const value = JSON.stringify(current.value, null, 2);
+      const preview = value.length > 8000 ? `${value.slice(0, 8000)}\n… 仅预览前 8000 个字符` : value;
+      this.content.content = visibleText(`${current.id}\n${JSON.stringify(current.location)}\n\n${preview}`);
+    }
+    this.displayed = current;
   }
 }

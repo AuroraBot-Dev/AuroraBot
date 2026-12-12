@@ -197,8 +197,11 @@ export class WorkbenchView {
       void this.model.editor.openConfiguration();
       this.openEditor();
     } else if (this.page === 'state' && (key.name === 'f6' || (key.ctrl && key.name === 'n'))) {
-      this.model.editor.openCtx(key.name === 'f6' ? this.statusPage.current() : undefined);
-      this.openEditor();
+      const current = this.statusPage.current();
+      if (key.name !== 'f6' || current) {
+        this.model.editor.openCtx(key.name === 'f6' ? current : undefined);
+        this.openEditor();
+      }
     } else if (this.page === 'state' && (key.name === 'up' || key.name === 'down'))
       this.statusPage.move(key.name === 'up' ? -1 : 1);
     else if (key.name === 'tab') this.switchPage(this.page === 'chat' ? 'state' : 'chat');
@@ -235,7 +238,7 @@ export class WorkbenchView {
 
   private render(): void {
     if (this.disposed) return;
-    const compact = this.help.root.visible && this.renderer.height < 24;
+    const compact = this.renderer.height < 24;
     this.composer.height = compact ? 3 : 5;
     this.input.height = compact ? 1 : 3;
     const { model } = this;
