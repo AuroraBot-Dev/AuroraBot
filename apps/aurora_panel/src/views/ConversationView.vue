@@ -1,8 +1,19 @@
 <script setup lang="ts">
-import { nextTick, ref } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 
 import { KunButton, KunTextarea } from '@kungal/ui-vue';
-import { ArrowUp, AudioLines, ChevronRight, History, Link2, Paperclip, Square, Wrench, X } from '@lucide/vue';
+import {
+  ArrowDown,
+  ArrowUp,
+  AudioLines,
+  ChevronRight,
+  History,
+  Link2,
+  Paperclip,
+  Square,
+  Wrench,
+  X,
+} from '@lucide/vue';
 
 import SubmissionMessage from '../components/conversation/SubmissionMessage.vue';
 import { useAutoScroll } from '../composables/useAutoScroll';
@@ -13,12 +24,24 @@ const store = useWorkbenchStore();
 const { busy, current, groups, history, pending } = useConversation();
 const feed = ref<HTMLElement>();
 const filePicker = ref<HTMLInputElement>();
+const historyOpen = ref(false);
+const historyText = computed(() => (historyOpen.value ? JSON.stringify(history.value, null, 2) : ''));
 async function selectFiles(event: Event) {
   const input = event.target as HTMLInputElement;
   await store.addFiles([...(input.files ?? [])]);
   input.value = '';
 }
-const { follow, onScroll } = useAutoScroll(feed, () => groups.value);
+const { follow, following, onScroll } = useAutoScroll(feed, () => groups.value);
+const conversationKey = computed(() => JSON.stringify([store.state.url, store.state.instance]));
+watch(conversationKey, () => {
+  historyOpen.value = false;
+  follow();
+});
+async function toggleHistory(event: Event) {
+  historyOpen.value = (event.currentTarget as HTMLDetailsElement).open;
+  await nextTick();
+  onScroll();
+}
 async function submit() {
   await nextTick();
   if (store.submit()) follow();
@@ -41,9 +64,14 @@ function keydown(event: KeyboardEvent) {
   <section class="conversation-page" aria-label="交流工作区">
     <div ref="feed" class="conversation-feed" @scroll="onScroll">
       <div class="feed-inner">
-        <details v-if="history.length" class="activity-details saved-context">
+        <details
+          v-if="history.length"
+          :key="conversationKey"
+          class="activity-details saved-context"
+          @toggle="toggleHistory"
+        >
           <summary><History :size="16" />已保存的上下文 · {{ history.length }} 条</summary>
-          <pre>{{ JSON.stringify(history, null, 2) }}</pre>
+          <pre v-if="historyOpen">{{ historyText }}</pre>
         </details>
         <div v-if="!groups.length && !pending.length" class="conversation-welcome">
           <div class="welcome-symbol"><AudioLines :size="34" :stroke-width="1.5" /></div>
@@ -52,7 +80,12 @@ function keydown(event: KeyboardEvent) {
             <Link2 :size="17" />连接 Aurora<ChevronRight :size="16" />
           </KunButton>
         </div>
-        <section v-for="group in groups" :key="`${group.session}/${group.id}`" class="run-group" aria-label="运行记录">
+        <section
+          v-for="group in groups"
+          :key="JSON.stringify([group.session, group.id])"
+          class="run-group"
+          aria-label="运行记录"
+        >
           <div class="run-divider">
             <span>运行 {{ group.id.slice(0, 8) }}</span>
             <KunButton
@@ -66,7 +99,12 @@ function keydown(event: KeyboardEvent) {
               <Square :size="12" />停止
             </KunButton>
           </div>
-          <SubmissionMessage v-for="message in group.messages" :key="message.request.request_id" :message="message" />
+          <SubmissionMessage
+            v-for="message in group.messages"
+            :key="message.request.request_id"
+            v-bind="message"
+            @retry="store.retry(message)"
+          />
           <article v-for="activity in group.activities" :key="activity.execution" class="message assistant-message">
             <span class="message-avatar bot-avatar"><AudioLines :size="18" /></span>
             <div class="message-body">
@@ -89,10 +127,18 @@ function keydown(event: KeyboardEvent) {
             </div>
           </article>
         </section>
-        <SubmissionMessage v-for="message in pending" :key="message.request.request_id" :message="message" />
+        <SubmissionMessage
+          v-for="message in pending"
+          :key="message.request.request_id"
+          v-bind="message"
+          @retry="store.retry(message)"
+        />
       </div>
     </div>
     <div class="composer-dock">
+      <button v-if="!following" type="button" class="follow-latest" @click="follow">
+        <ArrowDown :size="15" />回到最新
+      </button>
       <div v-if="current?.status === 'running' && typeof current.run_id === 'string'" class="running-bar">
         <span>Aurora 正在运行</span>
         <KunButton
@@ -131,7 +177,7 @@ function keydown(event: KeyboardEvent) {
           </KunButton>
         </div>
         <KunTextarea
-          :key="`${store.state.url}/${store.state.instance}`"
+          :key="conversationKey"
           v-model="store.draft"
           label="发送给 Bot 的消息"
           :rows="3"

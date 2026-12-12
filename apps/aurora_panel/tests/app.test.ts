@@ -182,7 +182,7 @@ describe('浏览器工作台页面交互', () => {
     expect(clients.every((client) => client.closed)).toBe(true);
   });
 
-  it('中文组字与换行不提交，Enter 只发送一次并清空草稿', async () => {
+  it('中文组字与换行不提交，Enter 只发送一次，消息随回执更新', async () => {
     const client = await connect();
     input('.composer textarea', '中文消息');
     const textarea = element<HTMLTextAreaElement>('.composer textarea');
@@ -197,9 +197,38 @@ describe('浏览器工作台页面交互', () => {
     expect(client.sent[0]?.text).toBe('中文消息');
     expect(textarea.value).toBe('');
     expect(document.body.textContent).toContain('已接纳 · 运行中');
+    for (const receipt of client.receipts.values()) receipt.run_status = 'completed';
+    await useWorkbenchStore(pinia).refresh();
+    await nextTick();
+    expect(element('.user-message .message-byline').textContent).toContain('已完成');
   });
 
-  it('切页保留草稿，公开状态按地址筛选并将内容作为文本显示', async () => {
+  it('上翻时新输出不打断阅读，回到最新后恢复跟随', async () => {
+    const client = await connect();
+    const feed = element('.conversation-feed');
+    let height = 1200;
+    Object.defineProperties(feed, { scrollHeight: { get: () => height }, clientHeight: { value: 400 } });
+    feed.scrollTop = 150;
+    feed.dispatchEvent(new Event('scroll'));
+    const location = { instance_id: 'main', run_id: 'run-one', part: 'model_output' };
+    const output = (text: string) =>
+      client.emit({ id: 'org.aurora.bot:state/react_work', location, value: { execution_id: 'turn', text } });
+    output('第一段');
+    await settle();
+    expect(feed.scrollTop).toBe(150);
+    element<HTMLButtonElement>('.follow-latest').click();
+    await settle();
+    expect(feed.scrollTop).toBeGreaterThanOrEqual(800);
+    expect(document.querySelector('.follow-latest')).toBeNull();
+    height = 2000;
+    output('第一段和第二段');
+    await settle();
+    expect(feed.scrollTop).toBeGreaterThanOrEqual(1600);
+    expect(element('.assistant-message').textContent).toContain('第一段和第二段');
+    expect(document.querySelectorAll('.assistant-message')).toHaveLength(1);
+  });
+
+  it('切页保留草稿，公开状态按实例和地址筛选并将内容作为文本显示', async () => {
     const client = await connect();
     input('.composer textarea', '还没发送的草稿');
     client.emit({
@@ -207,11 +236,27 @@ describe('浏览器工作台页面交互', () => {
       location: { instance_id: 'main' },
       value: '<img src=x onerror=alert(1)>',
     });
+    client.emit({ id: 'dev.panel:state/example', location: { instance_id: 'other' }, value: '其他实例' });
+    client.emit({ id: 'dev.panel:state/global', location: {}, value: '全局' });
     await navigate('[data-testid=nav-state]');
-    input('#state-filter', 'dev.panel');
+    input('#state-filter', ' DEV.panel ');
     await nextTick();
     expect(element('.state-detail').textContent).toContain('<img src=x onerror=alert(1)>');
     expect(document.querySelector('.state-detail img')).toBeNull();
+    expect(document.querySelectorAll('.state-list button')).toHaveLength(2);
+    element<HTMLInputElement>('.state-scope input').click();
+    await nextTick();
+    expect(document.querySelectorAll('.state-list button')).toHaveLength(3);
+    element('.state-list button').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    await nextTick();
+    expect(element('.state-detail').textContent).toContain('其他实例');
+    element<HTMLInputElement>('.state-scope input').click();
+    await nextTick();
+    expect(element('.state-detail').textContent).not.toContain('其他实例');
+    useWorkbenchStore(pinia).select('other');
+    await nextTick();
+    expect(element('.state-detail').textContent).toContain('其他实例');
+    useWorkbenchStore(pinia).select('main');
     await navigate('[data-testid=nav-conversation]');
     expect(element<HTMLTextAreaElement>('.composer textarea').value).toBe('还没发送的草稿');
     expect(client.sent).toHaveLength(0);

@@ -41,7 +41,7 @@ uv run --locked python examples/onboarding/main.py --token-env AURORA_API_TOKEN 
 | 帮助 | F12；输入为空时也可按 ? |
 | 退出 TUI | Ctrl+C，后端仍继续运行 |
 
-状态页按 ID / location 筛选；F6 编辑已有地址，Ctrl+N 新建。编辑器 F5 读取、F8 准备保存、Ctrl+D 准备删除、F9 确认、Esc 返回。默认只读开放的地址不能写入。
+状态页显示当前实例与全局状态，按 ID / location 筛选。用 ↑↓ 选择地址、PgUp / PgDn 翻阅当前值；超过 8000 个字符时仅预览开头。F6 编辑选中地址，Ctrl+N 新建。编辑器 F5 读取、F8 准备保存、Ctrl+D 准备删除、F9 确认、Esc 返回。默认只读开放的地址不能写入。
 
 `--save-preferences` 显式保存连接选择并退出；正常退出保存页面和全局工具展开偏好。草稿、消息、凭证与请求身份不保存。Windows 默认偏好在 `%APPDATA%/AuroraBot/tui.json`，其他平台在 XDG 配置目录下；`--preferences` 可选择独立文件。
 
@@ -56,5 +56,7 @@ uv run --locked python examples/onboarding/main.py --token-env AURORA_API_TOKEN 
 开发服务器可读取根目录环境文件中的 AURORA_API_TOKEN 和可选 AURORA_API_URL，通过本机同源接口提供运行期连接默认值；生产构建和 preview 保持手动连接。令牌不写浏览器存储或静态构建。
 
 Panel 提供实例选择、交流与只读状态。Enter 发送、Shift+Enter 换行，输入法选词不会误发送。可发送图片、PDF 和 UTF-8 文本文件，每条最多 8 个、合计 10 MiB；实际模型能力决定能否处理。附件草稿只在页面内存，发送后内容进入后端历史和快照。模型思考独立折叠展示。
+
+上翻阅读时暂停跟随输出，点击「回到最新」恢复。公开状态默认展示当前实例与全局状态，勾选「显示所有实例」可跨实例查看。按 ID 或位置筛选，聚焦列表后用 ↑↓ 切换地址，列表与详情可分别滚动。
 
 单独安装命令行包时，本地命令使用 `aurora-cli`；`serve` 和 `--connect` 需要 `aurora-cli[api]`。项目统一安装已包含 API 依赖。

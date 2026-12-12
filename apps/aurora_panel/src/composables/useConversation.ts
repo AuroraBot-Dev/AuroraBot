@@ -1,3 +1,5 @@
+import type { RunGroup } from '../types/workbench.ts';
+
 import { computed } from 'vue';
 
 import { BOT } from '../constants/bot.ts';
@@ -13,27 +15,23 @@ export function useConversation() {
   const pending = computed(() => submissions.value.filter((item) => !item.receipt));
   const busy = computed(() => store.state.submissions.some((item) => item.status === 'sending'));
   const groups = computed(() => {
-    const identities = new Map<string, { id: string; session: string }>();
+    const runs = new Map<string, RunGroup>();
+    function group(session: string, id: string): RunGroup {
+      const key = JSON.stringify([session, id]);
+      let run = runs.get(key);
+      if (!run) {
+        run = { id, session, messages: [], activities: [] };
+        runs.set(key, run);
+      }
+      return run;
+    }
     for (const item of submissions.value) {
-      if (item.receipt)
-        identities.set(`${item.receipt.session_id}/${item.receipt.run_id}`, {
-          id: item.receipt.run_id,
-          session: item.receipt.session_id,
-        });
+      if (item.receipt) group(item.receipt.session_id, item.receipt.run_id).messages.push(item);
     }
     for (const item of store.state.activities) {
-      if (item.instance === store.state.instance)
-        identities.set(`${item.session}/${item.run}`, { id: item.run, session: item.session });
+      if (item.instance === store.state.instance) group(item.session, item.run).activities.push(item);
     }
-    return [...identities.values()].map((group) => ({
-      ...group,
-      messages: submissions.value.filter(
-        (item) => item.receipt?.run_id === group.id && item.receipt.session_id === group.session,
-      ),
-      activities: store.state.activities.filter(
-        (item) => item.run === group.id && item.session === group.session && item.instance === store.state.instance,
-      ),
-    }));
+    return [...runs.values()];
   });
   const history = computed(() => {
     const record = store.state.records.find(

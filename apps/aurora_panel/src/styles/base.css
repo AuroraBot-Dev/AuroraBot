@@ -298,11 +298,33 @@ pre {
 }
 
 .composer-dock {
+  position: relative;
   flex-shrink: 0;
   width: 100%;
   max-width: 870px;
   padding: 12px 30px 18px;
   margin: 0 auto;
+}
+
+.follow-latest {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 8px 14px;
+  font-size: 12px;
+  color: var(--color-primary-text);
+  background: white;
+  border: 1px solid #dde5f5;
+  border-radius: 20px;
+  box-shadow: 0 3px 14px #3555a51a;
+  transform: translateX(-50%);
+}
+
+.follow-latest:hover {
+  background: #f0f4ff;
 }
 
 .composer {
@@ -345,8 +367,8 @@ pre {
 }
 
 .composer-hint {
-  font-size: 10px;
-  color: #99a2b3;
+  font-size: 12px;
+  color: #66738c;
 }
 
 .running-bar {
@@ -369,8 +391,8 @@ pre {
   justify-content: space-between;
   min-height: 40px;
   margin-bottom: 12px;
-  font-size: 10px;
-  color: #9ba5b8;
+  font-size: 12px;
+  color: #66738c;
   border-bottom: 1px solid #edf0f8;
 }
 
@@ -414,8 +436,8 @@ pre {
 }
 
 .message-byline span {
-  font-size: 10px;
-  color: #99a2b3;
+  font-size: 12px;
+  color: #66738c;
 }
 
 .message-text {
@@ -472,6 +494,20 @@ pre {
   margin: 12px;
 }
 
+.activity-details .message-text {
+  padding: 12px 14px;
+}
+
+.composer .action-row {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.composer .action-row button {
+  max-width: 100%;
+  overflow: hidden;
+}
+
 .saved-context {
   margin-bottom: 12px;
 }
@@ -522,9 +558,11 @@ pre {
 }
 
 .state-page {
+  display: flex;
   flex: 1;
+  flex-direction: column;
   min-height: 0;
-  padding: 28px 36px;
+  padding: 14px 36px 24px;
   overflow-y: auto;
 }
 
@@ -533,7 +571,7 @@ pre {
   gap: 16px;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 28px;
+  margin-bottom: 8px;
 }
 
 .state-heading h1 {
@@ -542,24 +580,44 @@ pre {
   font-weight: 600;
 }
 
+.state-scope {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  width: fit-content;
+  margin-bottom: 14px;
+  font-size: 12px;
+  accent-color: var(--color-primary);
+  cursor: pointer;
+}
+
 .state-browser {
   display: grid;
-  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
-  gap: 24px;
-  margin-top: 20px;
+  flex: 1;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 16px;
+  min-height: 200px;
+  margin-top: 16px;
 }
 
 .state-list {
   display: grid;
   gap: 8px;
   align-content: start;
+  overflow-y: auto;
+}
+
+.state-list button:focus-visible {
+  outline-offset: -3px;
 }
 
 .state-list button {
   display: flex;
   gap: 10px;
   align-items: start;
-  padding: 16px;
+  padding: 12px;
   text-align: left;
   border: 1px solid var(--panel-line);
   border-radius: 12px;
@@ -578,8 +636,8 @@ pre {
 .state-list strong,
 .state-list small {
   display: block;
-  font-size: 11px;
-  line-height: 1.8;
+  font-size: 12px;
+  line-height: 1.6;
   overflow-wrap: anywhere;
 }
 
@@ -589,7 +647,12 @@ pre {
 
 .state-list small {
   margin-top: 5px;
-  color: #8a95ab;
+  font-size: 11px;
+  color: #626e86;
+}
+
+.state-list button:hover {
+  background: #f5f7fc;
 }
 
 .state-list button[aria-pressed='true'] {
@@ -600,9 +663,15 @@ pre {
 .state-detail {
   min-width: 0;
   padding: 20px;
+  overflow-y: auto;
   background: white;
   border: 1px solid var(--panel-line);
   border-radius: 16px;
+}
+
+.state-detail pre {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 
 .state-detail h2,
@@ -664,7 +733,10 @@ pre {
   }
 
   .state-browser {
+    grid-template-rows: minmax(0, 2fr) minmax(0, 3fr);
     grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    min-height: 280px;
   }
 }
 
@@ -752,11 +824,15 @@ pre {
   }
 
   .state-page {
-    padding: 24px 14px;
+    padding: 10px 14px;
   }
 
   .state-heading {
     flex-wrap: wrap;
+  }
+
+  .state-heading h1 {
+    font-size: 20px;
   }
 
   .state-detail {

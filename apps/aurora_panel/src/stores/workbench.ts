@@ -27,9 +27,9 @@ export const useWorkbenchStore = defineStore('workbench', () => {
     },
   });
   const draft = computed({
-    get: () => drafts[`${state.value.url}/${state.value.instance}`] ?? '',
+    get: () => drafts[draftKey.value] ?? '',
     set: (value: string) => {
-      drafts[`${state.value.url}/${state.value.instance}`] = value;
+      drafts[draftKey.value] = value;
     },
   });
 
