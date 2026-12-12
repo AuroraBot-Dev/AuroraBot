@@ -1,14 +1,54 @@
-/** 品牌蓝与暖金沿用 TUI 调色板。 */
 :root {
-  --color-primary: #4b79ec;
-  --color-primary-text: #3555a5;
-  --color-primary-foreground: #fff;
-  --color-primary-500: #4b79ec;
-  --color-primary-600: #3555a5;
-  --color-secondary: #ecbe4b;
-  --color-secondary-foreground: #30394d;
-  --color-secondary-text: #806019;
-  --panel-ink: #30394d;
-  --panel-muted: #798296;
-  --panel-line: #e9edf5;
+  --warning: #aa5626;
+  --hover: color-mix(in srgb, var(--ink) 5%, transparent);
+  --ink: #23272e;
+  --sub: #69727e;
+  --muted: #787f89;
+  --border: #e7e8ea;
+  --side: #f6f7f9;
+  --paper: white;
+  --quiet: #f4f5f7;
+  --active: #e6edfc;
+  --blue: #355fc9;
+  --bubble: #edf2fc;
+  --haze: #e4e9f2;
+  --far: #d5e0f6;
+  --ridge: #b3c8ed;
+  --wood: #829edf;
+  --pine: #496cb8;
+  --str: #18735a;
+  --color-primary: #466ed4;
+  --color-primary-text: #335ebb;
+  --color-primary-foreground: white;
+  --mono: 'Maple Mono NF CN', ui-monospace, monospace;
+
+  font-family: Inter, 'Segoe UI', 'Noto Sans CJK SC', 'PingFang SC', sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+  -webkit-font-smoothing: antialiased;
+}
+
+:root.kun-dark-mode {
+  --warning: #efbd82;
+  --color-primary-foreground: #131d33;
+  --ink: #e0e2e7;
+  --sub: #a4adbd;
+  --muted: #98a2b3;
+  --border: #303236;
+  --side: #181a1f;
+  --paper: #1f2126;
+  --quiet: #292c33;
+  --active: #2a3856;
+  --blue: #9ebaff;
+  --bubble: #2c3c5b;
+  --haze: #2a2e3a;
+  --far: #2c3856;
+  --ridge: #374977;
+  --wood: #425e99;
+  --pine: #213051;
+  --str: #92cfb3;
+  --color-primary: #82a4fc;
+  --color-primary-text: #9ebaff;
+
+  color-scheme: dark;
 }

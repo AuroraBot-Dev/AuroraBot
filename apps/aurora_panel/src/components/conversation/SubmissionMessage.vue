@@ -2,24 +2,23 @@
 import type { Submission } from '../../types/workbench';
 
 import { KunButton } from '@kungal/ui-vue';
-import { UserRound } from '@lucide/vue';
 
 import { statusNames } from '../../constants/status';
 import { useWorkbenchStore } from '../../stores/workbench';
-
-defineProps<Submission>();
+import MessageText from './MessageText.vue';
+defineProps<Submission & { term: string }>();
 defineEmits<{ retry: [] }>();
 const store = useWorkbenchStore();
 </script>
 
 <template>
   <article class="message user-message">
-    <span class="message-avatar user-avatar"><UserRound :size="18" /></span>
     <div class="message-body">
       <div class="message-byline">
-        <strong>你</strong><span>{{ statusNames[status] }}</span>
+        <strong>你</strong>
+        <span>{{ statusNames[status] }}</span>
       </div>
-      <div v-if="request.text" class="message-text user-bubble">{{ request.text }}</div>
+      <div v-if="request.text" class="message-text user-bubble"><MessageText :text="request.text" :term="term" /></div>
       <ul v-if="request.files?.length" aria-label="已发送附件">
         <li v-for="(file, index) in request.files" :key="index">{{ file.name }}</li>
       </ul>
@@ -40,3 +39,53 @@ const store = useWorkbenchStore();
     </div>
   </article>
 </template>
+<style scoped>
+.user-message {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 20px;
+}
+
+.message-body {
+  max-width: 84%;
+  overflow-wrap: anywhere;
+}
+
+.message-byline {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-bottom: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.user-bubble {
+  width: fit-content;
+  padding: 11px 17px;
+  margin-left: auto;
+  font-size: 15px;
+  line-height: 1.75;
+  white-space: pre-wrap;
+  background: var(--bubble);
+  border-radius: 15px 15px 4px;
+}
+
+ul {
+  margin-top: 5px;
+  font-size: 13px;
+  color: var(--sub);
+  text-align: right;
+}
+
+@media (width<760px) {
+  .message-body {
+    max-width: 92%;
+  }
+
+  .user-bubble {
+    padding: 10px 14px;
+    font-size: 14px;
+  }
+}
+</style>
