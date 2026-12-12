@@ -8,6 +8,7 @@ import { text, visibleText } from '../text.ts';
 /** 每轮模型输出独立解析，未闭合代码围栏不会影响其他消息。 */
 export class ModelOutput extends BoxRenderable {
   readonly markdown: MarkdownRenderable;
+  private source?: string;
 
   constructor(renderer: CliRenderer, syntaxStyle: SyntaxStyle) {
     super(renderer, { flexDirection: 'column', flexShrink: 0 });
@@ -26,10 +27,12 @@ export class ModelOutput extends BoxRenderable {
   }
 
   update(content: string, streaming: boolean): boolean {
+    this.markdown.streaming = streaming;
+    if (this.source === content) return false;
+    this.source = content;
     const value = visibleText(content);
     const changed = this.markdown.content !== value;
     this.visible = Boolean(value);
-    this.markdown.streaming = streaming;
     if (changed) this.markdown.content = value;
     return changed;
   }

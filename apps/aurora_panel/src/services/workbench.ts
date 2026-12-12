@@ -23,12 +23,16 @@ export class PanelWorkbench {
     submissions: [],
     url: '',
   };
+  get configuration() {
+    return this.state.connection === 'connected' ? this.client?.configuration : undefined;
+  }
   private client?: PanelClient;
   private defaultConnection?: AbortController;
   private defaultConnectionAttempted = false;
   private epoch = 0;
   private readonly factory: (url: string, token: string) => PanelClient;
   private readonly listeners = new Set<() => void>();
+  private observationOrder = 0;
   private refreshGeneration = 0;
   private refreshTask?: Promise<void>;
   private timer?: ReturnType<typeof setInterval>;
@@ -195,6 +199,7 @@ export class PanelWorkbench {
       return false;
     }
     const message: Submission = {
+      order: this.observationOrder++,
       request: {
         session_id: this.state.session,
         instance_id: this.state.instance,
@@ -224,6 +229,7 @@ export class PanelWorkbench {
       );
       if (!activity) {
         activity = {
+          order: this.observationOrder++,
           execution: value.execution_id,
           run: record.location.run_id,
           results: [],

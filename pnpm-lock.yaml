@@ -171,14 +171,14 @@ catalogs:
       specifier: 10.0.1
       version: 10.0.1
     '@kungal/ui-core':
-      specifier: 2.64.1
-      version: 2.64.1
+      specifier: 2.66.0
+      version: 2.66.0
     '@kungal/ui-tokens':
-      specifier: 2.64.1
-      version: 2.64.1
+      specifier: 2.66.0
+      version: 2.66.0
     '@kungal/ui-vue':
-      specifier: 2.64.1
-      version: 2.64.1
+      specifier: 2.66.0
+      version: 2.66.0
     '@lucide/vue':
       specifier: 1.70.0
       version: 1.70.0
@@ -284,6 +284,9 @@ catalogs:
     tailwindcss:
       specifier: 4.3.5
       version: 4.3.5
+    toml-eslint-parser:
+      specifier: 1.0.3
+      version: 1.0.3
     typescript:
       specifier: 6.0.3
       version: 6.0.3
@@ -378,19 +381,22 @@ importers:
         version: link:../../packages/aurora_client
       '@kungal/ui-core':
         specifier: 'catalog:'
-        version: 2.64.1
+        version: 2.66.0
       '@kungal/ui-tokens':
         specifier: 'catalog:'
-        version: 2.64.1(tailwindcss@4.3.5)
+        version: 2.66.0(tailwindcss@4.3.5)
       '@kungal/ui-vue':
         specifier: 'catalog:'
-        version: 2.64.1(async-validator@4.2.5)(vue@3.5.44(typescript@6.0.3))
+        version: 2.66.0(async-validator@4.2.5)(vue@3.5.44(typescript@6.0.3))
       '@lucide/vue':
         specifier: 'catalog:'
         version: 1.70.0(vue@3.5.44(typescript@6.0.3))
       pinia:
         specifier: 'catalog:'
         version: 4.1.0(@vue/devtools-api@8.2.1)(typescript@6.0.3)(vue@3.5.44(typescript@6.0.3))
+      toml-eslint-parser:
+        specifier: 'catalog:'
+        version: 1.0.3
       vue:
         specifier: 'catalog:'
         version: 3.5.44(typescript@6.0.3)
@@ -802,16 +808,16 @@ packages:
   '@keyv/serialize@1.1.1':
     resolution: {integrity: sha512-dXn3FZhPv0US+7dtJsIi2R+c7qWYiReoEh5zUntWCf4oSpMNib8FDhSoed6m3QyZdx5hK7iLFkYk3rNxwt8vTA==}
 
-  '@kungal/ui-core@2.64.1':
-    resolution: {integrity: sha512-IgxTAtPvmHAFvR75h6Ee0pSB381lOr0SV6YlhiWSXCSRrHZ/fGzavL8of2d8Z7CISd2vcCB4TDNFfh53DgNGPg==}
+  '@kungal/ui-core@2.66.0':
+    resolution: {integrity: sha512-AD38DYpVkOlEayMBTN+eeXQjsCAPIiyxrMaP+j7EK+MpqfosTZ6JTjIb4o+TWQVNp9WrKnswikD3cQFW+08Hzw==}
 
-  '@kungal/ui-tokens@2.64.1':
-    resolution: {integrity: sha512-z4RV7KGNSd86LW2toPqziv/saF0gQgYJ69WGhq7zqbmuLLdAufAf/zOSPOJxqGX0Xl0GQUWw7HJOmsVUG0Ulug==}
+  '@kungal/ui-tokens@2.66.0':
+    resolution: {integrity: sha512-xGEbNXYnNLFFwCNfLrMgzYe/TDWzx1HFDoAe9gh6OLCm1BIS4V9OsPuwtdH4XGTIqnM73ZZFuOaeYhZtRGrAew==}
     peerDependencies:
       tailwindcss: ^4.0.0
 
-  '@kungal/ui-vue@2.64.1':
-    resolution: {integrity: sha512-hySGBUwrUTqLetpxrwsejjJrjpPwuqRS+X66sCfkEirxkx/hIZEJXqItpBAVN5WZiz0J07i/TsipPhG0bYDICQ==}
+  '@kungal/ui-vue@2.66.0':
+    resolution: {integrity: sha512-qsMvF9NhtnjPr2H3EnwMf2EKzEXYSm/5KNFvQ+nCD2+yhWJAmluf8hna6vfckP8oK3IURzEoDjSFqCQu87m0RA==}
     peerDependencies:
       vue: ^3.5.0
 
@@ -2895,6 +2901,10 @@ packages:
     resolution: {integrity: sha512-65P7iz6X5yEr1cwcgvQxbbIw7Uk3gOy5dIdtZ4rDveLqhrdJP+Li/Hx6tyK0NEb+2GCyneCMJiGqrADCSNk8sQ==}
     engines: {node: '>=8.0'}
 
+  toml-eslint-parser@1.0.3:
+    resolution: {integrity: sha512-A5F0cM6+mDleacLIEUkmfpkBbnHJFV1d2rprHU2MXNk7mlxHq2zGojA+SRvQD1RoMo9gqjZPWEaKG4v1BQ48lw==}
+    engines: {node: ^20.19.0 || ^22.13.0 || >=24}
+
   trim-lines@3.0.1:
     resolution: {integrity: sha512-kRj8B+YHZCc9kQYdWfJB2/oUl9rA99qbowYYBtr4ui4mZyAQ2JpvVBd/6U2YloATfqBhBTSMhTpgBHtU0Mf3Rg==}
 
@@ -3427,19 +3437,19 @@ snapshots:
 
   '@keyv/serialize@1.1.1': {}
 
-  '@kungal/ui-core@2.64.1':
+  '@kungal/ui-core@2.66.0':
     dependencies:
       clsx: 2.1.1
       tailwind-merge: 3.7.0
 
-  '@kungal/ui-tokens@2.64.1(tailwindcss@4.3.5)':
+  '@kungal/ui-tokens@2.66.0(tailwindcss@4.3.5)':
     dependencies:
       tailwindcss: 4.3.5
 
-  '@kungal/ui-vue@2.64.1(async-validator@4.2.5)(vue@3.5.44(typescript@6.0.3))':
+  '@kungal/ui-vue@2.66.0(async-validator@4.2.5)(vue@3.5.44(typescript@6.0.3))':
     dependencies:
       '@floating-ui/vue': 1.1.11(vue@3.5.44(typescript@6.0.3))
-      '@kungal/ui-core': 2.64.1
+      '@kungal/ui-core': 2.66.0
       '@vueuse/core': 14.4.0(vue@3.5.44(typescript@6.0.3))
       '@vueuse/integrations': 14.4.0(async-validator@4.2.5)(focus-trap@8.2.4)(vue@3.5.44(typescript@6.0.3))
       date-fns: 4.4.0
@@ -5239,6 +5249,10 @@ snapshots:
   to-regex-range@5.0.1:
     dependencies:
       is-number: 7.0.0
+
+  toml-eslint-parser@1.0.3:
+    dependencies:
+      eslint-visitor-keys: 5.0.1
 
   trim-lines@3.0.1: {}
 

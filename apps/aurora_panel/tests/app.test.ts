@@ -6,6 +6,7 @@ import type { Router } from 'vue-router';
 import { createApp, nextTick } from 'vue';
 import { createMemoryHistory } from 'vue-router';
 
+import { RemoteError } from '@aurorabot/client';
 import { createPinia, disposePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -42,6 +43,13 @@ function input(selector: string, value: string) {
   const node = element<HTMLInputElement | HTMLTextAreaElement>(selector);
   node.value = value;
   node.dispatchEvent(new Event('input', { bubbles: true }));
+}
+function clickButton(label: string) {
+  const target = [...document.querySelectorAll<HTMLButtonElement>('button')].find(
+    (button) => button.textContent?.trim() === label,
+  );
+  if (!target) throw new Error(`缺少按钮 ${label}`);
+  target.click();
 }
 async function connect() {
   input('input[data-testid=endpoint]', 'http://localhost:10270');
@@ -182,7 +190,7 @@ describe('浏览器工作台页面交互', () => {
     expect(clients.every((client) => client.closed)).toBe(true);
   });
 
-  it('中文组字与换行不提交，Enter 只发送一次并清空草稿', async () => {
+  it('中文组字与换行不提交，Enter 只发送一次，消息随回执更新', async () => {
     const client = await connect();
     input('.composer textarea', '中文消息');
     const textarea = element<HTMLTextAreaElement>('.composer textarea');
@@ -197,9 +205,38 @@ describe('浏览器工作台页面交互', () => {
     expect(client.sent[0]?.text).toBe('中文消息');
     expect(textarea.value).toBe('');
     expect(document.body.textContent).toContain('已接纳 · 运行中');
+    for (const receipt of client.receipts.values()) receipt.run_status = 'completed';
+    await useWorkbenchStore(pinia).refresh();
+    await nextTick();
+    expect(element('.user-message .message-byline').textContent).toContain('已完成');
   });
 
-  it('切页保留草稿，公开状态按地址筛选并将内容作为文本显示', async () => {
+  it('上翻时新输出不打断阅读，回到最新后恢复跟随', async () => {
+    const client = await connect();
+    const feed = element('.conversation-feed');
+    let height = 1200;
+    Object.defineProperties(feed, { scrollHeight: { get: () => height }, clientHeight: { value: 400 } });
+    feed.scrollTop = 150;
+    feed.dispatchEvent(new Event('scroll'));
+    const location = { instance_id: 'main', run_id: 'run-one', part: 'model_output' };
+    const output = (text: string) =>
+      client.emit({ id: 'org.aurora.bot:state/react_work', location, value: { execution_id: 'turn', text } });
+    output('第一段');
+    await settle();
+    expect(feed.scrollTop).toBe(150);
+    element<HTMLButtonElement>('.follow-latest').click();
+    await settle();
+    expect(feed.scrollTop).toBeGreaterThanOrEqual(800);
+    expect(document.querySelector('.follow-latest')).toBeNull();
+    height = 2000;
+    output('第一段和第二段');
+    await settle();
+    expect(feed.scrollTop).toBeGreaterThanOrEqual(1600);
+    expect(element('.assistant-message').textContent).toContain('第一段和第二段');
+    expect(document.querySelectorAll('.assistant-message')).toHaveLength(1);
+  });
+
+  it('切页保留草稿，公开状态按实例和地址筛选并将内容作为文本显示', async () => {
     const client = await connect();
     input('.composer textarea', '还没发送的草稿');
     client.emit({
@@ -207,11 +244,27 @@ describe('浏览器工作台页面交互', () => {
       location: { instance_id: 'main' },
       value: '<img src=x onerror=alert(1)>',
     });
+    client.emit({ id: 'dev.panel:state/example', location: { instance_id: 'other' }, value: '其他实例' });
+    client.emit({ id: 'dev.panel:state/global', location: {}, value: '全局' });
     await navigate('[data-testid=nav-state]');
-    input('#state-filter', 'dev.panel');
+    input('#state-filter', ' DEV.panel ');
     await nextTick();
     expect(element('.state-detail').textContent).toContain('<img src=x onerror=alert(1)>');
     expect(document.querySelector('.state-detail img')).toBeNull();
+    expect(document.querySelectorAll('.state-list button')).toHaveLength(2);
+    element<HTMLInputElement>('.state-scope input').click();
+    await nextTick();
+    expect(document.querySelectorAll('.state-list button')).toHaveLength(3);
+    element('.state-list button').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    await nextTick();
+    expect(element('.state-detail').textContent).toContain('其他实例');
+    element<HTMLInputElement>('.state-scope input').click();
+    await nextTick();
+    expect(element('.state-detail').textContent).not.toContain('其他实例');
+    useWorkbenchStore(pinia).select('other');
+    await nextTick();
+    expect(element('.state-detail').textContent).toContain('其他实例');
+    useWorkbenchStore(pinia).select('main');
     await navigate('[data-testid=nav-conversation]');
     expect(element<HTMLTextAreaElement>('.composer textarea').value).toBe('还没发送的草稿');
     expect(client.sent).toHaveLength(0);
@@ -266,6 +319,79 @@ describe('浏览器工作台页面交互', () => {
     expect(element<HTMLTextAreaElement>('.composer textarea').value).toBe('');
     expect(client.closed).toBe(true);
     expect(clients.every((item) => item.sent.length === 0)).toBe(true);
+  });
+
+  it('按宿主配置 ID 编辑已有字段，保留注释和未知字段，冲突不重试', async () => {
+    const client = await connect();
+    const file = {
+      id: 'org.aurora.agent:configs/react_defaults',
+      path: 'custom/prompts.toml',
+      state: 'org.aurora.agent:state/defaults',
+    };
+    const plugin = { id: 'test.sky:configs/extra', path: 'other/prompts.toml', state: 'test.sky:state/extra' };
+    const revision = 'b'.repeat(64);
+    const content = '# 提示词\r\nsystem_prompt = "原文" # 保留\r\n[custom]\r\nsystem_prompt = "保持原样"\r\n';
+    const save = vi.fn().mockRejectedValue(new RemoteError('configuration_conflict', '配置变化', 409));
+    client.configuration = {
+      list: async () => [file, plugin],
+      get: async ({ id }) => ({ id, revision, content }),
+      save,
+    };
+    clickButton('设置');
+    await settle();
+    expect(element('.settings-nav').textContent).not.toContain('长期记忆');
+    clickButton('扩展配置');
+    await settle();
+    expect(element('.toml').textContent).toContain('保持原样');
+    expect(document.querySelector('.settings-content textarea')).toBeNull();
+    input('.settings-nav input', 'system_prompt');
+    await nextTick();
+    element('.settings-nav input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await settle();
+    input('.settings-content textarea', '第一行\n第二行');
+    await nextTick();
+    clickButton('检查修改 · 1');
+    await nextTick();
+    expect(save).not.toHaveBeenCalled();
+    clickButton('确认保存');
+    await settle();
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(save).toHaveBeenCalledWith({
+      id: file.id,
+      revision,
+      content: content.replace('"原文"', String.raw`"第一行\n第二行"`),
+    });
+    expect(element('.settings-content').textContent).toContain('草稿已保留');
+    expect(element<HTMLTextAreaElement>('.settings-content textarea').value).toBe('第一行\n第二行');
+    await useWorkbenchStore(pinia).disconnect();
+    await settle();
+    expect(element('.settings-nav').textContent).not.toContain('后端配置');
+    expect(document.querySelector('.settings-content textarea')).toBeNull();
+  });
+
+  it('已有回复排在新提交之前，查找按字面匹配且不改变消息顺序', async () => {
+    const client = await connect();
+    client.emit({
+      id: 'org.aurora.bot:state/react_work',
+      location: { instance_id: 'main', run_id: 'previous', part: 'model_output' },
+      value: { execution_id: 'older', text: '旧消息 [.*] 和 [.*]' },
+    });
+    input('.composer textarea', '新消息');
+    element('form.composer').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await settle();
+    expect(element('.run-group').textContent).toContain('旧消息');
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', ctrlKey: true }));
+    await nextTick();
+    input('.find input', '[.*]');
+    await settle();
+    const hits = document.querySelectorAll('mark');
+    expect(hits).toHaveLength(2);
+    expect(hits[0]?.classList.contains('hit')).toBe(true);
+    element<HTMLButtonElement>('button[aria-label=下一处]').click();
+    expect(hits[1]?.classList.contains('hit')).toBe(true);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await nextTick();
+    expect(document.querySelectorAll('mark')).toHaveLength(0);
   });
 
   it('非法 API 地址在表单中反馈，不建立订阅连接', async () => {

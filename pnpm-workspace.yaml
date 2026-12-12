@@ -6,9 +6,9 @@ packages:
 catalog:
   '@eslint-community/eslint-plugin-eslint-comments': 4.8.1
   '@eslint/js': 10.0.1
-  '@kungal/ui-core': 2.64.1
-  '@kungal/ui-tokens': 2.64.1
-  '@kungal/ui-vue': 2.64.1
+  '@kungal/ui-core': 2.66.0
+  '@kungal/ui-tokens': 2.66.0
+  '@kungal/ui-vue': 2.66.0
   '@lucide/vue': 1.70.0
   '@opentui/core': 0.8.1
   '@stylistic/stylelint-plugin': 5.3.1
@@ -44,6 +44,7 @@ catalog:
   stylelint-order: 8.1.2
   stylelint-scss: 7.4.0
   tailwindcss: 4.3.5
+  toml-eslint-parser: 1.0.3
   typescript: 6.0.3
   vite: 8.3.5
   vitepress: 2.0.0-alpha.21

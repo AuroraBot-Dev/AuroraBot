@@ -92,6 +92,39 @@ test('ctx 与 TOML 编辑、确认锁定、错误反馈和窄终端可操作', a
   }
 });
 
+test('状态浏览超过百项后仍能定位详情，前序地址删除不改变编辑目标', async () => {
+  const terminal = await createTestRenderer({ width: 80, height: 26, kittyKeyboard: true });
+  const client = new FakeClient();
+  client.records = Array.from({ length: 101 }, (_, index) => ({
+    id: 'dev.test:state/item',
+    location: { slot: String(index) },
+    value: `内容 ${index}`,
+  }));
+  const model = new Workbench(client);
+  const view = new WorkbenchView(terminal.renderer, model, () => {});
+  try {
+    await model.start();
+    terminal.mockInput.pressKey('F2');
+    for (let index = 0; index < 100; index++) terminal.mockInput.pressArrow('down');
+    await terminal.renderOnce();
+    assert.match(terminal.captureCharFrame(), /101\/101/);
+    await client.delete({ key: 'dev.test:state/item', location: { slot: '0' } });
+    client.emit({ id: 'dev.test:state/item', location: { slot: '100' }, value: '末项已更新' });
+    await terminal.renderOnce();
+    assert.match(terminal.captureCharFrame(), /末项已更新/);
+    terminal.mockInput.pressKey('F6');
+    assert.equal(view.editorPanel.value.plainText, '"末项已更新"');
+    terminal.mockInput.pressEscape();
+    await terminal.mockInput.pasteBracketedText('没有匹配项');
+    terminal.mockInput.pressKey('F6');
+    assert.equal(view.statusPage.filter.focused, true);
+  } finally {
+    view.dispose();
+    await model.close();
+    await terminal.dispose();
+  }
+});
+
 test('重开终端恢复页面、焦点和工具偏好，不恢复草稿或运行请求', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'aurora-tui-native-'));
   const path = join(directory, 'tui.json');

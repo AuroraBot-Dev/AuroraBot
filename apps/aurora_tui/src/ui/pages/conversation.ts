@@ -120,6 +120,15 @@ export class ConversationPage {
           )
         : '';
     let contentChanged = false;
+    const guides = new Map<string, string[]>();
+    for (const message of model.messages) {
+      if (!message.receipt) continue;
+      const key = JSON.stringify([message.request.session_id, message.receipt.run_id]);
+      const entries = guides.get(key) ?? [];
+      const status = message.status === 'accepted' ? '' : ` · ${messages[message.status]}`;
+      entries.push(`你${status}\n${message.request.text}`);
+      guides.set(key, entries);
+    }
     for (const group of model.groups) {
       let card = this.cards.get(group);
       if (!card) {
@@ -157,16 +166,10 @@ export class ConversationPage {
       else if (group.observed && group.observed !== 'running')
         label = `后端报告 ${group.observed} · ${group.phase || '等待核对'}`;
       card.title.content = visibleText(`● 运行 ${group.id.slice(0, 8)}  ${label}`);
-      const guides = model.messages
-        .filter((message) => message.receipt?.run_id === group.id && message.request.session_id === group.session)
-        .map(
-          (message) =>
-            `你${message.status === 'accepted' ? '' : ` · ${messages[message.status]}`}\n${message.request.text}`,
-        );
-      const content = visibleText(guides.join('\n\n'));
+      const content = guides.get(JSON.stringify([group.session, group.id]))?.join('\n\n') ?? '';
       card.body.visible = Boolean(content);
       if (card.bodyText !== content) {
-        card.body.content = content;
+        card.body.content = visibleText(content);
         card.bodyText = content;
         contentChanged = true;
       }
@@ -198,8 +201,9 @@ export class ConversationPage {
         group.status === 'pending' &&
         (group.observed === 'running' || !group.observed);
     }
+    const activeGroups = new Set(model.groups);
     for (const [group, card] of this.cards) {
-      if (!model.groups.includes(group)) {
+      if (!activeGroups.has(group)) {
         card.box.destroyRecursively();
         this.cards.delete(group);
         this.expanded.delete(group);

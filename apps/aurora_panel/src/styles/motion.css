@@ -1,0 +1,28 @@
+:root {
+  --motion-fast: 140ms;
+  --motion-standard: 180ms;
+  --motion-fade: 200ms;
+  --motion-slide: 260ms;
+  --ease-slide: cubic-bezier(0.22, 0.75, 0.25, 1);
+}
+
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity var(--motion-fade);
+}
+
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after,
+  *::backdrop {
+    scroll-behavior: auto !important;
+    transition: none !important;
+    animation: none !important;
+  }
+}
