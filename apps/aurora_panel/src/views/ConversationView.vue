@@ -53,13 +53,18 @@ async function toggleHistory(event: Event) {
 }
 </script>
 <template>
-  <section class="conversation-page" aria-label="交流工作区">
+  <section class="conversation-page flex min-h-0 flex-1 flex-col" aria-label="交流工作区">
     <Transition name="find">
       <MessageSearch v-if="store.findOpen" v-model="filter" :feed="feed" @close="store.findOpen = false" />
     </Transition>
-    <div ref="feed" class="conversation-feed" @scroll.passive="onScroll" @toggle.capture="onScroll">
-      <div class="reading">
-        <details v-if="history.length" :key="conversationKey" class="saved-context" @toggle="toggleHistory">
+    <div
+      ref="feed"
+      class="conversation-feed min-h-0 flex-1 overflow-y-auto overscroll-contain"
+      @scroll.passive="onScroll"
+      @toggle.capture="onScroll"
+    >
+      <div class="reading-column">
+        <details v-if="history.length" :key="conversationKey" class="mt-5" @toggle="toggleHistory">
           <summary>
             <ChevronRight :size="14" />
             <History :size="16" />
@@ -67,7 +72,7 @@ async function toggleHistory(event: Event) {
           </summary>
           <pre v-if="historyOpen">{{ historyText }}</pre>
         </details>
-        <div v-if="!groups.length && !pending.length" class="welcome">
+        <div v-if="!groups.length && !pending.length" class="welcome grid justify-items-center gap-4.5 text-center">
           <img src="../assets/aurora.svg" width="48" alt="" />
           <h1>{{ store.state.ready ? `和 ${store.state.instance} 开始对话` : '开始对话' }}</h1>
           <KunButton v-if="!store.state.ready" variant="flat" color="primary" @click="store.settings = 'connection'">
@@ -77,7 +82,7 @@ async function toggleHistory(event: Event) {
           </KunButton>
         </div>
         <section v-for="group in groups" :key="group.key" class="run-group" :data-run="group.key" aria-label="运行记录">
-          <div class="run-divider">
+          <div class="run-status">
             <span>运行 {{ group.id.slice(0, 8) }}</span>
             <KunButton
               v-if="group.session === store.state.session && group.messages.some((item) => item.status === 'accepted')"
@@ -115,18 +120,18 @@ async function toggleHistory(event: Event) {
         />
       </div>
     </div>
-    <div class="composer-dock">
+    <div class="composer-dock reading-column relative flex-none">
       <button
         v-if="!following"
         type="button"
-        class="follow-latest"
+        class="follow-latest absolute grid place-items-center rounded-full"
         aria-label="回到最新"
         title="回到最新"
         @click="follow"
       >
         <ArrowDown :size="15" />
       </button>
-      <div v-if="current?.status === 'running' && typeof current.run_id === 'string'" class="running-bar">
+      <div v-if="current?.status === 'running' && typeof current.run_id === 'string'" class="run-status">
         <span>Aurora 正在运行</span>
         <KunButton
           size="sm"
@@ -145,20 +150,10 @@ async function toggleHistory(event: Event) {
     </div>
   </section>
 </template>
-<style scoped>
-.conversation-page {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-height: 0;
-}
 
+<style scoped>
 .welcome {
-  display: grid;
-  gap: 18px;
-  justify-items: center;
   margin: clamp(30px, 12vh, 140px) auto;
-  text-align: center;
 }
 
 .welcome h1 {
@@ -168,45 +163,32 @@ async function toggleHistory(event: Event) {
 }
 
 .conversation-feed {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
   scrollbar-gutter: stable both-edges;
-  overscroll-behavior: contain;
 }
 
-.reading,
-.composer-dock {
+.reading-column {
   width: 100%;
-  max-width: 812px;
-  padding: 0 36px;
-  margin: 0 auto;
-}
-
-.saved-context {
-  margin-top: 20px;
+  max-width: var(--reading-width);
+  padding-inline: var(--reading-gutter);
+  margin-inline: auto;
 }
 
 .run-group {
   padding-block: 24px 8px;
 }
 
-.run-divider,
-.running-bar {
+.run-status {
   display: flex;
   gap: 8px;
   align-items: center;
   justify-content: center;
   margin-bottom: 16px;
-  font-size: 12px;
+  font-size: var(--type-caption);
   color: var(--muted);
 }
 
 .composer-dock {
-  position: relative;
-  flex: none;
-  padding-top: 23px;
-  padding-bottom: 22px;
+  padding-block: 23px 22px;
 }
 
 .composer-dock::before {
@@ -218,50 +200,32 @@ async function toggleHistory(event: Event) {
 }
 
 .follow-latest {
-  position: absolute;
   top: 3px;
   left: 50%;
   z-index: 1;
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
+  width: var(--control-size);
+  height: var(--control-size);
   color: var(--sub);
   background: var(--paper);
   border: 1px solid var(--border);
-  border-radius: 50%;
   box-shadow: 0 2px 7px #10182712;
   transform: translateX(-50%);
 }
 
 .follow-latest:hover {
-  color: var(--blue);
-  border-color: var(--blue);
+  color: var(--accent);
+  border-color: var(--accent);
 }
 
-@media (width<=1000px) {
-  .reading,
-  .composer-dock {
-    padding-inline: 24px;
-  }
+.is-narrow .conversation-feed {
+  scrollbar-gutter: auto;
 }
 
-@media (width<760px) {
-  .conversation-feed {
-    scrollbar-gutter: auto;
-  }
-
-  .reading,
-  .composer-dock {
-    padding-inline: 16px;
-  }
-
-  .composer-dock {
-    padding-bottom: calc(12px + env(safe-area-inset-bottom));
-  }
+.is-narrow .composer-dock {
+  padding-bottom: calc(12px + env(safe-area-inset-bottom));
 }
 
-@media (height<=490px) {
+@media (height <= 490px) {
   .composer-dock {
     padding-top: 12px;
   }

@@ -14,10 +14,10 @@ defineProps<{ activity: Activity; term: string }>();
 const store = useWorkbenchStore();
 </script>
 <template>
-  <article class="assistant-message">
+  <article class="assistant-message flex items-start">
     <BotAvatar :index="store.state.instances.indexOf(activity.instance)" />
-    <div class="answer">
-      <div class="meta">
+    <div class="answer min-w-0 wrap-anywhere">
+      <div class="meta flex items-baseline gap-2.5">
         <b>{{ activity.instance }}</b>
       </div>
       <details v-if="activity.reasoning">
@@ -40,7 +40,7 @@ const store = useWorkbenchStore();
       </details>
       <p v-if="activity.text"><MessageText :text="activity.text" :term="term" /></p>
       <p v-else-if="!activity.tools.length" class="muted">等待模型输出…</p>
-      <div class="quick">
+      <div class="quick flex gap-1">
         <CopyButton v-if="activity.text" :text="activity.text" compact label="复制回复" />
         <RouterLink title="查看运行状态" aria-label="查看运行状态" :to="{ name: 'state', query: { id: BOT.run } }">
           <Braces :size="16" />
@@ -49,48 +49,40 @@ const store = useWorkbenchStore();
     </div>
   </article>
 </template>
+
 <style scoped>
 .assistant-message {
-  display: flex;
   gap: 14px;
-  align-items: flex-start;
-  margin-top: 24px;
+  margin-top: var(--message-gap);
 }
 
 .assistant-message > svg {
-  width: 32px;
-  height: 32px;
+  width: var(--control-size);
+  height: var(--control-size);
 }
 
 .answer {
-  min-width: 0;
   padding-top: 3px;
-  overflow-wrap: anywhere;
 }
 
 .meta {
-  display: flex;
-  gap: 10px;
-  align-items: baseline;
   margin-bottom: 8px;
+  font-size: var(--type-message);
   line-height: 25px;
 }
 
 .meta b {
-  font-size: 15px;
   font-weight: 600;
 }
 
 .answer p {
   margin: 4px 0;
-  font-size: 15px;
+  font-size: var(--message-size);
   line-height: 1.92;
   white-space: pre-wrap;
 }
 
 .quick {
-  display: flex;
-  gap: 4px;
   margin: 8px 0 0 -6px;
   color: var(--muted);
 }
@@ -100,42 +92,38 @@ const store = useWorkbenchStore();
   gap: 4px;
   align-items: center;
   padding: 6px;
-  font-size: 12px;
-  border-radius: 6px;
+  font-size: var(--type-caption);
+  border-radius: var(--radius-md);
 }
 
 .quick :is(button, a):hover {
-  color: var(--blue);
+  color: var(--accent);
   background: var(--hover);
 }
 
-@media (width<760px) {
-  .assistant-message {
-    gap: 9px;
-    margin-top: 18px;
-  }
+.is-narrow .assistant-message {
+  gap: 9px;
+}
 
-  .assistant-message > svg {
-    width: 25px;
-    height: 25px;
-  }
+.is-narrow .assistant-message > svg {
+  width: 25px;
+  height: 25px;
+}
 
-  .meta {
-    margin-bottom: 6px;
-    line-height: 21px;
-  }
+.is-narrow .meta {
+  margin-bottom: 6px;
+  line-height: 21px;
+}
 
-  .answer {
-    padding-top: 0;
-  }
+.is-narrow .answer {
+  padding-top: 0;
+}
 
-  .answer p {
-    font-size: 14px;
-    line-height: 1.85;
-  }
+.is-narrow .answer p {
+  line-height: 1.85;
+}
 
-  .quick {
-    margin-top: 5px;
-  }
+.is-narrow .quick {
+  margin-top: 5px;
 }
 </style>

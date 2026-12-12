@@ -25,21 +25,21 @@ async function jump(key: string) {
 }
 </script>
 <template>
-  <aside :class="{ closed: hidden }" :inert="hidden">
-    <header class="brand">
+  <aside class="flex shrink-0 flex-col" :class="{ closed: hidden }" :inert="hidden">
+    <header class="brand flex flex-none items-center gap-2.5">
       <img src="../assets/aurora.svg" alt="" />
       <b>Aurora</b>
-      <span class="grow"></span>
+      <span class="flex-1"></span>
       <KunButton variant="light" size="sm" is-icon-only aria-label="收起侧栏" @click="emit('collapse')">
         <PanelLeft :size="17" />
       </KunButton>
     </header>
-    <div class="side-body">
+    <div class="side-body flex-1 overflow-y-auto">
       <h3>Bot 实例</h3>
       <button
         v-for="(name, index) in store.state.instances"
         :key="name"
-        class="instance"
+        class="instance nav-option gap-[11px] px-3 py-2"
         :aria-pressed="name === store.state.instance"
         :disabled="!store.state.ready"
         @click="
@@ -48,13 +48,13 @@ async function jump(key: string) {
         "
       >
         <BotAvatar :index="index" />
-        <strong :title="name">{{ name }}</strong>
-        <Check v-if="name === store.state.instance" :size="15" />
+        <strong class="truncate font-medium" :title="name">{{ name }}</strong>
+        <Check class="ml-auto" v-if="name === store.state.instance" :size="15" />
       </button>
       <p v-if="!store.state.instances.length">暂无可用实例</p>
       <div class="divider"></div>
       <h3>最近对话</h3>
-      <div class="recent">
+      <div class="grid grid-cols-1 gap-0.5">
         <KunChatConversationItem
           v-for="item in recent"
           :key="item.key"
@@ -66,41 +66,33 @@ async function jump(key: string) {
       </div>
     </div>
     <PixelLandscape v-if="prefs.landscape" :night="prefs.dark" />
-    <footer class="rail-tools">
-      <button class="gear" title="设置 (Ctrl / ⌘ + ,)" @click="store.settings = 'appearance'">
+    <footer class="rail-tools flex items-center justify-between">
+      <button class="font-medium" title="设置 (Ctrl / ⌘ + ,)" @click="store.settings = 'appearance'">
         <Settings :size="17" />
         设置
       </button>
       <button class="connection" title="连接管理" aria-label="连接设置" @click="store.settings = 'connection'">
-        <i :class="{ online: store.state.ready }"></i>
+        <i class="rounded-full" :class="{ online: store.state.ready }"></i>
         {{ store.state.ready ? '实时同步' : statusNames[store.state.connection] }}
       </button>
     </footer>
   </aside>
 </template>
+
 <style scoped>
 aside {
-  --rail: 246px;
-
-  display: flex;
-  flex-shrink: 0;
-  flex-direction: column;
-  width: var(--rail);
+  width: var(--rail-width);
   background: var(--side);
   border-right: 1px solid var(--border);
-  transition: margin-left 0.26s cubic-bezier(0.22, 0.75, 0.25, 1);
+  transition: margin-left var(--motion-slide) var(--ease-slide);
 }
 
 aside.closed {
-  margin-left: calc(-1 * var(--rail));
+  margin-left: calc(-1 * var(--rail-width));
 }
 
 .brand {
-  display: flex;
-  flex: none;
-  gap: 10px;
-  align-items: center;
-  height: 62px;
+  height: var(--toolbar-height);
   padding: 0 18px 0 22px;
 }
 
@@ -119,55 +111,30 @@ aside.closed {
 }
 
 .side-body {
-  flex: 1;
   padding: 5px 14px 20px;
-  overflow-y: auto;
 }
 
 .side-body h3 {
   padding: 12px 12px 9px;
-  font-size: 12px;
+  font-size: var(--type-caption);
   font-weight: 500;
   color: var(--muted);
   letter-spacing: 0.02em;
 }
 
-.instance {
-  display: flex;
-  gap: 11px;
-  align-items: center;
-  width: 100%;
-  height: 42px;
-  padding: 8px 12px;
-  margin-bottom: 2px;
-  border-radius: 8px;
+.side-body p {
+  padding: 6px 12px;
+  font-size: var(--type-secondary);
+  color: var(--sub);
 }
 
-.instance strong {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-size: 14px;
-  font-weight: 500;
-  white-space: nowrap;
+.instance {
+  height: 42px;
 }
 
 .instance > svg:first-child {
   width: 23px;
   height: 23px;
-}
-
-.instance .lucide {
-  margin-left: auto;
-}
-
-.instance:hover,
-.rail-tools button:hover {
-  background: var(--hover);
-}
-
-.instance[aria-pressed='true'] {
-  color: var(--blue);
-  background: var(--active);
 }
 
 .divider {
@@ -176,22 +143,7 @@ aside.closed {
   background: var(--border);
 }
 
-.recent {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 2px;
-}
-
-.side-body p {
-  padding: 6px 12px;
-  font-size: 13px;
-  color: var(--sub);
-}
-
 .rail-tools {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
   padding: 3px 14px max(14px, env(safe-area-inset-bottom));
 }
 
@@ -200,17 +152,16 @@ aside.closed {
   gap: 9px;
   align-items: center;
   padding: 9px 11px;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
 }
 
-.gear {
-  font-size: 14px;
-  font-weight: 500;
+.rail-tools button:hover {
+  background: var(--hover);
 }
 
 .rail-tools .connection {
   gap: 7px;
-  font-size: 12px;
+  font-size: var(--type-caption);
   color: var(--sub);
 }
 
@@ -218,32 +169,23 @@ aside.closed {
   width: 7px;
   height: 7px;
   background: var(--muted);
-  border-radius: 50%;
 }
 
 .connection i.online {
-  background: #30a273;
+  background: var(--online);
 }
 
-@media (width <= 1000px) {
-  aside {
-    --rail: 215px;
-  }
+.is-narrow aside {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 20;
+  width: min(80vw, 280px);
+  transition: transform var(--motion-slide) var(--ease-slide);
 }
 
-@media (width < 760px) {
-  aside {
-    position: fixed;
-    inset: 0 auto 0 0;
-    z-index: 20;
-    width: min(80vw, 280px);
-    transition: transform 0.26s cubic-bezier(0.22, 0.75, 0.25, 1);
-  }
-
-  aside.closed {
-    margin-left: 0;
-    transform: translateX(-100%);
-  }
+.is-narrow aside.closed {
+  margin-left: 0;
+  transform: translateX(-100%);
 }
 
 @media (height <= 635px) {

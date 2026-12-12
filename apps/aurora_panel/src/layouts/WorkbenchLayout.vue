@@ -49,12 +49,12 @@ onMounted(() => window.addEventListener('keydown', shortcuts));
 onUnmounted(() => window.removeEventListener('keydown', shortcuts));
 </script>
 <template>
-  <div class="workbench">
-    <Transition name="fade"><div v-if="drawer" class="veil" @click="drawer = false"></div></Transition>
+  <div class="workbench flex h-dvh overflow-hidden" :class="{ 'is-narrow': prefs.narrow }">
+    <Transition name="fade"><div v-if="drawer" class="veil fixed inset-0" @click="drawer = false"></div></Transition>
     <WorkspaceSidebar :hidden="hidden" @collapse="toggleSidebar" @choose="drawer = false" />
-    <main :inert="drawer" :class="{ searching: store.findOpen }">
-      <header class="toolbar">
-        <div class="panel-toggle" :class="{ visible: hidden }" :inert="!hidden">
+    <main class="relative flex min-w-0 flex-1 flex-col" :inert="drawer" :class="{ searching: store.findOpen }">
+      <header class="toolbar flex flex-none items-center">
+        <div class="panel-toggle flex items-center overflow-hidden" :class="{ visible: hidden }" :inert="!hidden">
           <KunButton variant="light" size="sm" is-icon-only aria-label="打开侧栏" @click="toggleSidebar">
             <PanelLeft :size="18" />
           </KunButton>
@@ -68,13 +68,13 @@ onUnmounted(() => window.removeEventListener('keydown', shortcuts));
           @update:model-value="(name) => router.push({ name })"
         >
           <template #tab="{ item }">
-            <span :data-testid="`nav-${item.value}`" class="tabtext">
+            <span :data-testid="`nav-${item.value}`" class="tabtext flex items-center gap-2 font-medium">
               <component :is="item.iconView" :size="16" />
               {{ item.textValue }}
             </span>
           </template>
         </KunTab>
-        <span class="grow"></span>
+        <span class="flex-1"></span>
         <KunButton
           v-if="route.name === 'conversation'"
           variant="light"
@@ -120,37 +120,20 @@ onUnmounted(() => window.removeEventListener('keydown', shortcuts));
     <SettingsDialog v-if="store.settings" :initial="store.settings" @close="store.settings = undefined" />
   </div>
 </template>
+
 <style scoped>
-.workbench {
-  display: flex;
-  height: 100dvh;
-  overflow: hidden;
-  font-size: 14px;
-}
-
-main {
-  position: relative;
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-}
-
 .panel-toggle {
-  display: flex;
-  align-items: center;
   width: 0;
-  margin-right: -7px;
-  overflow: hidden;
+  margin-right: calc(-1 * var(--toolbar-gap));
   opacity: 0;
   transition:
-    width 0.26s cubic-bezier(0.22, 0.75, 0.25, 1),
-    opacity 0.18s,
-    margin-right 0.26s;
+    width var(--motion-slide) var(--ease-slide),
+    opacity var(--motion-standard),
+    margin-right var(--motion-slide);
 }
 
 .panel-toggle.visible {
-  width: 32px;
+  width: var(--control-size);
   margin-right: 0;
   opacity: 1;
 }
@@ -160,53 +143,27 @@ main {
 }
 
 .toolbar {
-  display: flex;
-  flex: none;
-  gap: 7px;
-  align-items: center;
-  height: 62px;
-  padding: 0 26px;
-  border-bottom: 1px solid var(--border);
+  gap: var(--toolbar-gap);
+  height: var(--toolbar-height);
+  padding-inline: 26px;
+  border-bottom: var(--toolbar-rule) solid var(--border);
 }
 
 .toolbar > button {
   color: var(--sub);
 }
 
-.tabtext {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  font-weight: 500;
+.veil {
+  z-index: 18;
+  background: #10151f55;
 }
 
-.searching .toolbar > button {
-  visibility: hidden;
+.is-narrow .toolbar {
+  padding-inline: 10px;
 }
 
-@media (width <= 930px) {
-  .searching .toolbar > * {
-    visibility: hidden;
-  }
-}
-
-@media (width < 760px) {
-  .veil {
-    position: fixed;
-    inset: 0;
-    z-index: 18;
-    background: #10151f55;
-  }
-
-  .toolbar {
-    gap: 4px;
-    height: 54px;
-    padding: 0 10px;
-  }
-
-  .tabtext {
-    gap: 5px;
-    font-size: 14px;
-  }
+.is-narrow .tabtext {
+  gap: 5px;
+  font-size: var(--type-body);
 }
 </style>

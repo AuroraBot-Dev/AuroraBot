@@ -74,10 +74,39 @@ const distant: [number, number, number][] = Array.from({ length: 42 }, (_, index
 </template>
 <style scoped>
 .scene {
+  --haze: #e4e9f2;
+  --far: #d5e0f6;
+  --ridge: #b3c8ed;
+  --wood: #829edf;
+  --pine: #496cb8;
+
   display: block;
   flex: none;
   width: 100%;
   pointer-events: none;
+}
+
+.scene.night {
+  --haze: #2a2e3a;
+  --far: #2c3856;
+  --ridge: #374977;
+  --wood: #425e99;
+  --pine: #213051;
+}
+
+.scene.preview {
+  --side: var(--pine);
+}
+
+.scene.preview:not(.night) {
+  --haze: #e0e8fc;
+}
+
+.scene.preview.night {
+  --far: #394872;
+  --ridge: #475a91;
+  --wood: #5878bb;
+  --pine: #2a3d65;
 }
 
 .daylight,

@@ -20,7 +20,7 @@ function display(value: Field['value']) {
       </div>
     </div>
     <div v-else class="preference-row config-field" :class="{ multiline: field.key === 'system_prompt' }">
-      <span>
+      <span class="min-w-0 flex-1 wrap-anywhere">
         {{ field.label }}
         <small>{{ field.key }}</small>
         <small v-if="field.key === 'credential'">只填写环境变量名，请勿输入密钥。</small>
@@ -56,12 +56,6 @@ function display(value: Field['value']) {
   padding: 11px 0;
 }
 
-.config-field > span {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
 .setting-input {
   width: min(47%, 245px);
 }
@@ -90,7 +84,7 @@ function display(value: Field['value']) {
   gap: 14px;
   align-items: center;
   padding-top: 7px;
-  font: 13px/1.6 var(--mono);
+  font: var(--type-secondary)/1.6 var(--mono);
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
@@ -101,21 +95,18 @@ function display(value: Field['value']) {
 
 .change strong {
   font-weight: 500;
-  color: var(--blue);
+  color: var(--accent);
 }
 
-@media (width < 760px) {
-  .preference-row:has(.setting-input),
-  .preference-row:has(.setting-number) {
-    flex-direction: column;
-    gap: 10px;
-    align-items: stretch;
-  }
+.is-narrow .config-field:has(.setting-input, .setting-number) {
+  flex-direction: column;
+  gap: 10px;
+  align-items: stretch;
+}
 
-  .setting-input,
-  .setting-number {
-    width: 100%;
-  }
+.is-narrow .setting-input,
+.is-narrow .setting-number {
+  width: 100%;
 }
 
 .change + .change {

@@ -1,0 +1,85 @@
+/* 移动布局与实例抽屉、状态分栏共用 preferences 中的窄屏判断。 */
+.workbench {
+  --toolbar-height: 62px;
+  --toolbar-rule: 1px;
+  --toolbar-gap: 7px;
+  --control-size: 32px;
+  --rail-width: 246px;
+  --reading-width: 812px;
+  --reading-gutter: 36px;
+  --message-size: var(--type-message);
+  --message-gap: 24px;
+
+  font-size: var(--type-body);
+}
+
+@media (width <= 1000px) {
+  .workbench {
+    --rail-width: 215px;
+    --reading-gutter: 24px;
+  }
+}
+
+.workbench.is-narrow {
+  --toolbar-height: 54px;
+  --toolbar-gap: 4px;
+  --reading-gutter: 16px;
+  --message-size: var(--type-body);
+  --message-gap: 18px;
+}
+
+/* 查找框覆盖工具栏，始终为正文保留相同的可用高度。 */
+.toolbar-search {
+  position: absolute;
+  inset: 0 20px auto auto;
+  z-index: 3;
+  width: min(385px, calc(100% - 40px));
+  height: calc(var(--toolbar-height) - var(--toolbar-rule));
+}
+
+.searching .toolbar > button {
+  visibility: hidden;
+}
+
+@media (width <= 930px) {
+  .searching .toolbar > * {
+    visibility: hidden;
+  }
+
+  .toolbar-search {
+    inset-inline: 16px;
+    width: auto;
+  }
+}
+
+.is-narrow .toolbar-search {
+  inset-inline: 10px;
+}
+
+.nav-option {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  margin-bottom: 2px;
+  text-align: left;
+  border-radius: var(--radius-control);
+}
+
+.nav-option:hover,
+.icon-action:enabled:hover {
+  background: var(--hover);
+}
+
+.nav-option[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--active);
+}
+
+.icon-action {
+  display: grid;
+  place-items: center;
+  width: var(--control-size);
+  height: var(--control-size);
+  color: var(--sub);
+  border-radius: var(--radius-control);
+}

@@ -83,7 +83,7 @@ function move(event: KeyboardEvent, offset: number) {
 </script>
 <template>
   <KunSplitPane
-    class="browser"
+    class="min-h-0 flex-1"
     aria-label="状态工作区"
     :size="prefs.narrow ? 280 : 300"
     :min-size="220"
@@ -92,8 +92,8 @@ function move(event: KeyboardEvent, offset: number) {
     :show-pane="details ? 'end' : 'start'"
   >
     <template #start>
-      <div class="list">
-        <div class="search">
+      <div class="list flex h-full min-h-0 flex-col">
+        <div class="px-4.5 pt-5">
           <KunInput
             :model-value="filter"
             @update:model-value="filter = String($event)"
@@ -106,15 +106,15 @@ function move(event: KeyboardEvent, offset: number) {
             <template #prefix><Search :size="15" /></template>
           </KunInput>
         </div>
-        <h3>
-          <label class="state-scope">
+        <h3 class="muted flex justify-between">
+          <label class="state-scope flex cursor-pointer items-center gap-1.5">
             <input v-model="allInstances" type="checkbox" />
             显示所有实例
           </label>
           <span>{{ records.length }} / {{ entries.length }} 项</span>
         </h3>
         <div
-          class="state-list"
+          class="state-list overflow-auto px-2.5 pb-4"
           aria-label="状态列表"
           @keydown.up.prevent="move($event, -1)"
           @keydown.down.prevent="move($event, 1)"
@@ -122,44 +122,44 @@ function move(event: KeyboardEvent, offset: number) {
           <button
             v-for="item in records"
             :key="item.key"
-            :class="{ selected: selected === item }"
+            class="nav-option gap-3"
             :aria-pressed="selected === item"
             @click="
               selectedAddress = item.key;
               details = true;
             "
           >
-            <Braces :size="16" />
-            <span>
+            <Braces :size="16" class="muted mt-0.75" />
+            <span class="min-w-0 wrap-anywhere">
               {{ item.name }}
               <small>{{ item.namespace }}</small>
               <small v-if="item.location !== '{}'">{{ item.location }}</small>
             </span>
           </button>
-          <p v-if="!records.length" class="empty">{{ query ? '没有匹配的状态' : '暂无状态' }}</p>
+          <p v-if="!records.length" class="muted p-7 text-center">{{ query ? '没有匹配的状态' : '暂无状态' }}</p>
         </div>
       </div>
     </template>
     <template #end>
-      <section class="inspect state-detail" :key="selected?.key" aria-label="当前值" tabindex="0">
-        <button class="back" v-if="prefs.narrow" @click="details = false">
+      <section class="state-detail h-full min-h-0 overflow-auto" :key="selected?.key" aria-label="当前值" tabindex="0">
+        <button class="back sticky top-0 z-2 w-full" v-if="prefs.narrow" @click="details = false">
           <ArrowLeft :size="15" />
           状态列表
         </button>
         <template v-if="selected">
-          <div class="inspect-head">
-            <h2>{{ selected.name }}</h2>
+          <div class="inspect-head flex items-center justify-between">
+            <h2 class="min-w-0 wrap-anywhere">{{ selected.name }}</h2>
             <small>只读</small>
           </div>
-          <dl>
+          <dl class="grid items-center gap-y-3">
             <dt>状态 ID</dt>
             <dd>{{ selected.record.id }}</dd>
             <dt>位置</dt>
             <dd>{{ selected.location }}</dd>
           </dl>
-          <div class="filebar">
+          <div class="filebar sticky z-1 flex items-center justify-between gap-4.5">
             <span>JSON</span>
-            <span class="grow"></span>
+            <span class="flex-1"></span>
             <button :aria-pressed="prefs.wrap" @click="prefs.wrap = !prefs.wrap">
               <WrapText :size="15" />
               自动换行
@@ -167,7 +167,7 @@ function move(event: KeyboardEvent, offset: number) {
             <CopyButton label="复制" :text="formatted" />
           </div>
           <div v-if="lines.length" class="code" :class="{ wrap: prefs.wrap }">
-            <div v-for="(line, index) in lines" :key="index">
+            <div class="flex" v-for="(line, index) in lines" :key="index">
               <small aria-hidden="true">{{ index + 1 }}</small>
               <div>
                 <span
@@ -185,98 +185,67 @@ function move(event: KeyboardEvent, offset: number) {
           </div>
           <pre v-else class="code" :class="{ wrap: prefs.wrap }">{{ formatted }}</pre>
         </template>
-        <p v-else class="empty">没有可查看的状态</p>
+        <p v-else class="muted p-7 text-center">没有可查看的状态</p>
       </section>
     </template>
   </KunSplitPane>
 </template>
+
 <style scoped>
 .filebar button,
 .back {
   display: flex;
   gap: 8px;
   align-items: center;
-  font-size: 13px;
+  font-size: var(--type-secondary);
   color: var(--sub);
-}
-
-.browser {
-  flex: 1;
-  min-height: 0;
-}
-
-.list,
-.inspect {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  min-height: 0;
 }
 
 .list {
   border-right: 1px solid var(--border);
 }
 
-.search {
-  padding: 20px 18px 0;
-}
-
 .list h3 {
-  display: flex;
-  justify-content: space-between;
   padding: 18px 22px 12px;
-  font-size: 12px;
-  color: var(--muted);
+  font-size: var(--type-caption);
 }
 
-.state-list {
-  padding: 0 10px 16px;
-  overflow: auto;
+.state-scope {
+  accent-color: var(--color-primary);
 }
 
 .state-list button {
-  display: flex;
-  gap: 12px;
   align-items: flex-start;
-  width: 100%;
   padding: 10px 12px;
-  margin: 1px 0;
-  font: 14px/1.5 var(--mono);
-  text-align: left;
-  border-radius: 7px;
+  margin-block: 1px;
+  font: var(--type-body)/1.5 var(--mono);
 }
 
-.state-list svg {
-  margin-top: 3px;
-  color: var(--muted);
-}
-
-.state-list .selected svg {
-  color: var(--blue);
+.state-list button[aria-pressed='true'] svg {
+  color: inherit;
 }
 
 .state-list small {
   display: block;
   margin-top: 2px;
-  font-size: 12px;
+  font-size: var(--type-caption);
   color: var(--muted);
 }
 
-.inspect {
-  display: block;
+.state-list small:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.state-detail {
+  --back-height: 0px;
+
   padding: 0 clamp(22px, 3vw, 58px) 34px;
-  overflow: auto;
 }
 
 .inspect-head {
   margin-top: 34px;
-}
-
-.inspect-head,
-.filebar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
 }
 
 .inspect-head h2 {
@@ -285,51 +254,48 @@ function move(event: KeyboardEvent, offset: number) {
 }
 
 .inspect-head small,
-.inspect dt {
-  font-size: 13px;
+.state-detail dt {
+  font-size: var(--type-secondary);
   color: var(--muted);
 }
 
-.inspect dl {
-  display: grid;
+.state-detail dl {
   grid-template-columns: 80px minmax(0, 1fr);
-  row-gap: 12px;
-  align-items: center;
   margin: 26px 0 32px;
 }
 
-.inspect dd {
-  font: 13px/1.65 var(--mono);
+.state-detail dd {
+  font: var(--type-secondary)/1.65 var(--mono);
   overflow-wrap: anywhere;
 }
 
+.back {
+  height: var(--back-height);
+  background: var(--paper);
+}
+
 .filebar {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  gap: 18px;
+  top: var(--back-height);
   padding: 11px 0;
-  font-size: 12px;
+  font-size: var(--type-caption);
   font-weight: 500;
   color: var(--sub);
   background: var(--paper);
   border-block: 1px solid var(--border);
 }
 
-.filebar [aria-pressed='true'] {
-  color: var(--blue);
+.filebar [aria-pressed='true'],
+.filebar button:hover,
+.code .key {
+  color: var(--accent);
 }
 
 .code {
   padding: 19px 0;
   overflow: auto;
-  font: 13px/2 var(--mono);
+  font: var(--type-secondary)/2 var(--mono);
   color: var(--sub);
   white-space: pre;
-}
-
-.code > div {
-  display: flex;
 }
 
 .code.wrap > div > div,
@@ -340,97 +306,40 @@ pre.wrap {
 }
 
 .code small {
-  display: inline-block;
   flex: none;
   width: 26px;
   margin-right: 22px;
-  font-size: 12px;
+  font-size: var(--type-caption);
   color: var(--muted);
   text-align: right;
   user-select: none;
   opacity: 0.7;
 }
 
-.code .string {
-  color: var(--str);
+.code .string:not(.key) {
+  color: var(--syntax-string);
 }
 
-.code .key {
-  color: var(--blue);
+.is-narrow .state-detail {
+  --back-height: 48px;
+
+  padding: 0 18px 18px;
 }
 
-.empty {
-  padding: 28px;
-  color: var(--muted);
-  text-align: center;
+.is-narrow .inspect-head {
+  margin-top: 12px;
 }
 
-.state-list button:hover {
-  background: var(--hover);
+.is-narrow .state-detail dl {
+  grid-template-columns: 62px minmax(0, 1fr);
 }
 
-.state-list button.selected {
-  color: var(--blue);
-  background: var(--active);
+.is-narrow .code {
+  font-size: var(--type-caption);
 }
 
-.state-list span,
-.inspect-head h2 {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.state-list small:last-child {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.state-scope {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  accent-color: var(--color-primary);
-  cursor: pointer;
-}
-
-.filebar button:hover {
-  color: var(--blue);
-}
-
-@media (width<760px) {
-  .back {
-    position: sticky;
-    top: 0;
-    z-index: 2;
-    width: 100%;
-    height: 48px;
-    background: var(--paper);
-  }
-
-  .filebar {
-    top: 48px;
-  }
-
-  .inspect {
-    padding: 0 18px 18px;
-  }
-
-  .inspect-head {
-    margin-top: 12px;
-  }
-
-  .inspect dl {
-    grid-template-columns: 62px 1fr;
-  }
-
-  .code {
-    font-size: 12px;
-  }
-
-  .code small {
-    width: 18px;
-    margin-right: 12px;
-  }
+.is-narrow .code small {
+  width: 18px;
+  margin-right: 12px;
 }
 </style>

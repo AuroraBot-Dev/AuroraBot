@@ -15,13 +15,13 @@ const parts = computed(() => {
 </template>
 <style scoped>
 mark {
-  color: #302814;
-  background: #ffe9a4;
+  color: var(--match-text);
+  background: var(--match-bg);
   border-radius: 2px;
 }
 
 mark.hit {
-  color: #241806;
-  background: #ffb84f;
+  color: var(--match-current-text);
+  background: var(--match-current-bg);
 }
 </style>

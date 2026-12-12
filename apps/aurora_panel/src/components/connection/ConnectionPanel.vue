@@ -100,7 +100,7 @@ function connect() {
   display: flex;
   gap: 8px;
   align-items: center;
-  font-size: 13px;
+  font-size: var(--type-secondary);
 }
 
 .connection-origin {

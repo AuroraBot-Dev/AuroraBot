@@ -113,8 +113,8 @@ onMounted(() => {
 </script>
 <template>
   <dialog ref="modal" class="preferences" aria-label="设置" @cancel.prevent="close" @click.self="close">
-    <div class="settings-shell">
-      <nav v-show="!prefs.narrow || menu" class="settings-nav">
+    <div class="flex h-full">
+      <nav v-show="!prefs.narrow || menu" class="settings-nav flex min-h-0 min-w-0 flex-col">
         <div class="nav-title">
           <b>设置</b>
           <button v-if="prefs.narrow" class="icon-action" aria-label="关闭设置" @click="close">
@@ -133,18 +133,19 @@ onMounted(() => {
             <template #prefix><Search :size="15" /></template>
           </KunInput>
         </div>
-        <div class="settings-nav-body">
+        <div class="min-h-0 flex-1 overflow-auto pb-4.5">
           <section v-for="group in results" :key="group.title">
             <h4>{{ group.title }}</h4>
             <button
               v-for="{ section: item, file } in group.entries"
               :key="file?.id ?? item.id"
               :disabled="saving"
-              :class="{ chosen: item.id === sectionId && !prefs.narrow }"
+              class="nav-option"
+              :aria-pressed="item.id === sectionId && !prefs.narrow"
               @click="show(item, file)"
             >
               <component :is="item.icon" :size="17" />
-              <span>
+              <span class="min-w-0 wrap-anywhere">
                 {{ item.title }}
                 <small v-if="file">{{ file.title }}</small>
               </span>
@@ -155,7 +156,7 @@ onMounted(() => {
           <p v-if="!results.length" class="muted">没有匹配的设置</p>
         </div>
       </nav>
-      <div v-show="!prefs.narrow || !menu" class="settings-detail">
+      <div v-show="!prefs.narrow || !menu" class="flex min-h-0 min-w-0 flex-1 flex-col">
         <div class="settings-title">
           <button
             v-if="prefs.narrow"
@@ -171,7 +172,7 @@ onMounted(() => {
           <h2>{{ review ? '确认修改' : section?.title }}</h2>
           <button class="icon-action" aria-label="关闭设置" :disabled="saving" @click="close"><X :size="18" /></button>
         </div>
-        <div :key="review ? 'review' : (active?.id ?? sectionId)" class="settings-content">
+        <div :key="review ? 'review' : (active?.id ?? sectionId)" class="settings-content min-h-0 flex-1 overflow-auto">
           <AppearanceSettings v-if="sectionId === 'appearance'" />
           <template v-else-if="sectionId === 'connection'">
             <ConnectionPanel @change="guard('切换连接将丢弃未保存的配置修改，继续吗？', $event)" />
@@ -255,10 +256,10 @@ onMounted(() => {
             <p v-else-if="!error">正在读取配置…</p>
           </template>
         </div>
-        <footer class="settings-foot">
+        <footer class="settings-foot flex flex-wrap items-center gap-2">
           <template v-if="active">
             <small v-if="!review">{{ footerText }}</small>
-            <span class="grow"></span>
+            <span class="flex-1"></span>
             <template v-if="review">
               <KunButton size="sm" variant="light" :disabled="saving" @click="review = false">返回编辑</KunButton>
               <KunButton size="sm" color="primary" :loading="saving" :disabled="saving || invalid" @click="confirmSave">

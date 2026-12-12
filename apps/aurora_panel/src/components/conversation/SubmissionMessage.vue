@@ -12,14 +12,16 @@ const store = useWorkbenchStore();
 </script>
 
 <template>
-  <article class="message user-message">
-    <div class="message-body">
-      <div class="message-byline">
+  <article class="user-message mb-5 flex justify-end">
+    <div class="message-body wrap-anywhere">
+      <div class="message-byline muted mb-1.5 flex justify-end gap-2">
         <strong>你</strong>
         <span>{{ statusNames[status] }}</span>
       </div>
-      <div v-if="request.text" class="message-text user-bubble"><MessageText :text="request.text" :term="term" /></div>
-      <ul v-if="request.files?.length" aria-label="已发送附件">
+      <div v-if="request.text" class="user-bubble ml-auto w-fit whitespace-pre-wrap">
+        <MessageText :text="request.text" :term="term" />
+      </div>
+      <ul class="mt-1.25 text-right" v-if="request.files?.length" aria-label="已发送附件">
         <li v-for="(file, index) in request.files" :key="index">{{ file.name }}</li>
       </ul>
       <p v-if="error" class="form-error" role="status">{{ error }}</p>
@@ -39,53 +41,34 @@ const store = useWorkbenchStore();
     </div>
   </article>
 </template>
-<style scoped>
-.user-message {
-  display: flex;
-  justify-content: flex-end;
-  margin-bottom: 20px;
-}
 
+<style scoped>
 .message-body {
   max-width: 84%;
-  overflow-wrap: anywhere;
 }
 
 .message-byline {
-  display: flex;
-  gap: 8px;
-  justify-content: flex-end;
-  margin-bottom: 6px;
-  font-size: 12px;
-  color: var(--muted);
+  font-size: var(--type-caption);
 }
 
 .user-bubble {
-  width: fit-content;
   padding: 11px 17px;
-  margin-left: auto;
-  font-size: 15px;
+  font-size: var(--message-size);
   line-height: 1.75;
-  white-space: pre-wrap;
   background: var(--bubble);
   border-radius: 15px 15px 4px;
 }
 
 ul {
-  margin-top: 5px;
-  font-size: 13px;
+  font-size: var(--type-secondary);
   color: var(--sub);
-  text-align: right;
 }
 
-@media (width<760px) {
-  .message-body {
-    max-width: 92%;
-  }
+.is-narrow .message-body {
+  max-width: 92%;
+}
 
-  .user-bubble {
-    padding: 10px 14px;
-    font-size: 14px;
-  }
+.is-narrow .user-bubble {
+  padding: 10px 14px;
 }
 </style>

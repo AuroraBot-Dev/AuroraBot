@@ -14,16 +14,16 @@ const themes = [
 </script>
 <template>
   <h3>主题</h3>
-  <div class="themes">
+  <div class="themes mb-2 grid grid-cols-3">
     <button
       v-for="[mode, label, icon] in themes"
       :key="mode"
       @click="prefs.theme = mode"
       :aria-pressed="prefs.theme === mode"
     >
-      <div class="swatch" :class="[mode]">
-        <PixelLandscape :night="mode !== 'light'" />
-        <div class="sample">
+      <div class="swatch relative overflow-hidden" :class="mode">
+        <PixelLandscape class="preview absolute bottom-0" :night="mode !== 'light'" />
+        <div class="sample absolute grid content-start gap-1.5">
           <i></i>
           <i></i>
           <i></i>
@@ -70,10 +70,7 @@ const themes = [
 
 <style scoped>
 .themes {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 18px;
-  margin-bottom: 8px;
 }
 
 .themes button {
@@ -86,31 +83,23 @@ const themes = [
   align-items: center;
   justify-content: center;
   padding-block: 9px;
-  font-size: 13px;
+  font-size: var(--type-secondary);
 }
 
 .themes [aria-pressed='true'] {
-  color: var(--blue);
+  color: var(--accent);
 }
 
 .themes [aria-pressed='true'] .swatch {
-  outline: 2px solid var(--blue);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
 .swatch {
   --sample-paper: #fff;
   --sample-ink: #b1bad0;
-  --side: #496cb8;
-  --haze: #e0e8fc;
-  --far: #d5e0f6;
-  --ridge: #b3c8ed;
-  --wood: #829edf;
-  --pine: #496cb8;
 
-  position: relative;
   height: 90px;
-  overflow: hidden;
   background: #edf2fd;
   border-radius: 9px;
 }
@@ -119,12 +108,6 @@ const themes = [
 .swatch.system {
   --sample-paper: #343d53;
   --sample-ink: #717e98;
-  --haze: #2a2e3a;
-  --far: #394872;
-  --ridge: #475a91;
-  --wood: #5878bb;
-  --pine: #2a3d65;
-  --side: #2a3d65;
 
   background: #222a44;
 }
@@ -135,18 +118,9 @@ const themes = [
   background: linear-gradient(105deg, #ebeff9 0 49.8%, #222a44 50%);
 }
 
-.swatch .scene {
-  position: absolute;
-  bottom: 0;
-}
-
 .sample {
-  position: absolute;
   bottom: -12%;
   left: 22%;
-  display: grid;
-  gap: 6px;
-  align-content: start;
   width: 59%;
   height: 80%;
   padding: 8% 7%;
@@ -196,7 +170,7 @@ const themes = [
 .choices button {
   min-width: 54px;
   padding: 5px 12px;
-  font-size: 13px;
+  font-size: var(--type-secondary);
   color: var(--sub);
   border-radius: 7px;
 }
@@ -209,20 +183,18 @@ const themes = [
     0 0 0 1px #2733480a;
 }
 
-@media (width < 760px) {
-  .themes {
-    gap: 10px;
-  }
+.is-narrow .themes {
+  gap: 10px;
+}
 
-  .swatch {
-    height: 65px;
-  }
+.is-narrow .swatch {
+  height: 65px;
+}
 
-  .choices button {
-    min-width: 44px;
-    padding: 6px 8px;
-    font-size: 12px;
-  }
+.is-narrow .choices button {
+  min-width: 44px;
+  padding: 6px 8px;
+  font-size: var(--type-caption);
 }
 
 @media (max-width: 360px) {

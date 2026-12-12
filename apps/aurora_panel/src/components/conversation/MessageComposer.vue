@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 
 import { KunTextarea } from '@kungal/ui-vue';
 import { ArrowUp, FileText, Maximize2, Minimize2, Paperclip, X } from '@lucide/vue';
@@ -11,6 +11,7 @@ const emit = defineEmits<{ sent: [] }>();
 const store = useWorkbenchStore();
 const prefs = usePreferences();
 const expanded = ref(false);
+const nativeSizing = globalThis.CSS?.supports?.('field-sizing', 'content') ?? false;
 const field = ref<InstanceType<typeof KunTextarea>>();
 const picker = ref<HTMLInputElement>();
 const ready = computed(
@@ -22,6 +23,21 @@ const ready = computed(
 );
 const modifier = navigator.platform.includes('Mac') ? '⌘ Enter' : 'Ctrl + Enter';
 const shortcut = computed(() => (prefs.send === 'enter' ? 'Enter' : modifier));
+
+// KunTextarea 按 scrollHeight 记录高度，展开期间的最小高度会计入测量值。
+if (!nativeSizing) {
+  watch(
+    expanded,
+    (open) => {
+      const input = field.value?.textareaRef;
+      if (open || !input) return;
+      input.style.height = 'auto';
+      input.style.height = `${input.scrollHeight}px`;
+    },
+    { flush: 'post' },
+  );
+}
+
 async function submit() {
   await nextTick();
   if (!ready.value || !store.submit()) return;
@@ -52,9 +68,10 @@ async function selectFiles(event: Event) {
     @submit.prevent="submit"
     @keydown="keydown"
   >
-    <div class="attachments" v-if="store.files.length" aria-label="待发送附件">
+    <div class="attachments flex items-center gap-1.5 overflow-auto" v-if="store.files.length" aria-label="待发送附件">
       <button
         type="button"
+        class="flex flex-none items-center gap-1.5"
         v-for="(file, index) in store.files"
         :key="index"
         :disabled="store.readingFiles"
@@ -62,7 +79,7 @@ async function selectFiles(event: Event) {
         @click="store.removeFile(index)"
       >
         <FileText :size="14" />
-        <span>{{ file.name }}</span>
+        <span class="truncate">{{ file.name }}</span>
         <X :size="13" />
       </button>
     </div>
@@ -74,11 +91,12 @@ async function selectFiles(event: Event) {
       :placeholder="store.state.ready ? `给 ${store.state.instance} 发消息…` : '请先连接 Aurora'"
       aria-label="发送给 Bot 的消息"
       :rows="prefs.rows"
-      auto-grow
-      max-height="min(28dvh,208px)"
+      class="composer-input"
+      :class="{ 'native-sizing': nativeSizing }"
+      :auto-grow="!nativeSizing"
       resize="none"
     />
-    <div class="writing-bar">
+    <div class="writing-bar flex items-center gap-1">
       <input
         ref="picker"
         type="file"
@@ -108,89 +126,64 @@ async function selectFiles(event: Event) {
       >
         <component :is="expanded ? Minimize2 : Maximize2" :size="16" />
       </button>
-      <span class="grow"></span>
+      <span class="flex-1"></span>
       <small v-if="store.draft.length > 150">{{ [...store.draft].length }} 字</small>
       <small class="send-hint">{{ shortcut }} 发送</small>
-      <button type="submit" class="send" :disabled="!ready" :title="`${shortcut} 发送`" aria-label="发送消息">
+      <button
+        type="submit"
+        class="send rounded-full"
+        :disabled="!ready"
+        :title="`${shortcut} 发送`"
+        aria-label="发送消息"
+      >
         <ArrowUp :size="19" :stroke-width="2.3" />
       </button>
     </div>
   </form>
 </template>
+
 <style scoped>
 .composer {
+  --input-line-height: 24px;
+  --input-font-size: var(--type-message);
+  --input-min-height: min(calc(var(--rows) * var(--input-line-height)), 25dvh);
+  --input-max-height: min(28dvh, 208px);
+
   padding: 12px 11px 9px;
   background: color-mix(in srgb, var(--quiet) 62%, var(--paper));
   border: 1px solid color-mix(in srgb, var(--ink) 13%, transparent);
-  border-radius: 17px;
+  border-radius: var(--radius-surface);
   transition:
-    border-color 0.2s,
-    background 0.2s,
-    box-shadow 0.2s;
+    border-color var(--motion-fade),
+    background var(--motion-fade),
+    box-shadow var(--motion-fade);
 }
 
 .composer:focus-within {
   background: var(--paper);
-  border-color: color-mix(in srgb, var(--blue) 62%, var(--paper));
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 7%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 62%, var(--paper));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 7%, transparent);
 }
 
-.composer :deep(textarea),
-.composer :deep(textarea:focus) {
-  display: block;
-  width: 100%;
-  min-height: min(calc(var(--rows) * 24px), 25dvh);
-  max-height: min(28dvh, 208px);
-  padding: 0 5px;
-  font: inherit;
-  font-size: 15px;
-  line-height: 24px;
-  color: var(--ink);
-  resize: none;
-  outline: none !important;
-  background: transparent !important;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none !important;
-  transition: min-height 0.18s;
-}
-
-.composer.expanded :deep(textarea) {
-  min-height: min(47dvh, 495px);
-  max-height: min(47dvh, 495px) !important;
-  overflow: auto !important;
-}
-
-@supports (field-sizing: content) {
-  .composer :deep(textarea) {
-    height: auto !important;
-    overflow-y: auto !important;
-    field-sizing: content;
-  }
-}
-
-.composer :deep(textarea::placeholder) {
-  color: var(--muted);
-}
-
-.writing-bar,
-.composer button,
-.attachments {
-  display: flex;
-  align-items: center;
+.composer.expanded {
+  --input-max-height: min(47dvh, 495px);
+  --input-min-height: var(--input-max-height);
 }
 
 .writing-bar {
-  gap: 4px;
   margin-top: 6px;
   color: var(--sub);
 }
 
 .writing-bar button {
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  width: var(--control-size);
+  height: var(--control-size);
+}
+
+.writing-bar button:not(.send) {
+  border-radius: var(--radius-control);
 }
 
 .writing-bar button:not(.send):hover,
@@ -201,78 +194,66 @@ async function selectFiles(event: Event) {
 
 .writing-bar small {
   margin-right: 8px;
-  font-size: 12px;
+  font-size: var(--type-caption);
   color: var(--muted);
 }
 
-.writing-bar .send {
+.send {
   color: var(--color-primary-foreground);
   background: var(--color-primary);
-  border-radius: 50%;
   transition:
-    background 0.18s,
-    color 0.18s;
+    background var(--motion-standard),
+    color var(--motion-standard);
 }
 
-.writing-bar .send:disabled {
-  color: var(--blue);
+.send:disabled {
+  color: var(--accent);
   cursor: default;
-  background: color-mix(in srgb, var(--blue) 13%, var(--paper));
+  background: color-mix(in srgb, var(--accent) 13%, var(--paper));
 }
 
-.writing-bar .send:enabled:hover {
+.send:enabled:hover {
   filter: brightness(1.08);
 }
 
 .attachments {
-  gap: 6px;
   padding: 1px 4px 10px;
-  overflow: auto;
 }
 
 .attachments button {
-  flex: none;
-  gap: 6px;
   padding: 6px 9px;
-  font-size: 12px;
+  font-size: var(--type-caption);
   color: var(--sub);
   background: var(--paper);
   border: 1px solid var(--border);
-  border-radius: 7px;
+  border-radius: var(--radius-control);
 }
 
 .attachments span {
   max-width: 160px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
-@media (max-width: 759px) {
+.is-narrow .composer {
+  --input-font-size: 16px;
+
+  padding: 10px 9px 7px;
+}
+
+.is-narrow .writing-bar {
+  margin-top: 4px;
+}
+
+.is-narrow .send-hint {
+  display: none;
+}
+
+@media (height <= 490px) {
   .composer {
-    padding: 10px 9px 7px;
+    --input-min-height: min(46px, 14dvh);
   }
 
-  .composer :deep(textarea) {
-    font-size: 16px;
-  }
-
-  .writing-bar {
-    margin-top: 4px;
-  }
-
-  .send-hint {
-    display: none;
-  }
-}
-
-@media (max-height: 490px) {
-  .composer :deep(textarea) {
-    min-height: min(46px, 14dvh);
-  }
-
-  .composer.expanded :deep(textarea) {
-    min-height: 32dvh;
+  .composer.expanded {
+    --input-min-height: 32dvh;
   }
 }
 </style>

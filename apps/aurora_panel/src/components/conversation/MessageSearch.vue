@@ -54,8 +54,8 @@ onUnmounted(() => observer.disconnect());
 watch(filter, () => refresh(true), { flush: 'post' });
 </script>
 <template>
-  <div class="find" role="search" @keydown.enter="enter">
-    <div class="field">
+  <div class="find toolbar-search flex items-center" role="search" @keydown.enter="enter">
+    <div class="min-w-0 flex-1">
       <KunInput
         ref="searchField"
         :model-value="filter"
@@ -69,44 +69,33 @@ watch(filter, () => refresh(true), { flush: 'post' });
       </KunInput>
     </div>
     <span aria-live="polite">{{ filter.trim() ? (count ? `${cursor + 1} / ${count}` : '无结果') : '' }}</span>
-    <button :disabled="!count" aria-label="上一处" @click="locate(-1)"><ChevronUp :size="17" /></button>
-    <button :disabled="!count" aria-label="下一处" @click="locate(1)"><ChevronDown :size="17" /></button>
-    <button aria-label="关闭查找" @click="$emit('close')"><X :size="17" /></button>
+    <button class="icon-action" :disabled="!count" aria-label="上一处" @click="locate(-1)">
+      <ChevronUp :size="17" />
+    </button>
+    <button class="icon-action" :disabled="!count" aria-label="下一处" @click="locate(1)">
+      <ChevronDown :size="17" />
+    </button>
+    <button class="icon-action" aria-label="关闭查找" @click="$emit('close')"><X :size="17" /></button>
   </div>
 </template>
+
 <style scoped>
 .find {
-  position: absolute;
-  inset: 0 20px auto auto;
-  z-index: 3;
-  display: flex;
   gap: 3px;
-  align-items: center;
-  width: min(385px, calc(100% - 40px));
-  height: 61px;
   color: var(--sub);
   background: var(--paper);
-}
-
-.find .field {
-  flex: 1;
-  min-width: 0;
 }
 
 .find > span {
   min-width: 46px;
   margin-inline: 4px;
-  font: 12px var(--mono);
+  font: var(--type-caption) var(--mono);
   text-align: center;
   white-space: nowrap;
 }
 
 .find > button {
-  display: grid;
-  place-items: center;
   width: 30px;
-  height: 32px;
-  border-radius: 7px;
 }
 
 .find > button:hover:not(:disabled) {
@@ -122,8 +111,8 @@ watch(filter, () => refresh(true), { flush: 'post' });
 .find-enter-active,
 .find-leave-active {
   transition:
-    opacity 0.14s,
-    transform 0.18s ease-out;
+    opacity var(--motion-fast),
+    transform var(--motion-standard) ease-out;
 }
 
 .find-enter-from,
@@ -132,21 +121,7 @@ watch(filter, () => refresh(true), { flush: 'post' });
   transform: translateX(10px);
 }
 
-@media (width <=930px) {
-  .find {
-    inset-inline: 16px;
-    width: auto;
-  }
-}
-
-@media (width <760px) {
-  .find {
-    inset-inline: 10px;
-    height: 53px;
-  }
-
-  .find > span {
-    font-size: 11px;
-  }
+.is-narrow .find > span {
+  font-size: 11px;
 }
 </style>
