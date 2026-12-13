@@ -29,6 +29,29 @@
 
 `ComponentFactory` 通过 create 创建实例、export 导出真实端口和资源、bind 接入借用资源。方法用 `@plug(生成 ID)` 标识，目标槽由装配指定。资源提供者负责生命周期，消费方按角色借用。
 
+## 描述一次调用
+
+从组件自身的视角写说明。槽的 `summary` 说明何时发起调用、返回后读取什么结果。插头的 `summary` 说明被调用时做什么、读写哪些状态。需要补充失败或取消语义时可使用 `description`。在 `definitions` 中声明 ID，在组件的 `slots` 和 `plugs` 中引用本清单符号。无需在清单填写对端或重复 Python 方法路径。
+
+以 [ReAct](../../packages/aurora_agent/src/aurora_agent/plugins/react/plugin.meta.toml) 和[模型调用](../../packages/aurora_agent/src/aurora_agent/plugins/model/plugin.meta.toml)为例，`INFER` 是循环发起推理的槽，`EXECUTE` 是模型调用组件的入口。模型调用写入 `output`，解释响应的入口再读取对应状态并写入 `decision`。一个槽可以触发多个入口，具体顺序和共享地址由[装配](assembly-file.md)确定。
+
+### 给角色写说明
+
+`resources`、`inputs`、`optional_inputs`、`resource_maps`、`states` 和 `optional_states` 可使用名称列表或 TOML 表。每一类选一种写法。下例是模型调用组件的局部片段，表键就是装配引用的角色名。
+
+```toml
+[components.model_call.inputs]
+chat = "借用聊天模型完成普通或流式请求"
+
+[components.model_call.states]
+input = "读取本次模型请求及可用工具定义"
+output = "写入文本、工具调用、结束原因和执行状态"
+```
+
+资源提供方宜注明何时就绪、由谁关闭，借用方说明用途。状态角色可以写明读取、写入或清理时机。没有说明时仍可写 `inputs = ["chat"]`。角色表需放在所属组件的普通字段之后，含点的角色名需加引号。
+
+生成器保留版本 2 目录中的角色名称列表，另外把表中的说明放入同一组件的 `role_descriptions`，例如 `role_descriptions.inputs.chat`。该字段由生成器产生。运行时代码只接收原有的角色名称，说明不参与绑定或准入。编写第三方目录消费者时应允许说明缺省。用本工作区的 `aurora-meta` 重新生成和构建，刷新安装后可用 `aurora plugin show aurora_agent.model` 查看结果。
+
 ## 最小阅读示例
 
 配置服务的三个文件展示完整链路：

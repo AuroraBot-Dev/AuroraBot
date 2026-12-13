@@ -50,6 +50,8 @@ uv run --locked aurora-meta catalog aurora-agent
 
 catalog 读取已安装发行包的静态目录，不导入插件或创建资源；无需模型供应商 SDK。公开 ID、组件角色及运行定义查询见[查询参考](../reference/public-ids.md)，完整条目由清单与生成目录提供。
 
+只更新清单和生成文件时，已安装的发行目录可能仍是旧副本。可用 `uv sync --locked --all-packages --reinstall-package aurora-agent` 刷新目标发行包，再用 `uv run --locked aurora plugin show aurora_agent.react` 查验。按改动替换发行包名和插件名。
+
 ## 文档与提交
 
 当前入口集中在 [项目索引](../INDEX.md)，START.md 保持为首次启动短指南。文档描述职责、公共约定和使用行为；实现步骤、私有方法与算法细节留在代码及测试。公开接口、配置或行为变化时同步主题文档，内部重构不要求重写使用指南。配置、操作、上下文与架构分别维护，旧计划和讨论保留归档标记；每项独立变更与验收写入 `CHANGELOG/entries/YYYYMMDD-<author>-<topic>.md`，随代码在同一 PR 中提交，同一任务更新原条目。文件名跨分支保持稳定，发布摘要链接原条目；格式与汇总规则见 [CHANGELOG 约定](../../CHANGELOG/INDEX.md)，历史记录保留在 [CHANGELOG/legacy/CHANGELOG.md](../../CHANGELOG/legacy/CHANGELOG.md)。

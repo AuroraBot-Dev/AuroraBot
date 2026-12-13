@@ -18,6 +18,13 @@ def _manifest(root: Path, path: Path, project: dict) -> dict:
     for item in manifest["definitions"].values():
         if "slot" in item or "connect_to" in item:
             raise ValueError("插头清单不能指定运行连接")
+    # 角色表的键即运行时角色，说明仅随静态目录分发。
+    for component in manifest.get("components", {}).values():
+        for kind in ("states", "optional_states", "resources", "inputs", "optional_inputs", "resource_maps"):
+            roles = component.get(kind)
+            if isinstance(roles, dict):
+                component.setdefault("role_descriptions", {})[kind] = roles
+                component[kind] = list(roles)
     for contract in manifest.get("contracts", {}).values():
         if ("file" in contract) == ("export" in contract):
             raise ValueError("契约须指定 file 或 export 之一")
