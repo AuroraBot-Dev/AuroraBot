@@ -7,9 +7,12 @@ from uuid import uuid4
 
 from aurora_core._meta import HOOK_HANDLERS, HOOK_SLOTS
 from aurora_core.ctx import Context, StateAddress
+from aurora_core.declarations import plug_id
 from aurora_core.hooks import HookConnection, HookConnections, HookSlot
 from aurora_core.ids import Id
 from aurora_core.registry import RegistryEntry
+
+from .calls import CallFrame, CallHandler
 
 _logger = logging.getLogger(__name__)
 
@@ -135,6 +138,23 @@ class ExecutionPlug:
 
     port_id: Id | None = field(default=None, kw_only=True)
 
+    @staticmethod
+    def from_function(
+        definition_id: Id,
+        target: Callable[..., object],
+        *,
+        ctx: Context,
+        instance_id: str,
+        use_frame: bool = False,
+    ) -> "ExecutionPlug":
+        """导出 @plug 函数或绑定方法。默认接收具名参数，use_frame 显式接收 CallFrame。"""
+        return ExecutionPlug(
+            definition_id,
+            CallHandler(ctx, target, use_frame),
+            instance_id=instance_id,
+            port_id=plug_id(target),
+        )
+
     @property
     def execute_id(self) -> Id:
         return self.port_id if self.port_id is not None else Id(f"{self.definition_id}/execute")
@@ -220,4 +240,21 @@ class ExecutionSlot:
         return tuple(self._links[item] for item in self.hooks.for_slot(self.children_id, self.instance_id))
 
     async def invoke(self, link: ExecutionLink, request: ExecutionRequest) -> None:
+        """控制组件使用已经分配的执行身份，函数插头接收空参数，调用方不消费输出。"""
+        handler = link.plug.execute
+        if isinstance(handler, CallHandler):
+            await CallFrame(handler.ctx, request)._invoke(self.hooks, link.connection, {})
+            return
         await self.hooks.invoke(link.connection, request)
+
+    async def call(self, parent: ExecutionRequest, /, **inputs: object) -> object:
+        """匿名调用唯一的函数插头，等待子调用结束后取回其独立结果。"""
+        links = self.links()
+        if len(links) != 1:
+            raise ValueError(f"匿名调用需要唯一连接，插槽 {self.slot_id} 当前有 {len(links)} 个连接")
+        link = links[0]
+        handler = link.plug.execute
+        if not isinstance(handler, CallHandler):
+            raise TypeError(f"插头 {link.plug.execute_id} 未声明函数调用契约")
+        frame = CallFrame(handler.ctx, parent.child())
+        return await frame._invoke(self.hooks, link.connection, inputs)

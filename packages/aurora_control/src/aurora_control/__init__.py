@@ -7,6 +7,7 @@ from aurora_core.hooks import HookSlot
 
 from . import _meta
 from ._meta import CONTROL_STATE
+from .calls import CallFrame
 from .components import Branch, Controller, LoopLimitExceeded, Parallel, Serial, While
 from .execution import (
     ExecutionLink,
@@ -55,6 +56,7 @@ def plugin() -> Plugin:
 __all__ = [
     "CONTROL_STATE",
     "Branch",
+    "CallFrame",
     "Controller",
     "ExecutionLink",
     "ExecutionPlug",
