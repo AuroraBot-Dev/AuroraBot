@@ -25,11 +25,24 @@
 
 五个生命周期插槽都可以连接普通回调或执行插头。宿主为每个入口分配执行身份，子调用沿用同一运行身份。资源引用只提供对象，控制组件按自己的连接决定何时调用各个插头。
 
-[完整预设](../../packages/aurora_bot/src/aurora_bot/presets/default.toml)的 `start` 只连接 `startup` 这个 Serial 实例。它的 `children` 按优先级 0、10、20、30 依次等待 `runtime`、`records`、`cadence`、`sources` 的启动插头。任一子调用失败都会阻止后续启动，宿主进入收尾流程。整个入口共享一次生命周期超时，默认 10 秒。其余四个阶段仍按实例直接连接，便于在部分准备失败时分别清理。
+[完整预设](../../packages/aurora_bot/src/aurora_bot/presets/default.toml)、[基础对话](../../packages/aurora_bot/src/aurora_bot/presets/simple.toml)和 [onboarding](../../examples/onboarding/plugin.config.tomls/assembly.toml) 为每个阶段各接一个 Serial。查看入口的 `children` 即可按 `priority` 从小到大读出调用顺序。同级保持连接声明顺序。三个装配均不需要额外的 `depends_on` 排序。完整预设的调用如下。
 
-关闭先停止接收，再推进 `stop → clean`，依赖者先结束任务，提供者随后释放资源，宿主最后落盘并关闭存储。运行期任务和借用关系各有明确拥有者，方便处理部分启动失败和正常关闭。
+| core 插槽 | 槽归属实例 | 入口插头实例 | 依次调用 |
+| --- | --- | --- | --- |
+| config | configure | configure | configuration → main → tools → defaults → mcp_clients → model_call → world_configuration |
+| prepare | preparation | preparation | mcp_clients → mcp_catalog → chat → collection → runtime → records → view → cadence → sources |
+| start | startup | startup | runtime → records → cadence → sources |
+| stop | preparation | shutdown | sources → cadence → records → runtime → mcp_clients |
+| clean | configure | cleanup | sources → cadence → records → runtime → collection → chat → mcp_clients |
 
-所有清理入口完成后统一断开实例连接。宿主按入口记录成功的停止和清理动作。自行将多个收尾动作组合到同一控制组件时，需要保证已完成的子动作可以安全重入。
+宿主按生命周期连接设置超时，默认 10 秒。一个 Serial 入口内的所有子调用共用这段时间。关闭时先停止接收工作，等在途工作结束，再执行 stop 和 clean。全部清理完成后统一拆线，最后落盘并关闭存储。
+
+### 失败与重试
+
+- 槽归属决定宿主何时进入收尾。将 `config` 与 `clean` 归到同一实例，将 `prepare` 与 `stop` 归到同一实例。这样即使启动中途失败，宿主也已登记对应的收尾入口。
+- 配对的两个槽各有唯一入口且都是 Serial 时，前一阶段中途失败或取消，配对的收尾序列只调用已经进入过的直接子实例，包括失败的实例。按子实例名匹配，无需正反序列长度相同。比如模型创建失败时会停止已准备的 MCP 客户端，跳过尚未准备的运行所有者。此时配置已成功，仍执行整个 clean 序列。
+- stop 或 clean 的 Serial 入口执行失败，再次等待宿主停止时跳过已成功返回的直接子调用。进度按连接保存在当前宿主内，嵌套组件负责自己的部分失败处理。普通业务调用不共享这份进度。
+- 既有逐实例接线仍可使用。自定义多个入口时，宿主按原有实例边界执行收尾，各入口自行负责部分启动时的资源检查。
 
 ## 静态信息与运行信息
 
