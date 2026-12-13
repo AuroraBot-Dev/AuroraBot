@@ -7,12 +7,10 @@ from pathlib import Path
 from typing import cast
 
 from aurora_config import load_configuration
-from aurora_control import ExecutionRequest, InstanceStateBinding, StateBinding
+from aurora_control import ExecutionRequest, InstanceStateBinding
 from aurora_core.bootstrap import bootstrap
-from aurora_core.ctx import Context, StateKey
+from aurora_core.ctx import Context
 from aurora_core.discovery import load_plugins, register_plugins
-from aurora_core.ids import Id
-from aurora_core.registry import RegistryEntry
 from aurora_core.storage import StorageService
 from aurora_memory import CONFIG, _meta
 from aurora_model import ModelIdentity
@@ -39,12 +37,9 @@ async def run(root):
         plugins = load_plugins(enabled=["aurora_config", "aurora_tools", "aurora_memory"])
         register_plugins(registry, plugins)
         memory = next(plugin for plugin in plugins if plugin.name == "aurora_memory")
-        key = Id("dev.memory:state/exchange")
-        registry.register(RegistryEntry(key, "state_key", StateKey(), "fixture"))
         ctx, storage = Context(registry), StorageService(root)
         ctx.configure(load_configuration(registry, storage.configuration_directory()))
-        states = {role: StateBinding(key, (("role", role),)) for role in ("input", "output")}
-        states["config"] = InstanceStateBinding(CONFIG)
+        states = {"config": InstanceStateBinding(CONFIG)}
         try:
             for action in actions:
                 component = memory.components["tool"].create(
@@ -69,9 +64,8 @@ async def run(root):
                         "delete": {"memory_id": "tea", "expected_revision": saved},
                     }[action]
                     request = ExecutionRequest(action)
-                    states["input"].set(ctx, request, {"arguments": arguments})
-                    await component.exports.plugs[_meta.EXECUTE](request)
-                    result = cast(dict, states["output"].get(ctx, request))
+                    call = {"id": action, "name": action, "arguments": arguments}
+                    result = cast(dict, await component.exports.plugs[_meta.EXECUTE](request, inputs={"call": call}))
                     if action == "write":
                         saved = result["revision"]
                     elif action == "search":

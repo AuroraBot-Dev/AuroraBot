@@ -8,7 +8,6 @@ from threading import get_ident
 from typing import Literal
 
 from ._meta import (
-    CTX_CALL,
     CTX_CHANGED,
     CTX_DELETE,
     CTX_GET,
@@ -226,6 +225,9 @@ class Context:
         if key is not None:
             self._definition(key)
         selected = None if location is None else _location(location)
+        if key is not None and selected is not None:
+            address = StateAddress(key, selected)
+            return (address,) if address in self._values else ()
         return tuple(
             sorted(
                 (
@@ -323,7 +325,7 @@ class Context:
 
 
 def install_context(registry: DefinitionRegistry) -> Context:
-    """登记当前 ctx 的操作、变化事件与非持久调用空间，重复装配报错。"""
+    """登记当前 ctx 的操作和变化事件，重复装配报错。"""
     ctx = Context(registry)
     registry.register_many(
         [
@@ -332,7 +334,6 @@ def install_context(registry: DefinitionRegistry) -> Context:
                 for target in (ctx.get, ctx.set, ctx.delete, ctx.list, ctx.subscribe, ctx.unsubscribe)
             ),
             HOST_DEFINITIONS[CTX_CHANGED].bind(StateChange),
-            HOST_DEFINITIONS[CTX_CALL].bind(StateKey(persistent=False)),
         ]
     )
     return ctx

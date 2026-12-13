@@ -158,6 +158,7 @@ def test_control_state_separates_definitions_with_same_local_instance_and_execut
             str(Serial.definition_id),
             str(Parallel.definition_id),
         }
+        assert ctx.snapshot(persistent_only=True).records == ()
         release["serial"].set()
         await tasks[0]
         assert len(ctx.list(key=CONTROL_STATE)) == 1
