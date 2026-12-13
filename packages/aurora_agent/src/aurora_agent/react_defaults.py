@@ -88,7 +88,7 @@ class ReActDefaults:
     @plug(CONFIGURE)
     def configure(self):
         if "config" in self.states:
-            self.system_prompt = self.states["config"].get(self.ctx, ExecutionRequest("config"))["system_prompt"]
+            self.system_prompt = self.states["config"].get(self.ctx)["system_prompt"]
 
     def execution_plugs(self):
         return {

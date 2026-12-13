@@ -57,9 +57,7 @@ class EventArchive:
 
     def read(self, arguments: dict) -> dict:
         if "config" in self.states:
-            self.max_chars = self.ctx.get(self.states["config"].key, location=dict(self.states["config"].location))[
-                "archive_max_chars"
-            ]
+            self.max_chars = self.states["config"].get(self.ctx)["archive_max_chars"]
         assert self.records is not None
         values = cast(dict, _ARGUMENTS.parse(arguments))
         try:

@@ -90,7 +90,7 @@ class WorkNotes:
 
     def _notes(self) -> list[dict]:
         try:
-            state = self.ctx.get(NOTES, location=dict(self.state.location))
+            state = self.state.get(self.ctx)
         except KeyError:
             return []
         validate_notes(state)

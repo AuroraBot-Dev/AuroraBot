@@ -66,8 +66,7 @@ class MemoryResource:
 
     @plug(PREPARE)
     def prepare(self):
-        binding = self.states["config"]
-        options = cast(dict, SCHEMA.parse(self.ctx.get(binding.key, location=dict(binding.location))))
+        options = cast(dict, SCHEMA.parse(self.states["config"].get(self.ctx)))
         fingerprint = hashlib.sha256(
             json.dumps({"memory": options, "model": asdict(self.embedding.identity)}, sort_keys=True).encode()
         ).hexdigest()

@@ -14,6 +14,7 @@ from aurora_control import (
     ExecutionPlug,
     ExecutionRequest,
     ExecutionSlot,
+    InstanceStateBinding,
     StateBinding,
     execution_slot_entry,
 )
@@ -237,6 +238,7 @@ class ToolExecutor:
         output_state: StateBinding,
         current_state: StateBinding,
         timeout: float,
+        configuration: InstanceStateBinding | None = None,
         instance_id: str | None = None,
         recorder: ToolRecorder | None = None,
     ) -> None:
@@ -246,7 +248,7 @@ class ToolExecutor:
         self.instance_id = uuid4().hex if instance_id is None else instance_id
         self.request_state, self.output_state, self.current_state = request_state, output_state, current_state
         self.timeout = timeout
-        self.configuration = None
+        self.configuration = configuration
         self.recorder = recorder
         self.states = {"input": request_state, "output": output_state, "current": current_state}
         probe = ExecutionRequest("binding-check")
@@ -268,7 +270,7 @@ class ToolExecutor:
     @declare_plug(CONFIGURE)
     def configure(self):
         if self.configuration is not None:
-            self.timeout = self.configuration.get(self.ctx, ExecutionRequest("config"))["timeout"]
+            self.timeout = cast(dict, self.configuration.get(self.ctx))["timeout"]
 
     @property
     def plug(self) -> ExecutionPlug:
@@ -413,18 +415,17 @@ class ToolExecutor:
 def _create(*, ctx, registry, hooks, instance_id, states, options):
     if "config" in states and options:
         raise ValueError("工具执行参数须选择配置状态或显式 options")
-    instance = ToolExecutor(
+    return ToolExecutor(
         ctx,
         registry,
         hooks,
         instance_id=instance_id,
+        configuration=states.get("config"),
         request_state=states["input"],
         output_state=states["output"],
         current_state=states["current"],
         timeout=options.get("timeout", 30),
     )
-    instance.configuration = states.get("config")
-    return instance
 
 
 def plugin() -> Plugin:

@@ -47,6 +47,8 @@ states.model_output = "model_output"
 
 ## 实例级配置绑定
 
+内建组件的配置角色使用 `scope = "instance"`。插件用 `binding.get(ctx)` 读取固定地址，在配置和准备阶段都无需创建执行请求。按运行隔离的状态仍用 `binding.get(ctx, request)` 读取，由实际请求提供 `run_id`。
+
 两个 Agent 可以共用聊天模型，同时分别指定默认阶段的提示词。下面只列出配置角色，其他角色与调用连接仍由完整装配提供。
 
 ```toml

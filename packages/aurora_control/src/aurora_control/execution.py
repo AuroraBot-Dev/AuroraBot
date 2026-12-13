@@ -109,11 +109,15 @@ class StateBinding:
 class InstanceStateBinding(StateBinding):
     """跨激活保留的固定地址；装配通过 location 显式指定 agent 等实例身份。
 
-    与 StateBinding 使用相同的读写接口，地址不追加 run_id；传入的执行身份不改变地址。
+    读取和定位时可省略执行请求。传入的执行身份不改变地址。
     """
 
-    def address(self, request: ExecutionRequest) -> StateAddress:
+    def address(self, request: ExecutionRequest | None = None) -> StateAddress:
         return StateAddress(self.key, tuple(sorted(dict(self.location).items())))
+
+    def get(self, ctx: Context, request: ExecutionRequest | None = None) -> object:
+        address = self.address(request)
+        return ctx.get(address.key, location=dict(address.location))
 
 
 @dataclass(frozen=True)

@@ -79,6 +79,7 @@ class ReActAgent:
         batch: StateBinding,
         decision: StateBinding,
         max_iterations: int | None = None,
+        configuration: InstanceStateBinding | None = None,
         instance_id: str | None = None,
     ) -> None:
         if max_iterations is not None and (type(max_iterations) is not int or max_iterations < 1):
@@ -91,7 +92,7 @@ class ReActAgent:
         self.batch = batch
         self.decision = decision
         self.max_iterations = max_iterations
-        self.configuration: InstanceStateBinding | None = None
+        self.configuration = configuration
         self._active = False
         self._finish_requested = False
         self.states = {"inbox": inbox, "progress": progress, "runtime": runtime, "batch": batch, "decision": decision}
@@ -115,7 +116,7 @@ class ReActAgent:
     @declare_plug(CONFIGURE)
     def configure(self):
         if self.configuration is not None:
-            values = self.configuration.get(self.ctx, ExecutionRequest("config"))
+            values = cast(dict, self.configuration.get(self.ctx))
             self.max_iterations = values.get("max_iterations")
 
     @property
@@ -131,7 +132,7 @@ class ReActAgent:
         """仅结束匹配的活动运行；不取消本轮工具、不消费新输入或停止调度所有者。"""
         if not self._active:
             return False
-        state = self.runtime.get(self.ctx, ExecutionRequest(run_id))
+        state = self.runtime.get(self.ctx)
         if not isinstance(state, dict) or state.get("run_id") != run_id or state.get("phase") == "finish":
             return False
         self._finish_requested = True
@@ -261,15 +262,14 @@ class ReActAgent:
 def _create(*, ctx, hooks, instance_id, states, options):
     if "config" in states and options:
         raise ValueError("ReAct 参数须选择配置状态或显式 options")
-    instance = ReActAgent(
+    return ReActAgent(
         ctx,
         hooks,
         instance_id=instance_id,
+        configuration=states.get("config"),
         **{key: states[key] for key in ("inbox", "progress", "runtime", "batch", "decision")},
         **options,
     )
-    instance.configuration = states.get("config")
-    return instance
 
 
 def plugin() -> Plugin:

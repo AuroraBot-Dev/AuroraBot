@@ -192,7 +192,7 @@ class ContextViewResource(BusinessContextView):
     @plug(PREPARE)
     def prepare(self):
         if "config" in self.states:
-            self.config = self.ctx.get(self.states["config"].key, location=dict(self.states["config"].location))
+            self.config = self.states["config"].get(self.ctx)
 
 
 def plugin():

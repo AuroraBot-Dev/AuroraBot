@@ -18,9 +18,7 @@ class BudgetResource(ModelInputBudget):
     @plug(BUDGET_CONFIGURE)
     def configure(self):
         if "config" in self.states:
-            self.max_chars = self.ctx.get(self.states["config"].key, location=dict(self.states["config"].location))[
-                "max_chars"
-            ]
+            self.max_chars = self.states["config"].get(self.ctx)["max_chars"]
 
 
 class CompactionResource(HistoryCompactor):
@@ -35,11 +33,7 @@ class CompactionResource(HistoryCompactor):
 
     @plug(COMPACTION_CONFIGURE)
     def configure(self):
-        parameters = (
-            self.ctx.get(self.states["config"].key, location=dict(self.states["config"].location))
-            if "config" in self.states
-            else self.options
-        )
+        parameters = self.states["config"].get(self.ctx) if "config" in self.states else self.options
         super().__init__(
             self.client,
             self.budget,

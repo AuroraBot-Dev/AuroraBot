@@ -68,13 +68,9 @@ class ActionEvidence:
     @plug(PREPARE)
     def prepare(self):
         if "config" in self.states:
-            self.max_chars = self.ctx.get(self.states["config"].key, location=dict(self.states["config"].location))[
-                "max_chars"
-            ]
+            self.max_chars = self.states["config"].get(self.ctx)["max_chars"]
         if "observation_config" in self.states:
-            self.observation_chars = self.ctx.get(
-                self.states["observation_config"].key, location=dict(self.states["observation_config"].location)
-            )["tool_result_chars"]
+            self.observation_chars = self.states["observation_config"].get(self.ctx)["tool_result_chars"]
             self.max_chars = min(self.max_chars, self.observation_chars - 512)
         self.open()
 

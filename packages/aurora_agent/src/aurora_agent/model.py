@@ -5,7 +5,7 @@ from typing import Literal, NotRequired, TypedDict, cast
 from uuid import uuid4
 
 import aurora_core as aurora
-from aurora_control import ExecutionPlug, ExecutionRequest, StateBinding
+from aurora_control import ExecutionPlug, ExecutionRequest, InstanceStateBinding, StateBinding
 from aurora_core.ctx import Context
 from aurora_core.declarations import plug_id
 from aurora_model import (
@@ -53,6 +53,7 @@ class ModelCall:
         request_state: StateBinding,
         output_state: StateBinding,
         streaming: bool = True,
+        configuration: InstanceStateBinding | None = None,
     ) -> None:
         self.instance_id = uuid4().hex if instance_id is None else instance_id
         if not isinstance(self.instance_id, str) or not self.instance_id:
@@ -62,7 +63,7 @@ class ModelCall:
         self.request_state = request_state
         self.output_state = output_state
         self.streaming = streaming
-        self.configuration = None
+        self.configuration = configuration
 
     def bind(self, client: ChatClient) -> None:
         """借用装配绑定的聊天资源，关闭职责留给资源所有者。"""
@@ -71,7 +72,7 @@ class ModelCall:
     @aurora.plug(CONFIGURE)
     def configure(self):
         if self.configuration is not None:
-            self.streaming = self.configuration.get(self.ctx, ExecutionRequest("config"))["streaming"]
+            self.streaming = cast(dict, self.configuration.get(self.ctx))["streaming"]
 
     @property
     def plug(self) -> ExecutionPlug:
