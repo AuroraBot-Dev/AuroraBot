@@ -20,6 +20,15 @@ from aurora_host.configuration import read_host_config
 PRESETS = ("default", "simple")
 
 
+def _matches(path: Path, plan: AssemblyPlan) -> bool:
+    """按展开后的装配比较，未能解析为计划的旧声明仍可与候选做差异对照。"""
+    document = read_toml(path)
+    try:
+        return AssemblyPlan.parse(document) == plan
+    except ValueError:
+        return False
+
+
 def initialize(root: Path, *, preset: str = "default", output: TextIO = sys.stdout) -> int:
     """仅补缺失文件，已有装配不同时输出差异并另存候选。"""
     if preset not in PRESETS:
@@ -28,16 +37,14 @@ def initialize(root: Path, *, preset: str = "default", output: TextIO = sys.stdo
     host = checked_path(directory / "host.toml")
     filename = read_host_config(root)["assembly_file"] if host.exists() else "assembly.toml"
     target = checked_path(directory / filename)
-    existing = read_toml(target) if target.exists() else None
     content = files("aurora_bot").joinpath(f"presets/{preset}.toml").read_bytes()
-    candidate = tomllib.loads(content.decode("utf-8"))
-    plan = AssemblyPlan.parse(candidate)
+    plan = AssemblyPlan.parse(tomllib.loads(content.decode("utf-8")))
     registry = bootstrap()
     install_lifecycle_slots(registry)
     register_plugins(registry, load_plugins(enabled=plan.plugins))
     sources = configuration_files(registry, directory)
     result = 0
-    if existing is not None and existing != candidate:
+    if target.exists() and not _matches(target, plan):
         alternative = checked_path(directory / f"assembly.{preset}.toml")
         output.writelines(
             difflib.unified_diff(
@@ -48,7 +55,7 @@ def initialize(root: Path, *, preset: str = "default", output: TextIO = sys.stdo
             )
         )
         copy_missing(alternative, content)
-        if read_toml(alternative) != candidate:
+        if not _matches(alternative, plan):
             raise FileExistsError(f"{alternative.name} 已存在且内容不同，请另行处理候选")
         print(f"保留已有装配，审阅后显式选择候选：{alternative}", file=output)
         result = 2

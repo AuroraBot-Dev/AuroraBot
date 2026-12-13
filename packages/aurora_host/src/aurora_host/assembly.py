@@ -2,6 +2,7 @@
 
 import tomllib
 from collections.abc import Mapping, Sequence
+from copy import deepcopy
 from dataclasses import dataclass, field
 from importlib.resources import files
 from pathlib import Path
@@ -31,6 +32,16 @@ _RESOURCE = {
     "additionalProperties": False,
     "properties": {"instance": {"type": "string"}, "export": {"type": "string"}},
 }
+_STATE_ADDRESS = {
+    "type": "object",
+    "required": ["key", "scope"],
+    "additionalProperties": False,
+    "properties": {
+        "key": {"type": "string", "format": "aurora-id"},
+        "scope": {"enum": ["instance", "run"]},
+        "location": {"type": "object", "additionalProperties": {"type": "string"}, "default": {}},
+    },
+}
 ASSEMBLY_SCHEMA = ConfigSchema(
     {
         "type": "object",
@@ -39,6 +50,7 @@ ASSEMBLY_SCHEMA = ConfigSchema(
         "properties": {
             "schema_version": {"const": 2},
             "plugins": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": True},
+            "state_addresses": {"type": "object", "additionalProperties": _STATE_ADDRESS, "default": {}},
             "instances": {
                 "type": "object",
                 "additionalProperties": {
@@ -60,18 +72,9 @@ ASSEMBLY_SCHEMA = ConfigSchema(
                             "type": "object",
                             "default": {},
                             "additionalProperties": {
-                                "type": "object",
-                                "required": ["key", "scope"],
-                                "additionalProperties": False,
-                                "properties": {
-                                    "key": {"type": "string", "format": "aurora-id"},
-                                    "scope": {"enum": ["instance", "run"]},
-                                    "location": {
-                                        "type": "object",
-                                        "additionalProperties": {"type": "string"},
-                                        "default": {},
-                                    },
-                                },
+                                **_STATE_ADDRESS,
+                                "type": ["object", "string"],
+                                "minLength": 1,
                             },
                         },
                         "depends_on": {"type": "array", "items": {"type": "string"}, "default": []},
@@ -119,7 +122,15 @@ class AssemblyPlan:
 
     @classmethod
     def parse(cls, value: object) -> "AssemblyPlan":
+        """在装配文件内展开具名状态地址，计划与运行图只使用完整地址。"""
         data = cast(dict[str, Any], ASSEMBLY_SCHEMA.parse(value))
+        addresses = data["state_addresses"]
+        for name, spec in data["instances"].items():
+            for role, binding in spec["states"].items():
+                if isinstance(binding, str):
+                    if binding not in addresses:
+                        raise ValueError(f"实例 {name} 的状态角色 {role} 引用了未声明的地址 {binding}")
+                    spec["states"][role] = deepcopy(addresses[binding])
         return cls(tuple(data["plugins"]), data["instances"], data["connections"], data["collection_connections"])
 
     def assemble(self, plugins: Sequence[Plugin], services: Mapping[str, Any]) -> "RuntimeGraph":

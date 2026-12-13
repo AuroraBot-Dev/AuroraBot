@@ -182,16 +182,18 @@ def test_host_file_assembly_connects_real_ports_states_and_resource_owner(tmp_pa
             )
         },
     )
-    states = {
-        "input": {"key": str(key), "scope": "instance", "location": {"instance_id": "conversation", "part": "input"}},
-        "output": {"key": str(key), "scope": "run", "location": {"part": "output"}},
+    addresses = {
+        "prompt": {"key": str(key), "scope": "instance", "location": {"instance_id": "conversation", "part": "input"}},
+        "reply": {"key": str(key), "scope": "run", "location": {"part": "output"}},
     }
+    states = {"input": "prompt", "output": "reply"}
     path = tmp_path / "assembly.toml"
     path.write_text(
         tomli_w.dumps(
             {
                 "schema_version": 2,
                 "plugins": ["aurora_control", "aurora_agent.model", "test.resource"],
+                "state_addresses": addresses,
                 "instances": {
                     "sequence": {
                         "plugin": "aurora_control",
@@ -256,7 +258,16 @@ def test_host_file_assembly_connects_real_ports_states_and_resource_owner(tmp_pa
     )
 
     async def run():
-        host = Host.create(read_assembly(path), [resource], tmp_path / "data", workspace_root=tmp_path)
+        plan = read_assembly(path)
+        assert (
+            plan.instances["sequence"]["states"]
+            == plan.instances["inference"]["states"]
+            == {
+                "input": addresses["prompt"],
+                "output": addresses["reply"],
+            }
+        )
+        host = Host.create(plan, [resource], tmp_path / "data", workspace_root=tmp_path)
         try:
             sequence, call = (host.graph.instances[name] for name in ("sequence", "inference"))
             slot = cast(ExecutionSlot, sequence.exports.slots[SERIAL_CHILDREN])
