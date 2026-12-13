@@ -6,6 +6,7 @@ import { computed, nextTick, ref, watch } from 'vue';
 import { ArrowLeft, ChevronDown, ChevronRight, Cpu, Maximize, Minus, Plus } from '@lucide/vue';
 import { Background, Handle, MarkerType, Position, setupVueFlow, VueFlow } from '@xyflow/vue';
 
+import SlotCalls from './SlotCalls.vue';
 import { useWorkspace } from './workspace';
 
 const w = useWorkspace();
@@ -36,7 +37,7 @@ const rows = computed(() => {
         (lifecycle || g.from.name === w.source),
     );
     const attached = groups.flatMap((g) =>
-      g.targets.map(({ to, priority }) => ({ to, priority, owner: g.from?.name })),
+      g.targets.map(({ to, priority }) => ({ to, priority, owner: g.from!.name })),
     );
     const targets = lifecycle ? attached : attached.toSorted((a, b) => (a.priority ?? 0) - (b.priority ?? 0));
     const names = targets.map((t) => t.to.name);
@@ -65,13 +66,13 @@ const framing = computed(() => {
   return branch ? { ...overview, nodes: [{ id: 'origin' }, { id: branch.key }] } : overview;
 });
 const serial = computed(() => w.source && sequence(w.source));
-const listHeight = computed(() => (serial.value ? Math.min(440, 44 + 44 * serial.value.count) : 176));
+const listHeight = computed(() => (serial.value ? Math.min(466, 56 + 46 * Math.max(1, serial.value.count)) : 196));
 function arrange() {
   const selected = rows.value.findIndex((row) => row.id === w.slot);
   let y = selected === -1 ? -rows.value.length * 45 : -(64 + listHeight.value) / 2 - selected * 90;
   nodes.value = [{ id: 'origin', type: 'origin', position: { x: 0, y: -rows.value.length * 21 - 33 }, data: {} }];
   for (const row of rows.value) {
-    nodes.value.push({ id: row.key, type: 'branch', position: { x: 316, y }, data: {} });
+    nodes.value.push({ id: row.key, type: 'branch', position: { x: 276, y }, data: {} });
     y += row.id === w.slot ? 90 + listHeight.value : 90;
   }
   void nextTick(() => requestAnimationFrame(() => flow.fitView(framing.value)));
@@ -164,30 +165,18 @@ function selectOwner(event: Event) {
               :class="{ sequence: serial }"
               :style="{ height: `${listHeight}px` }"
             >
-              <code :title="row.id">{{ row.id }}</code>
-              <button
-                v-for="({ to, owner, priority }, i) in row.targets"
-                :key="i"
-                :class="{ active: w.current.instance === to.name }"
-                @click="w.canvas(to.name)"
-              >
-                <span
-                  ><strong>{{ to.name }}</strong
-                  ><template v-if="!w.source && owner !== to.name"> · 槽实例 {{ owner }}</template>
-                  <small>优先级 {{ priority }}</small></span
-                >
-                <code :title="to.port">{{ to.port }}</code>
-                <code v-if="to.side === 'collection'"
-                  >待展开 · 成员未知 {{ JSON.stringify(w.index.instances.get(to.name)?.options) }}</code
-                >
-              </button>
+              <SlotCalls :slot-id="row.id" :targets="row.targets" />
             </div>
           </div>
         </template>
       </VueFlow>
     </div>
     <div class="legend">
-      {{ w.source ? '同一插槽按优先级排列，点击插头检查实例。' : '点击阶段查看入口插头，点击步数查看串行调用顺序。' }}
+      {{
+        w.source
+          ? '拖动手柄调整顺序 · 点击数字修改接线和优先级 · Ctrl+Z 撤销'
+          : '点击阶段查看入口插头，点击步数查看串行调用顺序。'
+      }}
     </div>
   </div>
 </template>

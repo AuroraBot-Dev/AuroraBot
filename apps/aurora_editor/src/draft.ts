@@ -75,11 +75,21 @@ function apply(plan: Plan, edit: Edit, catalog: Map<string, Plugin>): Plan {
   return { ...plan, instances: { ...plan.instances, [name]: instance } };
 }
 
-export function describe(edit: Edit) {
+type Change = Exclude<Edit, { kind: 'calls' }> | (Extract<Edit, { kind: 'calls' }> & { previous: Call[] });
+
+export function describe(edit: Change) {
   if (edit.kind === 'add') return `新增 ${edit.name} · ${edit.plugin} / ${edit.component}`;
   if (edit.kind === 'calls') {
-    const targets = edit.value.map(({ plug, priority }) => `[${priority}] ${plug.instance} · ${plug.id}`);
-    return `${edit.name} · ${edit.role} → ${targets.join(' → ') || '全部断开'}`;
+    const label = (c: Call) => `${c.plug.instance} · ${c.plug.id.split('/').slice(-2).join('/')}`;
+    const find = (list: Call[], c: Call) =>
+      list.find((v) => v.plug.instance === c.plug.instance && v.plug.id === c.plug.id);
+    const details = edit.previous.filter((c) => !find(edit.value, c)).map((c) => `断开 ${label(c)}`);
+    for (const call of edit.value) {
+      const old = find(edit.previous, call);
+      if (!old) details.push(`接入 ${label(call)} [${call.priority}]`);
+      else if (old.priority !== call.priority) details.push(`${label(call)} [${old.priority} → ${call.priority}]`);
+    }
+    return `${edit.name} · ${edit.role}   ${details.join('，') || '同级顺序调整'}\n  ${edit.value.map(label).join(' → ') || '未接线'}`;
   }
   if (edit.kind === 'option') return `${edit.name}.options.${edit.role} = ${JSON.stringify(edit.value)}`;
   return `${edit.name}.resources.${edit.role} ← ${edit.value ? `${edit.value.instance}.${edit.value.export}` : '断开'}`;
@@ -91,7 +101,7 @@ export function useDraft(base: () => Plan | undefined, catalog: () => Map<string
   const redoStack = shallowRef<Edit[]>([]);
   const plan = computed(() => history.value.at(-1)?.plan ?? base());
   const changes = computed(() => {
-    const latest = new Map<string, Edit>();
+    const latest = new Map<string, Change>();
     for (const { edit } of history.value) {
       const original = base()?.instances[edit.name];
       const id = JSON.stringify([edit.kind, edit.name, edit.kind === 'add' ? '' : edit.role]);
@@ -99,7 +109,7 @@ export function useDraft(base: () => Plan | undefined, catalog: () => Map<string
         const source = base();
         const calls = source ? callsAt(source, edit.name, edit.role) : [];
         if (JSON.stringify(calls) === JSON.stringify(edit.value)) latest.delete(id);
-        else latest.set(id, edit);
+        else latest.set(id, { ...edit, previous: calls });
       } else if (
         edit.kind === 'bind' &&
         JSON.stringify(original ? binding(original, edit.role) : undefined) === JSON.stringify(edit.value ?? undefined)

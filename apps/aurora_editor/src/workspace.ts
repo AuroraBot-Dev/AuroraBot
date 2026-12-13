@@ -1,11 +1,11 @@
-import type { Point, Snapshot } from './plan';
+import type { Call, Point, Snapshot } from './plan';
 
 import { computed, ref, shallowRef } from 'vue';
 
 import { defineStore } from 'pinia';
 
 import { useDraft } from './draft';
-import { declaration, indexPlan, related, same } from './plan';
+import { callsAt, declaration, indexPlan, related, same } from './plan';
 
 interface Location {
   plugin: string;
@@ -67,6 +67,15 @@ export const useWorkspace = defineStore('workspace', () => {
     () => catalog.value,
   );
   const index = computed(() => indexPlan(draft.plan.value, catalog.value, snapshot.value?.lifecycle));
+  function callsFor(name: string, role: string) {
+    const plan = draft.plan.value;
+    return plan ? callsAt(plan, name, role) : [];
+  }
+  function wire(name: string, role: string, calls: Call[]) {
+    const value = calls.toSorted((a, b) => a.priority - b.priority);
+    draft.edit({ kind: 'calls', name, role, value });
+    dock.value = problems.value.length ? 'problems' : 'changes';
+  }
   const focus = ref('');
   const all = ref(false);
   const addedAt = new Map<string, { x: number; y: number }>();
@@ -261,6 +270,8 @@ export const useWorkspace = defineStore('workspace', () => {
   }
   return {
     canvas,
+    callsFor,
+    wire,
     focus,
     all,
     addedAt,

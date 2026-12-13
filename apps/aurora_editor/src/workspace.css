@@ -308,7 +308,7 @@ footer {
 }
 
 .branch-card {
-  width: 322px;
+  width: 388px;
 }
 
 .branch-heading {
@@ -363,49 +363,162 @@ footer {
   overflow: auto;
 }
 
-.target-list > code {
-  padding: 0 6px;
-  font-size: 12px;
-  color: var(--teal);
+.call-heading,
+.call-row,
+.call-fields,
+.plug-picker label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
 }
 
-.target-list button {
-  display: grid;
-  gap: 3px;
-  width: 100%;
-  padding: 7px 6px;
-  overflow-wrap: anywhere;
-  border-top: 1px solid var(--line);
+.call-heading {
+  padding: 3px 5px 7px;
 }
 
-.target-list button span {
-  font-size: 12px;
-}
-
-.target-list button code {
-  font-size: 12px;
-  color: var(--hint);
-}
-
-.target-list strong {
-  font-size: 14px;
-}
-
-.target-list small {
-  float: right;
-}
-
-.target-list.sequence code {
+.call-heading code,
+.call-target span,
+.call-target code {
   display: block;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  font-size: 12px;
+  color: var(--hint);
   white-space: nowrap;
 }
 
-.target-list.sequence button {
-  grid-template-columns: minmax(0, 1fr);
-  gap: 1px;
-  padding-block: 4px;
-  line-height: 17px;
+.call-heading button {
+  flex: none;
+  padding: 5px 8px;
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--teal);
+  background: var(--fog);
+  border: 1px solid var(--line);
+}
+
+.call-row {
+  gap: 2px;
+  padding-right: 4px;
+  border-top: 1px solid var(--line);
+}
+
+.call-row.landing {
+  background: var(--tint);
+  box-shadow: inset 3px 0 var(--teal);
+}
+
+.call-row .call-target {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  padding: 5px;
+}
+
+.call-target strong {
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.call-target code:last-child:not(:nth-child(2)) {
+  white-space: normal;
+}
+
+.call-edit,
+.call-remove,
+.call-grip,
+.call-order button {
+  gap: 4px;
+  padding: 5px;
+  font-size: 13px;
+  color: var(--hint);
+}
+
+.call-edit {
+  color: var(--blue);
+  background: var(--fog);
+}
+
+.call-edit svg {
+  width: 12px;
+}
+
+.call-grip {
+  padding-inline: 2px;
+  cursor: grab;
+}
+
+.call-order button {
+  padding: 2px 5px;
+}
+
+.call-row .call-remove:hover {
+  color: var(--danger);
+}
+
+.empty-call {
+  padding: 10px;
+  font-size: 12px;
+  color: var(--hint);
+}
+
+.plug-picker {
+  width: min(580px, 90vw);
+}
+
+.call-fields {
+  gap: 12px;
+  margin: 14px 0;
+  font-size: 13px;
+}
+
+.call-fields select {
+  max-width: 140px;
+}
+
+.call-fields input {
+  width: 84px;
+  padding: 6px;
+  background: var(--fog);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.plug-picker .search {
+  margin: 0;
+}
+
+.plug-options {
+  height: min(360px, 42vh);
+  margin-block: 10px;
+  overflow: auto;
+}
+
+.plug-options button {
+  justify-content: space-between;
+  width: 100%;
+  padding: 9px;
+  border-bottom: 1px solid var(--line);
+}
+
+.plug-options button[aria-pressed='true'] {
+  color: var(--teal);
+  background: var(--tint);
+}
+
+.plug-options button code {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+  color: var(--hint);
+}
+
+.plug-picker .tools-row small {
+  overflow-wrap: anywhere;
+}
+
+.plug-options button small,
+.plug-picker .preview-button {
+  flex: none;
 }
