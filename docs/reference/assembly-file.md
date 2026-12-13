@@ -92,6 +92,8 @@ priority = 10
 
 工具集合的成员使用[调用帧](../architecture/execution.md#通过插槽传参和取回结果)传递完整的 `call` 和 JSON 返回值。迁移旧装配时删除集合的 `options.location_field`、`states.input` 和 `states.output`，手工装配记忆工具时也删除后两项。保留工具执行器的批次输入、输出与当前动作状态。
 
+自定义 `ToolFactory` 删除 `input_state` 和 `output_state` 形参。使用 `ExecutionPlug.from_function` 导出带 `@plug` 的工具函数，接收关键字参数 `call` 并返回 JSON 值，或启用 `use_frame=True` 直接读写调用帧。
+
 ## 只接入 MCP 工具
 
 从 `simple` 出发，对照 `default` 修改一份装配。需要安装 Bot 的 `mcp` 可选依赖。

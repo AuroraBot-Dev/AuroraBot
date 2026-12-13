@@ -70,11 +70,18 @@ finally:
     ctx.close()
 ```
 
-实际插件仍在清单声明端口，用 `@plug` 标记生成的 ID，在实例导出时用 `ExecutionPlug.from_function` 包装绑定方法，交给装配文件选择连接。宿主已安装 ctx。独立程序使用 `install_context` 登记调用空间，无需启用四个控制组件。
+实际插件仍在清单声明端口，用 `@plug` 标记生成的 ID，在实例导出时用 `ExecutionPlug.from_function` 包装绑定方法，交给装配文件选择连接。`bootstrap()` 默认登记临时调用空间。独立程序可直接创建 `Context(registry)`，也可像宿主一样使用 `install_context` 同时登记 ctx 操作和变化事件。调用帧无需启用四个控制组件。
 
 - 默认模式以关键字传参，Python 负责绑定和默认值，支持同步返回和可等待结果。类型注解不自动变成运行期校验。显式模式指定 `use_frame=True`，从 `frame.input` 读取具名参数，通过 `frame.output = value` 提交输出，允许显式写入 `None`。调用结束后不能再读写该帧。
-- `call` 创建子执行，保留 `run_id`，用新 `execution_id` 隔离并发和嵌套调用。原有 `invoke(link, request)` 保留传入的身份和等待语义。串行、并行等控制组件通过它调用函数插头时传入空参数，不转发输出。共享的业务状态仍使用 `StateBinding`。
-- 通过 `org.aurora.core:state/ctx/call` 和 `{run_id, execution_id}` 可观察端口、父调用、输入、输出和状态。等待插头正常结束后才能取回结果。失败和取消会向上传播。终态通知后删除帧，持久化快照不包含帧。订阅者能看到数据副本，参数和结果应能独立深拷贝，不应包含凭证或客户端等资源对象。
+- `call` 创建子执行，保留 `run_id`，用新 `execution_id` 隔离并发和嵌套调用。多目标插槽可通过 `call_link(link, parent, **inputs)` 对已选连接执行同样的子调用。
+- 直接激活内置实例用 `await component.plug(request)`，已有导出插头可用 `await port(request, inputs={...})`。这两种方式和 `invoke(link, request)` 都保留传入的身份。底层 `execute` 方法由插头传入帧。串行、并行等控制组件通过它调用函数插头时传入空参数，不转发输出。共享的业务状态仍使用 `StateBinding`。
+- 通过 `org.aurora.core:state/ctx/call` 和 `{definition_id, instance_id, run_id, execution_id}` 可观察端口、父调用、输入、输出和状态。等待插头正常结束后才能取回结果。失败和取消会向上传播。终态通知后删除帧，持久化快照不包含帧。订阅者能看到数据副本，参数和结果应能独立深拷贝，不应包含凭证或客户端等资源对象。
+
+## 内置组件的数据流
+
+ReAct、默认阶段、模型调用、工具执行器和四个控制组件使用显式调用帧。模型调用和工具执行器可以直接接收聊天请求、工具批次的具名字段并返回结果。装配中的 ReAct 仍通过状态绑定在多个阶段间共享消息、流式输出和批次进度。控制组件的在途状态与调用帧都不进入持久快照。
+
+工具执行器根据工具名选中连接，执行 `await slot.call_link(link, request, call=call)`。记忆和 MCP 工具直接接收 `call` 并返回 JSON 值。需要执行身份的产品工具从 `frame.input["call"]` 和 `frame.request` 取值。单次工具调用结束后，批次记录仍可供后续阶段读取。
 
 ## 一次运行
 
