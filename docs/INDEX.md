@@ -26,7 +26,7 @@
 
 ## 开发参考
 
-- [Aurora Editor](architecture/editor.md)提供本地只读工作区，可从插件声明追到实例绑定、调用顺序和共享状态。
+- [Aurora Editor](architecture/editor.md)提供本地装配画布，可试接资源、预览并下载 TOML 草稿，也能查询插件声明、调用顺序和共享状态。
 - [插件清单](reference/plugin-manifest.md)：声明区域、组件角色与真实示例。
 - [装配文件](reference/assembly-file.md)：版本 2 字段、绑定和连接。
 - [配置模板与表单](reference/configuration-forms.md)：从插件模板提供配置标题、字段说明和控件提示。

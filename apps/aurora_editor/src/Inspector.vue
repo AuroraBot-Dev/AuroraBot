@@ -3,10 +3,47 @@ import { computed } from 'vue';
 
 import { ArrowUpRight, ScanEye } from '@lucide/vue';
 
+import { binding } from './draft';
+import { optionSchema } from './plan';
 import { useWorkspace } from './workspace';
 const w = useWorkspace();
-const instance = computed(() => (w.current.tab === 'graph' ? w.instance : undefined));
+const editing = computed(() => w.current.tab === 'canvas');
+const instance = computed(() => (editing.value || w.current.tab === 'graph' ? w.instance : undefined));
 const component = computed(() => instance.value?.contract ?? w.plugin?.manifest.components?.[w.current.component]);
+const fields = computed(() => {
+  const spec = instance.value;
+  if (!spec) return [];
+  const schema = optionSchema(spec, w.plugin);
+  const keys = new Set([...Object.keys(spec.options), ...(schema?.required ?? [])]);
+  return [...keys].map((key) => {
+    const value = spec.options[key];
+    const type = schema?.properties?.[key]?.type ?? typeof value;
+    const input = { string: 'text', integer: 'number', number: 'number', boolean: 'checkbox' }[type];
+    return { key, value, input };
+  });
+});
+const providers = computed(() =>
+  [...w.index.instances].flatMap(([name, spec]) => spec.exports.map((port) => ({ instance: name, export: port }))),
+);
+function choose(role: string, event: Event) {
+  const raw = (event.target as HTMLSelectElement).value;
+  const value = providers.value.find((p) => JSON.stringify(p) === raw) ?? null;
+  w.edit({ kind: 'bind', name: w.current.instance, role, value });
+  w.dock = w.problems.length > 0 ? 'problems' : 'changes';
+}
+function update(key: string, event: Event) {
+  const target = event.target as HTMLInputElement;
+  if (!target.checkValidity()) {
+    target.reportValidity();
+    target.value = String(instance.value?.options[key] ?? '');
+    return;
+  }
+  let value: boolean | number | string = target.value;
+  if (target.type === 'number') value = target.valueAsNumber;
+  if (target.type === 'checkbox') value = target.checked;
+  w.edit({ kind: 'option', name: w.current.instance, role: key, value });
+  w.dock = 'changes';
+}
 const roles = ['inputs', 'optional_inputs', 'resource_maps', 'resources', 'states', 'optional_states'] as const;
 const labels = {
   inputs: '必需输入',
@@ -38,13 +75,27 @@ const bindings = computed(() =>
           {{ w.plugin.name }} · {{ w.current.component }} <ArrowUpRight />
         </button>
         <span>{{ w.plugin.distribution.name }} · {{ w.plugin.distribution.version }}</span>
-        <code>{{ w.plugin.source }}</code>
+        <code v-if="!editing">{{ w.plugin.source }}</code>
+        <span v-else class="help">可选任意声明的导出，资源类型需另行确认。</span>
         <code v-if="instance">[instances.{{ w.current.instance }}]</code>
       </section>
-      <section v-if="instance && Object.keys(instance.options).length">
+      <section v-if="instance && fields.length">
         <h4>实例选项</h4>
-        <div v-for="(value, key) in instance.options" :key="key" class="option">
-          <code>{{ key }} = {{ JSON.stringify(value) }}</code>
+        <div v-for="{ key, value, input } in fields" :key="key" class="option">
+          <label v-if="editing && input" class="tools-row">
+            <code>{{ key }}</code
+            ><input
+              :aria-label="String(key)"
+              :type="input"
+              placeholder="必填"
+              :checked="value === true"
+              :value="value ?? ''"
+              :required="input === 'number'"
+              step="any"
+              @change="update(String(key), $event)"
+            />
+          </label>
+          <code v-else>{{ key }} = {{ JSON.stringify(value) ?? '未填写' }}</code>
         </div>
       </section>
       <template v-if="component">
@@ -86,6 +137,23 @@ const bindings = computed(() =>
                     </button>
                     <small v-else>未绑定</small>
                   </template>
+                  <select
+                    v-else-if="editing && type !== 'resource_maps'"
+                    class="port-choice"
+                    :class="{ missing: type === 'inputs' && !binding(instance, role) }"
+                    :aria-label="`绑定 ${role}`"
+                    :value="JSON.stringify(binding(instance, role)) ?? ''"
+                    @change="choose(role, $event)"
+                  >
+                    <option value="">{{ type === 'inputs' ? '缺少必需输入' : '未绑定' }}</option>
+                    <option
+                      v-for="provider in providers"
+                      :key="JSON.stringify(provider)"
+                      :value="JSON.stringify(provider)"
+                    >
+                      {{ provider.instance }}.{{ provider.export }}
+                    </option>
+                  </select>
                   <template v-else>
                     <button
                       v-for="{ to, from } in bindings[role]"

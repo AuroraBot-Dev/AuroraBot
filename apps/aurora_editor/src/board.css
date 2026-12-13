@@ -1,0 +1,352 @@
+.actions,
+.board-tools,
+.legend,
+.wire-actions,
+.resource-heading,
+.socket,
+.sockets,
+.actions button,
+.tools-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.actions {
+  margin-left: auto;
+}
+
+button.preview-button {
+  padding: 7px 12px;
+  font-size: 13px;
+  color: white;
+  background: var(--blue);
+}
+
+.preview {
+  width: min(900px, 90vw);
+  padding: 20px;
+  margin: auto;
+  color: var(--ink);
+  border-radius: 14px;
+  box-shadow: 0 14px 42px #172c5033;
+}
+
+.preview.discard {
+  width: 380px;
+}
+
+.discard p {
+  margin-block: 18px;
+}
+
+.preview::backdrop {
+  background: #1c294c55;
+}
+
+.preview .diff,
+.preview pre {
+  max-height: 47vh;
+  padding: 12px 14px;
+  margin: 14px 0;
+  overflow: auto;
+  background: var(--fog);
+  border-radius: 7px;
+}
+
+.preview .diff {
+  max-height: 18vh;
+  font:
+    14px/1.6 Consolas,
+    'Microsoft YaHei',
+    monospace;
+  color: var(--teal);
+}
+
+.preview span {
+  font-size: 13px;
+  color: var(--hint);
+}
+
+.actions .draft-count,
+.board-tools button.active,
+.rail .assets-toggle {
+  padding: 6px 11px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #2859c6;
+  background: #e6eeff;
+}
+
+.rail .assets-toggle {
+  justify-content: center;
+  margin: 0 10px 10px;
+}
+
+.asset-help {
+  padding: 5px 6px 9px;
+  font-size: 12px;
+  color: var(--hint);
+}
+
+.rail .tree .asset {
+  padding: 9px 8px;
+  cursor: grab;
+}
+
+.asset code {
+  display: block;
+  font-size: 12px;
+  color: var(--hint);
+}
+
+.asset svg:last-child,
+.resource-heading svg:last-child,
+.legend span,
+.board-tools span {
+  margin-left: auto;
+}
+
+.board {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 360px;
+}
+
+.stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.board-tools,
+.legend {
+  padding: 8px 14px;
+  font-size: 13px;
+  border-bottom: 1px solid var(--line);
+}
+
+.board-tools button {
+  padding: 6px 9px;
+}
+
+.board-tools > svg {
+  margin-right: 3px;
+  color: var(--teal);
+}
+
+.board-tools button:first-of-type {
+  margin-left: 12px;
+}
+
+.legend {
+  font-size: 12px;
+  color: var(--hint);
+  border-top: 1px solid var(--line);
+  border-bottom: none;
+}
+
+.legend i {
+  width: 9px;
+  height: 9px;
+  margin-left: 5px;
+  background: #0f9e89;
+  border-radius: 50%;
+}
+
+.legend i:nth-child(2) {
+  background: #6084dc;
+}
+
+.legend i:nth-child(3) {
+  background: white;
+  border: 2px solid #dc594d;
+}
+
+.resource-card {
+  width: 222px;
+  font:
+    14px/1.35 Consolas,
+    'Microsoft YaHei',
+    monospace;
+  color: #233550;
+  background: white;
+  border: 1px solid #becce1;
+  border-radius: 12px;
+  box-shadow: 0 3px 9px #1d366610;
+}
+
+.resource-card.chosen {
+  border-color: #376cdc;
+  box-shadow:
+    0 0 0 3px #3479f02e,
+    0 6px 18px #35568712;
+}
+
+.resource-heading {
+  gap: 10px;
+  padding: 12px;
+  background: #eff4fc;
+  border-bottom: 1px solid #dce5f1;
+  border-radius: 11px 11px 0 0;
+}
+
+.resource-heading svg {
+  color: #496cc4;
+}
+
+.resource-heading svg:last-child {
+  color: #9bacc6;
+}
+
+.resource-heading b,
+.resource-heading span {
+  display: block;
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.resource-heading b {
+  font-size: 16px;
+}
+
+.resource-heading span {
+  font-size: 12px;
+  color: var(--hint);
+}
+
+.chosen .resource-heading {
+  color: white;
+  background: #305ec6;
+}
+
+.chosen .resource-heading span,
+.chosen .resource-heading svg {
+  color: #e4eeff;
+}
+
+.sockets {
+  align-items: start;
+  justify-content: space-between;
+  padding: 9px 0;
+}
+
+.sockets > div {
+  min-width: 0;
+}
+
+.sockets small {
+  padding: 7px 14px;
+}
+
+.socket {
+  position: relative;
+  height: 29px;
+  padding: 0 15px;
+  color: #53637d;
+}
+
+.socket span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.socket.outlet {
+  justify-content: end;
+  color: #087766;
+}
+
+.socket .vue-flow__handle {
+  width: 14px;
+  height: 14px;
+  background: white;
+  border: 2px solid #6e8edb;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px white;
+}
+
+.socket.filled .vue-flow__handle {
+  background: #6586d6;
+}
+
+.socket.outlet .vue-flow__handle {
+  background: #139b86;
+  border-color: #139b86;
+}
+
+.socket.required:not(.filled) {
+  color: #ba3c35;
+}
+
+.socket.required:not(.filled) .vue-flow__handle {
+  background: #ffede9;
+  border-color: #dc594d;
+}
+
+.socket .vue-flow__handle:hover,
+.socket .vue-flow__handle.valid {
+  box-shadow: 0 0 0 5px #5288f835;
+}
+
+.wire-actions {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  z-index: 6;
+  padding: 6px 12px;
+  font-size: 13px;
+  white-space: nowrap;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 3px 14px #24478420;
+  transform: translateX(-50%);
+}
+
+.wire-actions button {
+  padding: 4px 7px;
+  color: #b74830;
+}
+
+.role .port-choice,
+.option input {
+  min-width: 0;
+  padding: 3px 7px;
+  font:
+    13px/1.6 Consolas,
+    'Microsoft YaHei',
+    monospace;
+  color: var(--blue);
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.role .port-choice {
+  max-width: 61%;
+}
+
+.role .port-choice.missing {
+  color: #b13b27;
+  border-color: #ee9882;
+}
+
+.option input {
+  width: 60%;
+}
+
+.tools-row {
+  justify-content: space-between;
+}
+
+.source .help {
+  padding: 6px 8px;
+  font-size: 12px;
+  color: #715222;
+  background: #fff7e4;
+  border-radius: 6px;
+}

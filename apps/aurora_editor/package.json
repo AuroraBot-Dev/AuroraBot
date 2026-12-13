@@ -13,6 +13,7 @@
     "@kungal/ui-tokens": "catalog:",
     "@kungal/ui-vue": "catalog:",
     "@lucide/vue": "catalog:",
+    "@xyflow/vue": "catalog:",
     "pinia": "catalog:",
     "vue": "catalog:"
   },

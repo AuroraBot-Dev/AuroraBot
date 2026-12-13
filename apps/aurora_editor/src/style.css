@@ -85,7 +85,7 @@ button:disabled {
   outline-offset: -2px;
 }
 
-svg {
+svg.lucide {
   flex: none;
   width: 16px;
   height: 16px;
@@ -124,7 +124,7 @@ small,
 .muted,
 .project,
 .role p,
-.source,
+.inspector .source,
 .chips,
 .bindings,
 .scope,
@@ -476,14 +476,14 @@ h2 {
   padding: 0 16px;
 }
 
-.source,
+.inspector .source,
 .role,
 .option {
   padding: 10px 16px;
   overflow-wrap: anywhere;
 }
 
-.source {
+.inspector .source {
   display: grid;
   gap: 4px;
   padding-block: 15px;

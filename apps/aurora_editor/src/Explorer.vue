@@ -1,12 +1,23 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 
-import { Box, ChevronDown, Package, Puzzle, Search } from '@lucide/vue';
+import { Box, ChevronDown, Package, Plus, Puzzle, Search } from '@lucide/vue';
 
 import { declaration } from './plan';
 import { useWorkspace } from './workspace';
 
 const w = useWorkspace();
+const assets = computed(() =>
+  [...w.catalog.values()].flatMap((p) =>
+    w.snapshot?.plan?.plugins.includes(p.name) && w.matches(p.name)
+      ? Object.keys(p.manifest.components ?? {}).map((component) => ({
+          plugin: p.name,
+          component,
+          title: declaration(p).title,
+        }))
+      : [],
+  ),
+);
 const packages = computed(() => {
   const plugins = [...w.catalog.values()].filter((p) => w.matches(p.name));
   return Object.entries(Object.groupBy(plugins, (p) => p.distribution.name));
@@ -25,8 +36,34 @@ const packages = computed(() => {
     <label class="search"
       ><Search /><input v-model="w.search" type="search" aria-label="搜索插件和实例" placeholder="名称、标题或公共 ID"
     /></label>
+    <button
+      v-if="w.focus"
+      class="assets-toggle"
+      @click="
+        w.mode = w.mode === 'assets' ? 'instances' : 'assets';
+        if (w.mode === 'assets') w.tab('canvas');
+      "
+    >
+      <Plus />{{ w.mode === 'assets' ? '返回实例' : '添加组件' }}
+    </button>
     <div class="scroll tree">
-      <template v-if="w.mode === 'plugins'">
+      <template v-if="w.mode === 'assets'">
+        <p class="asset-help">已启用的插件 · 拖到画布或点击添加</p>
+        <button
+          v-for="a in assets"
+          :key="a.plugin + a.component"
+          class="asset"
+          draggable="true"
+          :title="a.plugin"
+          @dragstart="$event.dataTransfer?.setData('application/aurora-component', `${a.plugin}/${a.component}`)"
+          @click="w.add(a.plugin, a.component)"
+        >
+          <Box /><span
+            >{{ a.title }}<code>{{ a.component }}</code></span
+          ><Plus />
+        </button>
+      </template>
+      <template v-else-if="w.mode === 'plugins'">
         <details v-for="[name, plugins] in packages" :key="name" open>
           <summary>
             <ChevronDown /><Package />{{ name }} <small>{{ plugins?.length }}</small>
@@ -50,7 +87,7 @@ const packages = computed(() => {
           class="instance"
           :class="{ active: name === w.current.instance }"
           :title="spec.plugin"
-          @click="w.openInstance(name)"
+          @click="w.current.tab === 'graph' ? w.openInstance(name) : w.canvas(name)"
         >
           <Box />{{ name }}
         </button>

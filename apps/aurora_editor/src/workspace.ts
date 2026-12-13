@@ -4,10 +4,11 @@ import { computed, ref, shallowRef } from 'vue';
 
 import { defineStore } from 'pinia';
 
+import { useDraft } from './draft';
 import { declaration, ends, indexPlan, related } from './plan';
 
 interface Location {
-  tab: 'graph' | 'manifest' | 'plugin';
+  tab: 'canvas' | 'graph' | 'manifest' | 'plugin';
   plugin: string;
   component: string;
   instance: string;
@@ -23,7 +24,7 @@ function initial(): Location {
 
 export const useWorkspace = defineStore('workspace', () => {
   const snapshot = shallowRef<Snapshot>();
-  const file = ref('catalog');
+  const file = ref('default');
   const loading = ref(false);
   const error = ref('');
   const notice = ref('');
@@ -36,7 +37,60 @@ export const useWorkspace = defineStore('workspace', () => {
   const future = ref<Location[]>([]);
   const files = ref<Record<string, string>>({});
   const catalog = computed(() => new Map(Object.entries(snapshot.value?.plugins ?? {})));
-  const index = computed(() => indexPlan(snapshot.value?.plan));
+  const draft = useDraft(
+    () => snapshot.value?.plan,
+    () => catalog.value,
+  );
+  const index = computed(() => indexPlan(draft.plan.value, catalog.value));
+  const focus = ref('');
+  const all = ref(false);
+  const addedAt = new Map<string, { x: number; y: number }>();
+  const canvasKey = ref(0);
+  function canvas(name: string, center = true) {
+    const spec = index.value.instances.get(name);
+    if (!spec) return;
+    if (center || !focus.value) focus.value = name;
+    go({ tab: 'canvas', plugin: spec.plugin, component: spec.component, instance: name, point: undefined });
+  }
+  function add(plugin: string, component: string, position?: { x: number; y: number }) {
+    let name = component;
+    let suffix = 2;
+    while (index.value.instances.has(name)) name = `${component}_${suffix++}`;
+    draft.edit({ kind: 'add', name, plugin, component });
+    if (!index.value.instances.has(name)) return;
+    if (position) addedAt.set(name, position);
+    else addedAt.delete(name);
+    canvas(name, !position);
+    dock.value = problems.value.length > 0 ? 'problems' : 'changes';
+  }
+  function repairSelection() {
+    const fallback = index.value.instances.keys().next().value ?? '';
+    if (!index.value.instances.has(focus.value)) focus.value = fallback;
+    if (current.value.instance && !index.value.instances.has(current.value.instance)) {
+      if (focus.value) canvas(focus.value);
+      else openPlugin(current.value.plugin);
+    }
+    past.value = past.value.filter(validLocation);
+    future.value = future.value.filter(validLocation);
+  }
+  function validLocation(loc: Location) {
+    return !loc.instance || index.value.instances.has(loc.instance);
+  }
+  function step(back: boolean) {
+    const count = index.value.instances.size;
+    draft.step(back);
+    repairSelection();
+    if (index.value.instances.size > count) {
+      const restored = [...index.value.instances.keys()].at(-1);
+      if (restored) canvas(restored, !addedAt.has(restored));
+    }
+  }
+  function reset() {
+    draft.clear();
+    addedAt.clear();
+    repairSelection();
+    canvasKey.value++;
+  }
   const plugin = computed(() => catalog.value.get(current.value.plugin));
   const instances = computed(() =>
     [...index.value.instances].filter(([, spec]) => spec.plugin === current.value.plugin),
@@ -67,6 +121,7 @@ export const useWorkspace = defineStore('workspace', () => {
     if (!next) return;
     (back ? future : past).value.push(current.value);
     current.value = next;
+    if (next.tab === 'canvas') focus.value = next.instance;
   }
   function openPlugin(name: string, component?: string) {
     const target = catalog.value.get(name);
@@ -88,7 +143,13 @@ export const useWorkspace = defineStore('workspace', () => {
     });
   }
   function tab(tab: Location['tab']) {
-    if (tab === 'graph' && !instance.value) {
+    if (tab === 'canvas') {
+      canvas(
+        instance.value
+          ? current.value.instance
+          : (instances.value.find(([, spec]) => spec.component === current.value.component)?.[0] ?? focus.value),
+      );
+    } else if (tab === 'graph' && !instance.value) {
       const name = instances.value.find(([, spec]) => spec.component === current.value.component)?.[0];
       if (name) openInstance(name);
     } else go({ tab });
@@ -112,8 +173,15 @@ export const useWorkspace = defineStore('workspace', () => {
     );
   }
 
+  function firstTab() {
+    return current.value.tab === 'canvas' ? 'changes' : 'output';
+  }
   let generation = 0;
   async function load(key = file.value) {
+    draft.clear();
+    addedAt.clear();
+    all.value = false;
+    focus.value = '';
     const request = ++generation;
     const previous = snapshot.value;
     const old = current.value;
@@ -164,7 +232,17 @@ export const useWorkspace = defineStore('workspace', () => {
             retain && Object.hasOwn(components, old.component) ? old.component : (Object.keys(components)[0] ?? ''),
         };
       }
-      if (!data.plan || changed) mode.value = 'plugins';
+      const first = index.value.instances.keys().next().value;
+      if (first) {
+        focus.value = key === 'default' && index.value.instances.has('cadence') ? 'cadence' : first;
+        if (instance.value) focus.value = current.value.instance;
+        if (changed || !previous || !retain) {
+          canvas(focus.value);
+          past.value = [];
+          mode.value = 'instances';
+          search.value = '';
+        }
+      } else mode.value = 'plugins';
     } catch (error_) {
       if (request !== generation) return;
       error.value = String(error_);
@@ -172,11 +250,23 @@ export const useWorkspace = defineStore('workspace', () => {
     } finally {
       if (request === generation) {
         loading.value = false;
-        dock.value = problems.value.length > 0 ? 'problems' : 'output';
+        dock.value = problems.value.length > 0 ? 'problems' : firstTab();
       }
     }
   }
   return {
+    canvas,
+    focus,
+    all,
+    addedAt,
+    canvasKey,
+    add,
+    reset,
+    step,
+    edit: draft.edit,
+    changes: draft.changes,
+    canUndo: draft.canUndo,
+    canRedo: draft.canRedo,
     files,
     snapshot,
     file,
