@@ -117,7 +117,6 @@ class AssemblyPlan:
     plugins: tuple[str, ...]
     instances: Mapping[str, Any]
     connections: Sequence[Mapping[str, Any]]
-
     collection_connections: Sequence[Mapping[str, Any]] = ()
 
     @classmethod
@@ -137,7 +136,7 @@ class AssemblyPlan:
     def instance_addresses(self) -> frozenset[StateAddress]:
         """仅收集实例实际绑定的固定地址，运行期地址由执行身份决定。"""
         return frozenset(
-            StateAddress(Id(binding["key"]), tuple(sorted(binding["location"].items())))
+            _state_address(binding)
             for spec in self.instances.values()
             for binding in spec["states"].values()
             if binding["scope"] == "instance"
@@ -147,7 +146,7 @@ class AssemblyPlan:
         """先创建并显式导出所有实例，再绑定资源、连接方法与执行端口。"""
         services = dict(services, instance_addresses=self.instance_addresses)
         enabled = {plugin.name: plugin for plugin in plugins if plugin.name in self.plugins}
-        instances = {}
+        instances: dict[str, ComponentInstance] = {}
         components = []
         connections = []
         members = {}
@@ -157,8 +156,8 @@ class AssemblyPlan:
             for rule in self.collection_connections:
                 if rule["collection"] != collection:
                     continue
-                destination = rule["slot"]
-                slot = instances[destination["instance"]].exports.slots[Id(destination["id"])]
+                slot_ref = rule["slot"]
+                slot = instances[slot_ref["instance"]].exports.slots[Id(slot_ref["id"])]
                 for member in exports.values():
                     for plug in member.plugs.values():
                         link = slot.connect(plug, priority=rule["priority"])
@@ -166,12 +165,11 @@ class AssemblyPlan:
 
         for name, spec in self.instances.items():
             export = enabled[spec["plugin"]].components[spec["component"]]
-            states = {
-                role: (InstanceStateBinding if binding["scope"] == "instance" else StateBinding)(
-                    Id(binding["key"]), tuple(sorted(binding["location"].items()))
-                )
-                for role, binding in spec["states"].items()
-            }
+            states = {}
+            for role, binding in spec["states"].items():
+                address = _state_address(binding)
+                binding_type = InstanceStateBinding if binding["scope"] == "instance" else StateBinding
+                states[role] = binding_type(address.key, address.location)
             options = spec["options"]
             if export.declaration.options is not None:
                 options = ConfigSchema(export.declaration.options).parse(options)
@@ -183,46 +181,68 @@ class AssemblyPlan:
             )
             instances[name] = component
             components.append(LifecycleComponent(name, tuple(spec["depends_on"]), component.exports.stop_accepting))
+
         for name, spec in self.instances.items():
-            instances[name].bind(
-                {
-                    role: (
-                        {
-                            key: instances[item["instance"]].exports.resources[item["export"]]
-                            for key, item in reference.items()
-                        }
-                        if role in instances[name].declaration.resource_maps
-                        else instances[reference["instance"]].exports.resources[reference["export"]]
-                    )
-                    for role, reference in spec["resources"].items()
-                }
-            )
+            resources = _resolve_resources(instances, name, spec["resources"])
+            instances[name].bind(resources)
+
         hooks: HookConnections = services["hooks"]
         for connection in self.connections:
-            source, destination = connection["plug"], connection["slot"]
-            identity, slot_id = Id(source["id"]), Id(destination["id"])
-            target = instances[source["instance"]].exports.plugs[identity]
-            owner = instances[destination["instance"]]
-            slot = None if slot_id in (CONFIG, PREPARE, START, STOP, CLEAN) else owner.exports.slots[slot_id]
-            if isinstance(slot, ExecutionSlot):
-                link = slot.connect(cast(ExecutionPlug, target), priority=connection["priority"])
-                connections.append(link.connection)
-            else:
-                connections.append(
-                    hooks.connect(
-                        slot_id,
-                        identity,
-                        slot_instance=destination["instance"],
-                        handler_instance=source["instance"],
-                        target=target,
-                        priority=connection["priority"],
-                    )
-                )
+            connections.append(_connect(instances, hooks, connection))
+
         bindings = {
             name: {key: spec[key] for key in ("plugin", "component", "states", "resources")}
             for name, spec in self.instances.items()
         }
         return RuntimeGraph(instances, tuple(components), connections, members, bindings)
+
+
+def _state_address(binding: Mapping[str, Any]) -> StateAddress:
+    return StateAddress(Id(binding["key"]), tuple(sorted(binding["location"].items())))
+
+
+def _resolve_resources(
+    instances: Mapping[str, ComponentInstance], consumer: str, references: Mapping[str, Any]
+) -> dict[str, object]:
+    """按消费方声明区分单个资源和具名映射，查找失败时保留接线两端。"""
+
+    def resolve(role: str, reference: Mapping[str, str]) -> object:
+        provider, export = reference["instance"], reference["export"]
+        try:
+            return instances[provider].exports.resources[export]
+        except KeyError as error:
+            raise KeyError(f"找不到装配资源：{consumer}.resources.{role} → {provider}.{export}") from error
+
+    maps = instances[consumer].declaration.resource_maps
+    resources = {}
+    for role, reference in references.items():
+        if role in maps:
+            resources[role] = {key: resolve(f"{role}[{key!r}]", item) for key, item in reference.items()}
+        else:
+            resources[role] = resolve(role, reference)
+    return resources
+
+
+def _connect(
+    instances: Mapping[str, ComponentInstance], hooks: HookConnections, connection: Mapping[str, Any]
+) -> HookConnection:
+    plug_ref, slot_ref = connection["plug"], connection["slot"]
+    plug_id, slot_id = Id(plug_ref["id"]), Id(slot_ref["id"])
+    target = instances[plug_ref["instance"]].exports.plugs[plug_id]
+    owner = instances[slot_ref["instance"]]
+    priority = connection["priority"]
+    if slot_id not in (CONFIG, PREPARE, START, STOP, CLEAN):
+        slot = owner.exports.slots[slot_id]
+        if isinstance(slot, ExecutionSlot):
+            return slot.connect(cast(ExecutionPlug, target), priority=priority).connection
+    return hooks.connect(
+        slot_id,
+        plug_id,
+        slot_instance=slot_ref["instance"],
+        handler_instance=plug_ref["instance"],
+        target=target,
+        priority=priority,
+    )
 
 
 @dataclass(frozen=True)
