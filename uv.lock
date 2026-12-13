@@ -352,6 +352,7 @@ dependencies = [
     { name = "aurora-core" },
     { name = "jsonschema" },
     { name = "referencing" },
+    { name = "tomlkit" },
 ]
 
 [package.metadata]
@@ -359,6 +360,7 @@ requires-dist = [
     { name = "aurora-core", editable = "packages/aurora_core" },
     { name = "jsonschema", specifier = ">=4.23,<5" },
     { name = "referencing", specifier = ">=0.36,<1" },
+    { name = "tomlkit", specifier = ">=0.13,<1" },
 ]
 
 [[package]]

@@ -75,7 +75,7 @@ def initialize(
         result = 0
     copy_missing(host, b'assembly_file = "assembly.toml"\n')
     for source in sources:
-        copy_missing(source.path, source.spec.template.source().read_bytes())
+        source.spec.template.initialize(source.path)
     print("已补齐缺失模板；填写模型 profile/binding 与 MCP 服务配置后启动宿主。", file=output)
     return result
 

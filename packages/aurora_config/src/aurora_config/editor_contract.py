@@ -5,13 +5,33 @@ def describe_configuration() -> dict:
     def ref(name):
         return {"$ref": f"#/$defs/{name}"}
 
-    def obj(properties):
-        return {"type": "object", "properties": properties, "required": list(properties), "additionalProperties": False}
+    def obj(properties, *, optional=()):
+        return {
+            "type": "object",
+            "properties": properties,
+            "required": [key for key in properties if key not in optional],
+            "additionalProperties": False,
+        }
 
     text = {"type": "string"}
     identity = {"id": ref("StateId")}
     definitions = {
-        "ConfigurationFile": obj({**identity, "state": ref("StateId"), "path": text}),
+        "ConfigurationField": obj(
+            {"title": text, "description": text, "widget": text}, optional=("title", "description", "widget")
+        ),
+        "ConfigurationUI": obj(
+            {
+                "title": text,
+                "description": text,
+                "group": text,
+                "named_tables": {"type": "boolean"},
+                "fields": {"type": "object", "additionalProperties": ref("ConfigurationField")},
+            },
+            optional=("title", "description", "group"),
+        ),
+        "ConfigurationFile": obj(
+            {**identity, "state": ref("StateId"), "path": text, "ui": ref("ConfigurationUI")}, optional=("ui",)
+        ),
         "ConfigurationDocument": obj({**identity, "content": text, "revision": text}),
         "ConfigurationListRequest": obj({}),
         "ConfigurationListResponse": obj({"result": {"type": "array", "items": ref("ConfigurationFile")}}),

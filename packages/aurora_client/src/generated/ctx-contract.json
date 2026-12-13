@@ -602,6 +602,47 @@
       "required": ["session_id", "instance_id", "request_id", "guidance_id", "sequence", "run_id", "accepted"],
       "additionalProperties": false
     },
+    "ConfigurationField": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "widget": {
+          "type": "string"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "ConfigurationUI": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "group": {
+          "type": "string"
+        },
+        "named_tables": {
+          "type": "boolean"
+        },
+        "fields": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/ConfigurationField"
+          }
+        }
+      },
+      "required": ["named_tables", "fields"],
+      "additionalProperties": false
+    },
     "ConfigurationFile": {
       "type": "object",
       "properties": {
@@ -613,6 +654,9 @@
         },
         "path": {
           "type": "string"
+        },
+        "ui": {
+          "$ref": "#/$defs/ConfigurationUI"
         }
       },
       "required": ["id", "state", "path"],

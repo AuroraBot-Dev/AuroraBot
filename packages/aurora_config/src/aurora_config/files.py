@@ -15,7 +15,7 @@ from aurora_core.registry import DefinitionRegistry
 
 from ._meta import CONFIGS
 from .declarations import ConfigReceiver, ConfigSpec
-from .templates import checked_path, copy_missing, read_toml
+from .templates import checked_path, read_toml
 
 
 @dataclass(frozen=True)
@@ -76,7 +76,7 @@ def load_configuration(registry: DefinitionRegistry, directory: Path) -> tuple[S
     sources = configuration_files(registry, directory)
     values = {}
     for source in sources:
-        copy_missing(source.path, source.spec.template.source().read_bytes())
+        source.spec.template.initialize(source.path)
         values[source.spec.state] = read_toml(source.path)
     return validate_configuration(sources, values)
 
@@ -91,12 +91,13 @@ class ConfigurationFiles:
     def __init__(self, registry: DefinitionRegistry, directory: Path) -> None:
         self.registry, self.directory = registry, directory.resolve()
 
-    def list(self) -> list[dict[str, str]]:
+    def list(self) -> list[dict]:
         return [
             {
                 "id": str(item.identity),
                 "state": str(item.spec.state),
                 "path": item.path.relative_to(self.directory).as_posix(),
+                **item.spec.template.presentation(),
             }
             for item in configuration_files(self.registry, self.directory)
         ]
