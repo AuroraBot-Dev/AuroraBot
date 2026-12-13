@@ -10,13 +10,11 @@ requires = [
 ]
 
 [definitions.COMPONENT]
-plugin = "tools"
 id = "org.aurora.mcp:components/tool"
 kind = "component"
 summary = "单个 MCP 工具执行组件"
 
 [definitions.EXECUTE]
-plugin = "tools"
 id = "org.aurora.mcp:components/tool/execute"
 kind = "hook_handler"
 summary = "通过借用的连接执行成员对应的远程工具"
@@ -28,7 +26,6 @@ id = "org.aurora.core:registries/hook_handlers"
 id = "org.aurora.mcp:components/tool"
 
 [definitions.PREPARE]
-plugin = "tools"
 id = "org.aurora.mcp:handlers/tools/prepare"
 kind = "hook_handler"
 summary = "按服务选择规则读取工具目录并登记动态工具"
@@ -37,7 +34,6 @@ summary = "按服务选择规则读取工具目录并登记动态工具"
 id = "org.aurora.core:registries/hook_handlers"
 
 [components.catalog]
-plugin = "tools"
 inject = [
     "ctx",
     "registry",
@@ -46,7 +42,6 @@ inject = [
 plugs = [
     "PREPARE",
 ]
-slots = []
 
 [components.catalog.resources]
 catalog = "提供已发现的工具 ID，供集合筛选"
@@ -55,7 +50,6 @@ catalog = "提供已发现的工具 ID，供集合筛选"
 clients = "借用已就绪的服务连接读取工具目录"
 
 [dynamic.TOOL_DEFINITIONS]
-plugin = "tools"
 kind = "tool"
 id_root = "org.aurora.mcp:tools"
 summary = "prepare 发现的工具目录；集合显式选择后创建实际成员"

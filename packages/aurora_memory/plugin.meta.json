@@ -152,11 +152,11 @@
           "summary": "持有当前 owner 的数据库连接，向压缩桥导出记忆资源",
           "inject": ["ctx", "storage", "instance_id", "states", "options"],
           "plugs": ["PREPARE", "CLEAN"],
-          "slots": [],
           "options": "store",
           "resources": ["memory"],
           "inputs": ["embedding"],
           "states": ["config"],
+          "slots": [],
           "role_descriptions": {
             "states": {
               "config": "读取分块、重叠和索引版本配置"
@@ -174,11 +174,10 @@
           "summary": "执行所选记忆动作，借用 embedding 并持有自己的数据库连接",
           "inject": ["ctx", "storage", "instance_id", "states", "options"],
           "plugs": ["PREPARE", "CLEAN", "EXECUTE"],
-          "slots": [],
-          "resources": [],
           "options": "tool",
           "inputs": ["embedding"],
           "states": ["config", "input", "output"],
+          "slots": [],
           "role_descriptions": {
             "states": {
               "config": "读取分块、重叠和索引版本配置",
@@ -425,10 +424,10 @@
           "summary": "压缩记录器及索引任务",
           "inject": ["options"],
           "plugs": ["START", "STOP", "CLEAN"],
-          "slots": [],
           "options": "options",
           "resources": ["recorder"],
           "inputs": ["memory"],
+          "slots": [],
           "role_descriptions": {
             "resources": {
               "recorder": "接收压缩记录，负责启动并收尾后台索引任务"

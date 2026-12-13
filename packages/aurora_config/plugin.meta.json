@@ -254,8 +254,8 @@
           "summary": "按已绑定的实例地址加载共享或独立配置，提供文件编辑服务",
           "inject": ["registry", "ctx", "storage", "instance_addresses"],
           "plugs": ["LOAD"],
-          "slots": [],
           "resources": ["configuration"],
+          "slots": [],
           "role_descriptions": {
             "resources": {
               "configuration": "加载已登记的用户配置并管理当前宿主的配置编辑入口"

@@ -10,7 +10,6 @@ requires = [
 ]
 
 [definitions.PROFILES]
-plugin = "configuration"
 id = "org.aurora.model:configs/profiles"
 kind = "config"
 summary = "模型 profile 配置声明"
@@ -20,7 +19,6 @@ contract = "profiles"
 id = "org.aurora.config:registries/configs"
 
 [definitions.CONFIG]
-plugin = "configuration"
 id = "org.aurora.model:state/config"
 kind = "state_key"
 summary = "非持久的模型 profiles"
@@ -29,7 +27,6 @@ summary = "非持久的模型 profiles"
 id = "org.aurora.core:registries/state_keys"
 
 [definitions.ROLES]
-plugin = "configuration"
 id = "org.aurora.model:configs/bindings"
 kind = "config"
 summary = "模型角色引用配置声明"
@@ -39,7 +36,6 @@ contract = "bindings"
 id = "org.aurora.config:registries/configs"
 
 [definitions.BINDINGS]
-plugin = "configuration"
 id = "org.aurora.model:state/bindings"
 kind = "state_key"
 summary = "非持久的模型角色绑定"

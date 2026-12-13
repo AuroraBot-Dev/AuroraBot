@@ -4,16 +4,13 @@ schema_version = 2
 entry_point = "aurora_agent.react"
 title = "ReAct 执行"
 summary = "按轮次接纳引导，调用阶段槽并根据 decision 决定下一步。"
-requires = []
 
 [definitions.REACT]
-plugin = "react"
 id = "org.aurora.agent:handlers/react_agent"
 kind = "component"
 summary = "可重复激活的 ReAct 组件"
 
 [definitions.EXECUTE]
-plugin = "react"
 id = "org.aurora.agent:handlers/react_agent/execute"
 kind = "hook_handler"
 summary = "执行一次激活，等待各轮结束并清理 batch 和 decision，同一实例不可重入"
@@ -25,7 +22,6 @@ id = "org.aurora.core:registries/hook_handlers"
 id = "org.aurora.agent:handlers/react_agent"
 
 [definitions.PREPARE]
-plugin = "react"
 id = "org.aurora.agent:react/prepare"
 kind = "hook_slot"
 summary = "每轮写入 batch 并清空 decision 后触发，成功后推进 progress"
@@ -34,7 +30,6 @@ summary = "每轮写入 batch 并清空 decision 后触发，成功后推进 pro
 id = "org.aurora.core:registries/hook_slots"
 
 [definitions.INFER]
-plugin = "react"
 id = "org.aurora.agent:react/infer"
 kind = "hook_slot"
 summary = "准备完成后按顺序调用，返回时 decision 应为 act、continue 或 finish"
@@ -43,7 +38,6 @@ summary = "准备完成后按顺序调用，返回时 decision 应为 act、cont
 id = "org.aurora.core:registries/hook_slots"
 
 [definitions.ACT]
-plugin = "react"
 id = "org.aurora.agent:react/act"
 kind = "hook_slot"
 summary = "decision 为 act 时执行本轮行动"
@@ -52,7 +46,6 @@ summary = "decision 为 act 时执行本轮行动"
 id = "org.aurora.core:registries/hook_slots"
 
 [definitions.OBSERVE]
-plugin = "react"
 id = "org.aurora.agent:react/observe"
 kind = "hook_slot"
 summary = "行动完成后接纳结果，随后进入下一轮或响应结束请求"
@@ -61,7 +54,6 @@ summary = "行动完成后接纳结果，随后进入下一轮或响应结束请
 id = "org.aurora.core:registries/hook_slots"
 
 [definitions.FINISH]
-plugin = "react"
 id = "org.aurora.agent:react/finish"
 kind = "hook_slot"
 summary = "决定结束且没有待接纳的引导，或在轮次边界响应结束请求时触发"
@@ -70,7 +62,6 @@ summary = "决定结束且没有待接纳的引导，或在轮次边界响应结
 id = "org.aurora.core:registries/hook_slots"
 
 [definitions.ERROR]
-plugin = "react"
 id = "org.aurora.agent:react/error"
 kind = "hook_slot"
 summary = "执行异常时在标记失败前触发，取消单独处理"
@@ -79,7 +70,6 @@ summary = "执行异常时在标记失败前触发，取消单独处理"
 id = "org.aurora.core:registries/hook_slots"
 
 [definitions.CONFIGURE]
-plugin = "react"
 id = "org.aurora.agent:handlers/react/configure"
 kind = "hook_handler"
 summary = "读取显式绑定的 ReAct 参数"
@@ -88,7 +78,6 @@ summary = "读取显式绑定的 ReAct 参数"
 id = "org.aurora.core:registries/hook_handlers"
 
 [components.react]
-plugin = "react"
 inject = [
     "ctx",
     "hooks",

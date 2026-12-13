@@ -98,8 +98,8 @@
           "plugin": "clients",
           "inject": ["ctx", "instance_id", "workspace_root", "resolve_credential"],
           "plugs": ["CONFIGURE", "PREPARE", "STOP", "CLEAN"],
-          "slots": [],
           "resources": ["clients"],
+          "slots": [],
           "role_descriptions": {
             "resources": {
               "clients": "按服务名借用连接，停止时等待借用者，清理时关闭连接"
@@ -369,9 +369,9 @@
           "plugin": "tools",
           "inject": ["ctx", "registry", "instance_id"],
           "plugs": ["PREPARE"],
-          "slots": [],
           "resources": ["catalog"],
           "inputs": ["clients"],
+          "slots": [],
           "role_descriptions": {
             "resources": {
               "catalog": "提供已发现的工具 ID，供集合筛选"
@@ -427,10 +427,10 @@
         "source_resources": {
           "plugin": "world",
           "inject": ["ctx"],
-          "plugs": [],
-          "slots": [],
           "resources": ["resources"],
           "inputs": ["clients"],
+          "plugs": [],
+          "slots": [],
           "role_descriptions": {
             "resources": {
               "resources": "把 ctx 和共享客户端作为资源字典交给来源工厂"

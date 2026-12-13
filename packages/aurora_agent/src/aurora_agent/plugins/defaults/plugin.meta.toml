@@ -11,13 +11,11 @@ requires = [
 ]
 
 [definitions.BUILD_PROMPT]
-plugin = "defaults"
 id = "org.aurora.agent:handlers/react/build_prompt"
 kind = "component"
 summary = "准备模型上下文的默认阶段"
 
 [definitions.BUILD_PROMPT_EXECUTE]
-plugin = "defaults"
 id = "org.aurora.agent:handlers/react/build_prompt/execute"
 kind = "hook_handler"
 summary = "接纳 batch，结合 context 和工具定义生成 model_input"
@@ -29,13 +27,11 @@ id = "org.aurora.core:registries/hook_handlers"
 id = "org.aurora.agent:handlers/react/build_prompt"
 
 [definitions.INTERPRET_RESPONSE]
-plugin = "defaults"
 id = "org.aurora.agent:handlers/react/interpret_response"
 kind = "component"
 summary = "解释模型响应的默认阶段"
 
 [definitions.INTERPRET_RESPONSE_EXECUTE]
-plugin = "defaults"
 id = "org.aurora.agent:handlers/react/interpret_response/execute"
 kind = "hook_handler"
 summary = "读取已完成的 model_output，更新 context、tool_input 并写入 act 或 finish 决策"
@@ -47,13 +43,11 @@ id = "org.aurora.core:registries/hook_handlers"
 id = "org.aurora.agent:handlers/react/interpret_response"
 
 [definitions.RECORD_OBSERVATION]
-plugin = "defaults"
 id = "org.aurora.agent:handlers/react/record_observation"
 kind = "component"
 summary = "接纳工具观察的默认阶段"
 
 [definitions.RECORD_OBSERVATION_EXECUTE]
-plugin = "defaults"
 id = "org.aurora.agent:handlers/react/record_observation/execute"
 kind = "hook_handler"
 summary = "将 tool_output 与待处理的工具轮次配对并更新 context"
@@ -65,7 +59,6 @@ id = "org.aurora.core:registries/hook_handlers"
 id = "org.aurora.agent:handlers/react/record_observation"
 
 [definitions.CONFIGURE]
-plugin = "defaults"
 id = "org.aurora.agent:handlers/react_defaults/configure"
 kind = "hook_handler"
 summary = "读取显式绑定的提示词参数"
@@ -74,7 +67,6 @@ summary = "读取显式绑定的提示词参数"
 id = "org.aurora.core:registries/hook_handlers"
 
 [definitions.BUDGET_CONFIGURE]
-plugin = "defaults"
 id = "org.aurora.agent:handlers/input_budget/configure"
 kind = "hook_handler"
 summary = "读取模型输入字符预算"
@@ -83,7 +75,6 @@ summary = "读取模型输入字符预算"
 id = "org.aurora.core:registries/hook_handlers"
 
 [definitions.COMPACTION_CONFIGURE]
-plugin = "defaults"
 id = "org.aurora.agent:handlers/compaction/configure"
 kind = "hook_handler"
 summary = "读取工具结果、摘要长度和压缩超时限制"
@@ -92,7 +83,6 @@ summary = "读取工具结果、摘要长度和压缩超时限制"
 id = "org.aurora.core:registries/hook_handlers"
 
 [components.defaults]
-plugin = "defaults"
 inject = [
     "ctx",
     "instance_id",
@@ -105,7 +95,6 @@ plugs = [
     "RECORD_OBSERVATION_EXECUTE",
     "CONFIGURE",
 ]
-slots = []
 options = "options"
 
 [components.defaults.resources]
@@ -134,7 +123,6 @@ tool_output = "读取对应批次的工具结果"
 config = "读取系统提示词"
 
 [components.input_budget]
-plugin = "defaults"
 inject = [
     "ctx",
     "states",
@@ -143,9 +131,6 @@ inject = [
 plugs = [
     "BUDGET_CONFIGURE",
 ]
-slots = []
-inputs = []
-optional_inputs = []
 options = "input_budget"
 
 [components.input_budget.resources]
@@ -155,7 +140,6 @@ input_budget = "按可保留的完整轮次裁剪输入"
 config = "读取最大输入字符数"
 
 [components.compaction]
-plugin = "defaults"
 inject = [
     "ctx",
     "states",
@@ -164,7 +148,6 @@ inject = [
 plugs = [
     "COMPACTION_CONFIGURE",
 ]
-slots = []
 options = "compaction"
 
 [components.compaction.resources]

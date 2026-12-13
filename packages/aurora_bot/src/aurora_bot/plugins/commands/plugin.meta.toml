@@ -9,7 +9,6 @@ requires = [
 ]
 
 [definitions.SUBMIT]
-plugin = "commands"
 id = "org.aurora.bot:commands/run/submit"
 kind = "command"
 summary = "向指定实例提交引导并跟踪运行结果"
@@ -18,7 +17,6 @@ summary = "向指定实例提交引导并跟踪运行结果"
 id = "org.aurora.cli:registries/commands"
 
 [definitions.ACTIVATE]
-plugin = "commands"
 id = "org.aurora.bot:commands/run/activate"
 kind = "command"
 summary = "激活指定实例并跟踪运行结果"
@@ -27,7 +25,6 @@ summary = "激活指定实例并跟踪运行结果"
 id = "org.aurora.cli:registries/commands"
 
 [definitions.CANCEL]
-plugin = "commands"
 id = "org.aurora.bot:commands/run/cancel"
 kind = "command"
 summary = "请求取消指定运行并等待收尾"

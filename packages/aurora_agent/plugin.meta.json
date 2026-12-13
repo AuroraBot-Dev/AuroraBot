@@ -67,12 +67,12 @@
           "summary": "模型客户端由资源绑定提供，组件不关闭借用的客户端",
           "inject": ["ctx", "instance_id", "states", "options"],
           "plugs": ["EXECUTE", "CONFIGURE"],
-          "slots": [],
           "options": "model_options",
           "resources": ["model_call"],
           "inputs": ["chat"],
           "states": ["input", "output"],
           "optional_states": ["config"],
+          "slots": [],
           "role_descriptions": {
             "states": {
               "input": "读取本次模型请求及可用工具定义",
@@ -351,13 +351,13 @@
           "plugin": "defaults",
           "inject": ["ctx", "instance_id", "states", "options"],
           "plugs": ["BUILD_PROMPT_EXECUTE", "INTERPRET_RESPONSE_EXECUTE", "RECORD_OBSERVATION_EXECUTE", "CONFIGURE"],
-          "slots": [],
           "options": "options",
           "resources": ["defaults"],
           "inputs": ["agent", "tools"],
           "optional_inputs": ["context_view", "input_budget", "compactor", "tool_observation"],
           "states": ["context", "batch", "decision", "model_input", "model_output", "tool_input", "tool_output"],
           "optional_states": ["config"],
+          "slots": [],
           "role_descriptions": {
             "states": {
               "context": "保存消息历史、待结算的工具轮次和压缩信息",
@@ -390,12 +390,10 @@
           "plugin": "defaults",
           "inject": ["ctx", "states", "options"],
           "plugs": ["BUDGET_CONFIGURE"],
-          "slots": [],
-          "inputs": [],
-          "optional_inputs": [],
           "options": "input_budget",
           "resources": ["input_budget"],
           "optional_states": ["config"],
+          "slots": [],
           "role_descriptions": {
             "optional_states": {
               "config": "读取最大输入字符数"
@@ -409,12 +407,12 @@
           "plugin": "defaults",
           "inject": ["ctx", "states", "options"],
           "plugs": ["COMPACTION_CONFIGURE"],
-          "slots": [],
           "options": "compaction",
           "resources": ["compaction"],
           "inputs": ["chat", "budget"],
           "optional_inputs": ["recorder"],
           "optional_states": ["config"],
+          "slots": [],
           "role_descriptions": {
             "optional_states": {
               "config": "读取摘要和工具观察的限制"

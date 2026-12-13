@@ -9,7 +9,6 @@ requires = [
 ]
 
 [definitions.CHAT]
-plugin = "litellm"
 id = "org.aurora.model:adapters/litellm/chat"
 kind = "adapter"
 summary = "LiteLLM 聊天工厂"
@@ -18,7 +17,6 @@ summary = "LiteLLM 聊天工厂"
 id = "org.aurora.model:registries/adapters"
 
 [definitions.CHOICE]
-plugin = "litellm"
 id = "org.aurora.model:adapters/litellm/choice"
 kind = "adapter"
 summary = "LiteLLM 决策工厂"
@@ -27,7 +25,6 @@ summary = "LiteLLM 决策工厂"
 id = "org.aurora.model:registries/adapters"
 
 [definitions.EMBEDDING]
-plugin = "litellm"
 id = "org.aurora.model:adapters/litellm/embedding"
 kind = "adapter"
 summary = "LiteLLM 向量工厂"

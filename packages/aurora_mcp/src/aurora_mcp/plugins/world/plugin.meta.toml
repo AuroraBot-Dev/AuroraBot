@@ -10,7 +10,6 @@ requires = [
 ]
 
 [definitions.WORLD_SOURCE]
-plugin = "world"
 id = "org.aurora.mcp:sources/resources"
 kind = "source"
 summary = "MCP 资源更新的世界来源工厂"
@@ -20,18 +19,14 @@ contract = "source"
 id = "org.aurora.world:registries/sources"
 
 [definitions.WORLD_STATUS]
-plugin = "world"
 id = "org.aurora.mcp:state/world"
 kind = "state_key"
 summary = "MCP 世界来源的非持久观察状态"
 
 [components.source_resources]
-plugin = "world"
 inject = [
     "ctx",
 ]
-plugs = []
-slots = []
 
 [components.source_resources.resources]
 resources = "把 ctx 和共享客户端作为资源字典交给来源工厂"

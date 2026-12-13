@@ -158,15 +158,11 @@
       },
       "components": {
         "operations": {
+          "plugin": "runtime",
           "inject": ["registry"],
+          "resources": ["operations"],
           "plugs": [],
           "slots": [],
-          "states": [],
-          "optional_states": [],
-          "inputs": [],
-          "optional_inputs": [],
-          "plugin": "runtime",
-          "resources": ["operations"],
           "role_descriptions": {
             "resources": {
               "operations": "按 owner 路由提交、激活与取消请求"
@@ -174,16 +170,14 @@
           }
         },
         "runtime": {
+          "plugin": "runtime",
           "inject": ["ctx", "instance_id", "states", "options"],
           "plugs": ["PREPARE", "START", "STOP", "CLEAN"],
-          "slots": [],
-          "optional_states": [],
-          "optional_inputs": [],
           "options": "owner",
-          "plugin": "runtime",
           "resources": ["runtime", "owner"],
           "inputs": ["agent", "operations"],
           "states": ["context", "model_output", "tool_output", "work"],
+          "slots": [],
           "role_descriptions": {
             "states": {
               "context": "确定尚待接纳的工具轮次",
@@ -244,15 +238,12 @@
       },
       "components": {
         "endpoint": {
-          "inject": ["registry"],
-          "plugs": [],
-          "slots": [],
-          "states": [],
-          "optional_states": [],
-          "optional_inputs": [],
           "plugin": "conversation",
+          "inject": ["registry"],
           "resources": ["endpoint"],
           "inputs": ["operations"],
+          "plugs": [],
+          "slots": [],
           "role_descriptions": {
             "resources": {
               "endpoint": "接收直接交流请求的端点实例"
@@ -377,16 +368,12 @@
       },
       "components": {
         "notes": {
+          "plugin": "notes",
           "inject": ["ctx", "options"],
+          "options": "owner",
+          "resources": ["notes"],
           "plugs": [],
           "slots": [],
-          "states": [],
-          "optional_states": [],
-          "inputs": [],
-          "optional_inputs": [],
-          "options": "owner",
-          "plugin": "notes",
-          "resources": ["notes"],
           "role_descriptions": {
             "resources": {
               "notes": "提供当前实例的笔记读写与列表操作"
@@ -623,16 +610,13 @@
       },
       "components": {
         "actions": {
+          "plugin": "actions",
           "inject": ["ctx", "storage", "states", "options"],
           "plugs": ["PREPARE", "CLEAN"],
-          "slots": [],
-          "states": [],
-          "inputs": [],
-          "optional_inputs": [],
           "options": "owner",
-          "plugin": "actions",
           "resources": ["evidence", "observation"],
           "optional_states": ["config", "observation_config"],
+          "slots": [],
           "role_descriptions": {
             "optional_states": {
               "config": "读取动作记录的字符预算",
@@ -835,16 +819,13 @@
       },
       "components": {
         "control": {
+          "plugin": "self_control",
           "inject": ["ctx", "options"],
           "plugs": ["PREPARE", "START", "CLEAN"],
-          "slots": [],
-          "states": [],
-          "optional_states": [],
-          "optional_inputs": [],
           "options": "owner",
-          "plugin": "self_control",
           "resources": ["control"],
           "inputs": ["runtime", "agent"],
+          "slots": [],
           "role_descriptions": {
             "resources": {
               "control": "提供自主行为状态、控制操作和计划管理"
@@ -1093,16 +1074,14 @@
       },
       "components": {
         "view": {
+          "plugin": "world_view",
           "inject": ["ctx", "states", "options"],
           "plugs": ["PREPARE"],
-          "slots": [],
-          "states": [],
-          "inputs": [],
-          "plugin": "world_view",
           "options": "options",
           "resources": ["view"],
           "optional_inputs": ["records", "notes", "actions", "archive"],
           "optional_states": ["config"],
+          "slots": [],
           "role_descriptions": {
             "optional_states": {
               "config": "选择视图内容并限制字符数"
@@ -1119,15 +1098,13 @@
           }
         },
         "archive": {
-          "inject": ["ctx", "states"],
-          "plugs": [],
-          "slots": [],
-          "states": [],
-          "optional_inputs": [],
           "plugin": "world_view",
+          "inject": ["ctx", "states"],
           "resources": ["archive"],
           "inputs": ["records"],
           "optional_states": ["config"],
+          "plugs": [],
+          "slots": [],
           "role_descriptions": {
             "optional_states": {
               "config": "读取归档正文的字符预算"
@@ -1323,16 +1300,14 @@
       },
       "components": {
         "cadence": {
+          "plugin": "cadence",
           "inject": ["ctx", "instance_id", "options"],
           "plugs": ["PREPARE", "START", "STOP", "CLEAN"],
-          "slots": [],
-          "states": [],
-          "optional_states": [],
           "options": "owner",
-          "plugin": "cadence",
           "resources": ["cadence"],
           "inputs": ["runtime", "records"],
           "optional_inputs": ["choice", "view", "control"],
+          "slots": [],
           "role_descriptions": {
             "resources": {
               "cadence": "管理订阅、消费位置与后台任务的转发器"

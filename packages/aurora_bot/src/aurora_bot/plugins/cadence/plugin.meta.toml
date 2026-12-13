@@ -11,7 +11,6 @@ requires = [
 ]
 
 [definitions.CONFIGURATION]
-plugin = "cadence"
 id = "org.aurora.bot:configs/cadence"
 kind = "config"
 summary = "主动引导的决策模式和节律参数"
@@ -21,13 +20,11 @@ contract = "config"
 id = "org.aurora.config:registries/configs"
 
 [definitions.CHECKPOINT]
-plugin = "cadence"
 id = "org.aurora.bot:state/cadence"
 kind = "state_key"
 summary = "记录消费位置、待确认交接、回执和暂停原因"
 
 [definitions.PREPARE]
-plugin = "cadence"
 id = "org.aurora.bot:handlers/cadence/prepare"
 kind = "hook_handler"
 summary = "读取节律配置并恢复消费位置，交接未确认时暂停"
@@ -36,7 +33,6 @@ summary = "读取节律配置并恢复消费位置，交接未确认时暂停"
 id = "org.aurora.core:registries/hook_handlers"
 
 [definitions.START]
-plugin = "cadence"
 id = "org.aurora.bot:handlers/cadence/start"
 kind = "hook_handler"
 summary = "未暂停时订阅变化并启动转发或决策任务"
@@ -45,7 +41,6 @@ summary = "未暂停时订阅变化并启动转发或决策任务"
 id = "org.aurora.core:registries/hook_handlers"
 
 [definitions.STOP]
-plugin = "cadence"
 id = "org.aurora.bot:handlers/cadence/stop"
 kind = "hook_handler"
 summary = "取消订阅并等待自有任务结束"
@@ -54,7 +49,6 @@ summary = "取消订阅并等待自有任务结束"
 id = "org.aurora.core:registries/hook_handlers"
 
 [definitions.CLEAN]
-plugin = "cadence"
 id = "org.aurora.bot:handlers/cadence/clean"
 kind = "hook_handler"
 summary = "确保转发或决策任务已停止"
@@ -63,7 +57,6 @@ summary = "确保转发或决策任务已停止"
 id = "org.aurora.core:registries/hook_handlers"
 
 [definitions.CONFIG_STATE]
-plugin = "cadence"
 id = "org.aurora.bot:state/cadence_config"
 kind = "state_key"
 summary = "加载后的主动引导参数"
@@ -83,11 +76,7 @@ plugs = [
     "STOP",
     "CLEAN",
 ]
-slots = []
-states = []
-optional_states = []
 options = "owner"
-plugin = "cadence"
 
 [components.cadence.resources]
 cadence = "管理订阅、消费位置与后台任务的转发器"

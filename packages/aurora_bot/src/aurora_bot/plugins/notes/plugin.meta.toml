@@ -9,19 +9,16 @@ requires = [
 ]
 
 [definitions.NOTES]
-plugin = "notes"
 id = "org.aurora.bot:state/notes"
 kind = "state_key"
 summary = "实例的工作笔记"
 
 [definitions.COMPONENT]
-plugin = "notes"
 id = "org.aurora.bot:components/notes"
 kind = "component"
 summary = "工作笔记工具"
 
 [definitions.EXECUTE]
-plugin = "notes"
 id = "org.aurora.bot:components/notes/execute"
 kind = "hook_handler"
 summary = "按成员选择的动作读写或列出笔记"
@@ -33,7 +30,6 @@ id = "org.aurora.core:registries/hook_handlers"
 id = "org.aurora.bot:components/notes"
 
 [definitions.WRITE]
-plugin = "notes"
 id = "org.aurora.bot:tools/notes/write"
 kind = "tool"
 summary = "写入工作笔记"
@@ -43,7 +39,6 @@ contract = "write"
 id = "org.aurora.tools:registries/tools"
 
 [definitions.READ]
-plugin = "notes"
 id = "org.aurora.bot:tools/notes/read"
 kind = "tool"
 summary = "读取指定笔记"
@@ -53,7 +48,6 @@ contract = "read"
 id = "org.aurora.tools:registries/tools"
 
 [definitions.LIST]
-plugin = "notes"
 id = "org.aurora.bot:tools/notes/list"
 kind = "tool"
 summary = "列出工作笔记"
@@ -67,14 +61,7 @@ inject = [
     "ctx",
     "options",
 ]
-plugs = []
-slots = []
-states = []
-optional_states = []
-inputs = []
-optional_inputs = []
 options = "owner"
-plugin = "notes"
 
 [components.notes.resources]
 notes = "提供当前实例的笔记读写与列表操作"

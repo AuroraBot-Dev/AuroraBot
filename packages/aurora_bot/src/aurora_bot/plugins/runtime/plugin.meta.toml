@@ -9,7 +9,6 @@ requires = [
 ]
 
 [definitions.RUN_CONTROL]
-plugin = "runtime"
 id = "org.aurora.bot:services/run_control"
 kind = "service"
 summary = "按产品实例定位运行管理器"
@@ -18,7 +17,6 @@ summary = "按产品实例定位运行管理器"
 id = "org.aurora.core:registries/services"
 
 [definitions.RUN_SUBMIT]
-plugin = "runtime"
 id = "org.aurora.bot:operations/run/submit"
 kind = "operation"
 summary = "向实例提交引导并返回运行回执"
@@ -27,7 +25,6 @@ summary = "向实例提交引导并返回运行回执"
 id = "org.aurora.core:registries/operations"
 
 [definitions.RUN_ACTIVATE]
-plugin = "runtime"
 id = "org.aurora.bot:operations/run/activate"
 kind = "operation"
 summary = "显式激活实例"
@@ -36,7 +33,6 @@ summary = "显式激活实例"
 id = "org.aurora.core:registries/operations"
 
 [definitions.RUN_CANCEL]
-plugin = "runtime"
 id = "org.aurora.bot:operations/run/cancel"
 kind = "operation"
 summary = "取消匹配运行并等待收尾"
@@ -45,7 +41,6 @@ summary = "取消匹配运行并等待收尾"
 id = "org.aurora.core:registries/operations"
 
 [definitions.AGENTS]
-plugin = "runtime"
 id = "org.aurora.bot:state/agents"
 kind = "state_key"
 summary = "实例引导队列与接纳进度"
@@ -54,7 +49,6 @@ summary = "实例引导队列与接纳进度"
 id = "org.aurora.core:registries/state_keys"
 
 [definitions.MESSAGES]
-plugin = "runtime"
 id = "org.aurora.bot:state/messages"
 kind = "state_key"
 summary = "实例交流上下文"
@@ -63,7 +57,6 @@ summary = "实例交流上下文"
 id = "org.aurora.core:registries/state_keys"
 
 [definitions.RUN]
-plugin = "runtime"
 id = "org.aurora.bot:state/run"
 kind = "state_key"
 summary = "实例运行状态"
@@ -72,7 +65,6 @@ summary = "实例运行状态"
 id = "org.aurora.core:registries/state_keys"
 
 [definitions.WORK]
-plugin = "runtime"
 id = "org.aurora.bot:state/react_work"
 kind = "state_key"
 summary = "按运行隔离的产品工作状态"
@@ -81,7 +73,6 @@ summary = "按运行隔离的产品工作状态"
 id = "org.aurora.core:registries/state_keys"
 
 [definitions.PREPARE]
-plugin = "runtime"
 id = "org.aurora.bot:handlers/runtime/prepare"
 kind = "hook_handler"
 summary = "将恢复的未完成状态标记为中断"
@@ -90,7 +81,6 @@ summary = "将恢复的未完成状态标记为中断"
 id = "org.aurora.core:registries/hook_handlers"
 
 [definitions.START]
-plugin = "runtime"
 id = "org.aurora.bot:handlers/runtime/start"
 kind = "hook_handler"
 summary = "启动自有调度器并绑定运行操作"
@@ -99,7 +89,6 @@ summary = "启动自有调度器并绑定运行操作"
 id = "org.aurora.core:registries/hook_handlers"
 
 [definitions.STOP]
-plugin = "runtime"
 id = "org.aurora.bot:handlers/runtime/stop"
 kind = "hook_handler"
 summary = "等待自有运行结束并裁剪工作状态"
@@ -108,7 +97,6 @@ summary = "等待自有运行结束并裁剪工作状态"
 id = "org.aurora.core:registries/hook_handlers"
 
 [definitions.CLEAN]
-plugin = "runtime"
 id = "org.aurora.bot:handlers/runtime/clean"
 kind = "hook_handler"
 summary = "解除本实例的运行操作绑定"
@@ -120,13 +108,6 @@ id = "org.aurora.core:registries/hook_handlers"
 inject = [
     "registry",
 ]
-plugs = []
-slots = []
-states = []
-optional_states = []
-inputs = []
-optional_inputs = []
-plugin = "runtime"
 
 [components.operations.resources]
 operations = "按 owner 路由提交、激活与取消请求"
@@ -144,11 +125,7 @@ plugs = [
     "STOP",
     "CLEAN",
 ]
-slots = []
-optional_states = []
-optional_inputs = []
 options = "owner"
-plugin = "runtime"
 
 [components.runtime.resources]
 runtime = "接收引导、激活和取消请求，停止时等待自有任务结束"

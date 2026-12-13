@@ -8,12 +8,16 @@
 | --- | --- |
 | `plugins.<symbol>` | entry_point、展示说明、requires 和可选 provider |
 | `host` | core/CLI 等宿主目录；与 plugins 二选一 |
-| `definitions.<SYMBOL>` | id、kind、所属 plugin、说明、register_to 和可选契约 |
+| `definitions.<SYMBOL>` | id、kind、说明、register_to 和可选契约 |
 | `contracts.<name>` | format 与 file/export，二者选一 |
-| `dynamic.<SYMBOL>` | 动态定义的 id_root、kind、plugin 与登记目标 |
+| `dynamic.<SYMBOL>` | 动态定义的 id_root、kind 与登记目标 |
 | `components.<name>` | 实例注入参数、端口、状态与资源角色 |
 
 `entry_point` 引用 pyproject 中的 `aurora.plugins` 项，由该项提供工厂路径。`register_to` 使用 `{ local = "符号" }` 或 `{ id = "完整 ID" }`。契约文件相对清单目录；导出使用 `模块:函数`，返回纯数据。
+
+一份插件清单只有一个 `plugins.<symbol>`。定义、动态定义和组件都归它所有，生成器在发行目录补齐各项的 `plugin`。已有清单可以保留同名字段。装配文件仍需为每个实例指定实际使用的插件。
+
+没有依赖、端口或某类角色时可省略对应字段。发行目录保留 `requires`、`plugs` 和 `slots` 列表。读取状态和资源角色时，将缺省字段视为空列表，例如 `component.get("inputs", [])`。
 
 ## 组件角色
 

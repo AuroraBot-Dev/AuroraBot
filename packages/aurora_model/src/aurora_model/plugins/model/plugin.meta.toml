@@ -4,10 +4,8 @@ schema_version = 2
 entry_point = "aurora_model"
 title = "模型协议与资源"
 summary = "按适配器创建并持有模型客户端，在清理阶段关闭。"
-requires = []
 
 [definitions.ADAPTERS]
-plugin = "model"
 id = "org.aurora.model:registries/adapters"
 kind = "registry"
 summary = "模型供应商工厂目录"
@@ -16,7 +14,6 @@ summary = "模型供应商工厂目录"
 id = "org.aurora.core:registries/registries"
 
 [definitions.EMBEDDING_CLIENT]
-plugin = "model"
 id = "org.aurora.model:services/embedding_client"
 kind = "service"
 summary = "文本向量协议"
@@ -25,7 +22,6 @@ summary = "文本向量协议"
 id = "org.aurora.core:registries/services"
 
 [definitions.CHOICE_CLIENT]
-plugin = "model"
 id = "org.aurora.model:services/choice_client"
 kind = "service"
 summary = "有限选项决策协议"
@@ -34,7 +30,6 @@ summary = "有限选项决策协议"
 id = "org.aurora.core:registries/services"
 
 [definitions.CHAT_CLIENT]
-plugin = "model"
 id = "org.aurora.model:services/chat_client"
 kind = "service"
 summary = "聊天客户端协议"
@@ -43,7 +38,6 @@ summary = "聊天客户端协议"
 id = "org.aurora.core:registries/services"
 
 [definitions.CHAT_REQUEST]
-plugin = "model"
 id = "org.aurora.model:schemas/chat/request"
 kind = "schema"
 summary = "聊天请求数据契约"
@@ -52,7 +46,6 @@ summary = "聊天请求数据契约"
 id = "org.aurora.core:registries/schemas"
 
 [definitions.CHAT_RESPONSE]
-plugin = "model"
 id = "org.aurora.model:schemas/chat/response"
 kind = "schema"
 summary = "聊天响应数据契约"
@@ -61,7 +54,6 @@ summary = "聊天响应数据契约"
 id = "org.aurora.core:registries/schemas"
 
 [definitions.CHAT_CHUNK]
-plugin = "model"
 id = "org.aurora.model:schemas/chat/chunk"
 kind = "schema"
 summary = "聊天增量数据契约"
@@ -70,7 +62,6 @@ summary = "聊天增量数据契约"
 id = "org.aurora.core:registries/schemas"
 
 [definitions.CHAT_CAPABILITIES]
-plugin = "model"
 id = "org.aurora.model:schemas/chat/capabilities"
 kind = "schema"
 summary = "聊天客户端能力声明"
@@ -79,7 +70,6 @@ summary = "聊天客户端能力声明"
 id = "org.aurora.core:registries/schemas"
 
 [definitions.CHAT_PREPARE]
-plugin = "model"
 id = "org.aurora.model:handlers/chat/prepare"
 kind = "hook_handler"
 summary = "创建聊天客户端，绑定目录时核对工具能力"
@@ -88,7 +78,6 @@ summary = "创建聊天客户端，绑定目录时核对工具能力"
 id = "org.aurora.core:registries/hook_handlers"
 
 [definitions.CHAT_CLEAN]
-plugin = "model"
 id = "org.aurora.model:handlers/chat/clean"
 kind = "hook_handler"
 summary = "关闭自有模型客户端"
@@ -97,7 +86,6 @@ summary = "关闭自有模型客户端"
 id = "org.aurora.core:registries/hook_handlers"
 
 [definitions.CHOICE_PREPARE]
-plugin = "model"
 id = "org.aurora.model:handlers/choice/prepare"
 kind = "hook_handler"
 summary = "创建选择模型客户端"
@@ -106,7 +94,6 @@ summary = "创建选择模型客户端"
 id = "org.aurora.core:registries/hook_handlers"
 
 [definitions.CHOICE_CLEAN]
-plugin = "model"
 id = "org.aurora.model:handlers/choice/clean"
 kind = "hook_handler"
 summary = "关闭自有模型客户端"
@@ -115,7 +102,6 @@ summary = "关闭自有模型客户端"
 id = "org.aurora.core:registries/hook_handlers"
 
 [definitions.EMBEDDING_PREPARE]
-plugin = "model"
 id = "org.aurora.model:handlers/embedding/prepare"
 kind = "hook_handler"
 summary = "创建向量模型客户端"
@@ -124,7 +110,6 @@ summary = "创建向量模型客户端"
 id = "org.aurora.core:registries/hook_handlers"
 
 [definitions.EMBEDDING_CLEAN]
-plugin = "model"
 id = "org.aurora.model:handlers/embedding/clean"
 kind = "hook_handler"
 summary = "关闭自有模型客户端"
@@ -133,7 +118,6 @@ summary = "关闭自有模型客户端"
 id = "org.aurora.core:registries/hook_handlers"
 
 [components.chat]
-plugin = "model"
 inject = [
     "ctx",
     "registry",
@@ -145,7 +129,6 @@ plugs = [
     "CHAT_PREPARE",
     "CHAT_CLEAN",
 ]
-slots = []
 options = "resource"
 
 [components.chat.resources]
@@ -158,7 +141,6 @@ catalog = "准备阶段读取工具定义并检查模型能力"
 profiles = "按 options.profile 读取模型配置"
 
 [components.choice]
-plugin = "model"
 inject = [
     "ctx",
     "registry",
@@ -170,7 +152,6 @@ plugs = [
     "CHOICE_PREPARE",
     "CHOICE_CLEAN",
 ]
-slots = []
 options = "resource"
 
 [components.choice.resources]
@@ -183,7 +164,6 @@ catalog = "可绑定工具目录，当前模型不读取工具定义"
 profiles = "按 options.profile 读取模型配置"
 
 [components.embedding]
-plugin = "model"
 inject = [
     "ctx",
     "registry",
@@ -195,7 +175,6 @@ plugs = [
     "EMBEDDING_PREPARE",
     "EMBEDDING_CLEAN",
 ]
-slots = []
 options = "resource"
 
 [components.embedding.resources]

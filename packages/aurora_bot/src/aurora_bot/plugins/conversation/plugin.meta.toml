@@ -9,7 +9,6 @@ requires = [
 ]
 
 [definitions.CONVERSATION]
-plugin = "conversation"
 id = "org.aurora.bot:endpoints/conversation"
 kind = "endpoint"
 summary = "直接交流入口"
@@ -21,12 +20,6 @@ id = "org.aurora.api:registries/endpoints"
 inject = [
     "registry",
 ]
-plugs = []
-slots = []
-states = []
-optional_states = []
-optional_inputs = []
-plugin = "conversation"
 
 [components.endpoint.resources]
 endpoint = "接收直接交流请求的端点实例"

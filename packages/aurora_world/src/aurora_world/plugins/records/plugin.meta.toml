@@ -4,22 +4,18 @@ schema_version = 2
 entry_point = "aurora_world.records"
 title = "世界记录"
 summary = "归档世界事件并维护有界 ctx 视图，不创建世界来源"
-requires = []
 
 [definitions.RECORDS]
-plugin = "records"
 id = "org.aurora.world:state/records"
 kind = "state_key"
 summary = "世界事件的有界呈现状态"
 
 [definitions.ENVIRONMENT]
-plugin = "records"
 id = "org.aurora.world:state/environment"
 kind = "state_key"
 summary = "时间和天气的有界环境观察"
 
 [definitions.RECORDS_PREPARE]
-plugin = "records"
 id = "org.aurora.world:handlers/records/prepare"
 kind = "hook_handler"
 summary = "打开事件归档并恢复视图"
@@ -28,7 +24,6 @@ summary = "打开事件归档并恢复视图"
 id = "org.aurora.core:registries/hook_handlers"
 
 [definitions.RECORDS_START]
-plugin = "records"
 id = "org.aurora.world:handlers/records/start"
 kind = "hook_handler"
 summary = "启动有界视图的刷新任务"
@@ -37,7 +32,6 @@ summary = "启动有界视图的刷新任务"
 id = "org.aurora.core:registries/hook_handlers"
 
 [definitions.RECORDS_STOP]
-plugin = "records"
 id = "org.aurora.world:handlers/records/stop"
 kind = "hook_handler"
 summary = "停止自有刷新任务"
@@ -46,7 +40,6 @@ summary = "停止自有刷新任务"
 id = "org.aurora.core:registries/hook_handlers"
 
 [definitions.RECORDS_CLEAN]
-plugin = "records"
 id = "org.aurora.world:handlers/records/clean"
 kind = "hook_handler"
 summary = "关闭事件数据库连接"
@@ -55,7 +48,6 @@ summary = "关闭事件数据库连接"
 id = "org.aurora.core:registries/hook_handlers"
 
 [components.records]
-plugin = "records"
 summary = "归档世界事件并维护有界 ctx 视图，不创建世界来源"
 inject = [
     "ctx",
@@ -67,7 +59,6 @@ plugs = [
     "RECORDS_STOP",
     "RECORDS_CLEAN",
 ]
-slots = []
 
 [components.records.resources]
 records = "维护事件数据库与有界视图，供来源写入和消费者查询"

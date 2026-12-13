@@ -4,10 +4,8 @@ schema_version = 2
 entry_point = "aurora_tools"
 title = "工具执行与集合"
 summary = "按显式列表或动态目录创建工具成员，执行批次并记录每次调用结果。"
-requires = []
 
 [definitions.TOOLS]
-plugin = "tools"
 id = "org.aurora.tools:registries/tools"
 kind = "registry"
 summary = "可供应用选择的工具定义目录"
@@ -16,13 +14,11 @@ summary = "可供应用选择的工具定义目录"
 id = "org.aurora.core:registries/registries"
 
 [definitions.EXECUTOR]
-plugin = "tools"
 id = "org.aurora.tools:components/executor"
 kind = "component"
 summary = "顺序执行工具批次并保存结果的组件"
 
 [definitions.EXECUTE]
-plugin = "tools"
 id = "org.aurora.tools:components/executor/execute"
 kind = "hook_handler"
 summary = "按 input 中的批次逐项调用工具，持续更新 output 并在退出时清理 current"
@@ -34,7 +30,6 @@ id = "org.aurora.core:registries/hook_handlers"
 id = "org.aurora.tools:components/executor"
 
 [definitions.CHILDREN]
-plugin = "tools"
 id = "org.aurora.tools:components/executor/children"
 kind = "hook_slot"
 summary = "按工具名称调用一个已连接成员，参数和结果通过成员的状态传递"
@@ -43,7 +38,6 @@ summary = "按工具名称调用一个已连接成员，参数和结果通过成
 id = "org.aurora.core:registries/hook_slots"
 
 [definitions.BEFORE_CALL]
-plugin = "tools"
 id = "org.aurora.tools:executor/before_call"
 kind = "hook_slot"
 summary = "工具和参数有效时，在调用成员前触发，可抛出 ToolRejected 拒绝本次动作"
@@ -52,7 +46,6 @@ summary = "工具和参数有效时，在调用成员前触发，可抛出 ToolR
 id = "org.aurora.core:registries/hook_slots"
 
 [definitions.AFTER_CALL]
-plugin = "tools"
 id = "org.aurora.tools:executor/after_call"
 kind = "hook_slot"
 summary = "结果写入 output 和 current 后触发，可观察失败或被拒绝的结果"
@@ -61,7 +54,6 @@ summary = "结果写入 output 和 current 后触发，可观察失败或被拒�
 id = "org.aurora.core:registries/hook_slots"
 
 [definitions.CONFIGURE]
-plugin = "tools"
 id = "org.aurora.tools:handlers/executor/configure"
 kind = "hook_handler"
 summary = "读取显式绑定的执行超时"
@@ -70,7 +62,6 @@ summary = "读取显式绑定的执行超时"
 id = "org.aurora.core:registries/hook_handlers"
 
 [definitions.COLLECT]
-plugin = "tools"
 id = "org.aurora.tools:handlers/collection/prepare"
 kind = "hook_handler"
 summary = "创建工具成员并发布显式导出"
@@ -79,7 +70,6 @@ summary = "创建工具成员并发布显式导出"
 id = "org.aurora.core:registries/hook_handlers"
 
 [definitions.CLEAN]
-plugin = "tools"
 id = "org.aurora.tools:handlers/collection/clean"
 kind = "hook_handler"
 summary = "逆序关闭集合拥有的工具实例"
@@ -88,7 +78,6 @@ summary = "逆序关闭集合拥有的工具实例"
 id = "org.aurora.core:registries/hook_handlers"
 
 [components.executor]
-plugin = "tools"
 inject = [
     "ctx",
     "registry",
@@ -123,7 +112,6 @@ current = "调用前后提供当前动作及其结果"
 config = "读取单次执行超时"
 
 [components.collection]
-plugin = "tools"
 inject = [
     "ctx",
     "registry",
@@ -137,7 +125,6 @@ plugs = [
     "COLLECT",
     "CLEAN",
 ]
-slots = []
 options = "collection"
 
 [components.collection.resources]

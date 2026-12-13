@@ -10,13 +10,11 @@ requires = [
 ]
 
 [definitions.COMPONENT]
-plugin = "actions"
 id = "org.aurora.bot:components/actions/read"
 kind = "component"
 summary = "动作证据查询工具"
 
 [definitions.EXECUTE]
-plugin = "actions"
 id = "org.aurora.bot:components/actions/read/execute"
 kind = "hook_handler"
 summary = "按照工具参数读取已记录的动作证据"
@@ -28,7 +26,6 @@ id = "org.aurora.core:registries/hook_handlers"
 id = "org.aurora.bot:components/actions/read"
 
 [definitions.READ_ACTION]
-plugin = "actions"
 id = "org.aurora.bot:tools/actions/read"
 kind = "tool"
 summary = "查询动作调用及其结果"
@@ -38,7 +35,6 @@ contract = "read_action"
 id = "org.aurora.tools:registries/tools"
 
 [definitions.PREPARE]
-plugin = "actions"
 id = "org.aurora.bot:handlers/actions/prepare"
 kind = "hook_handler"
 summary = "读取记录与观察预算，打开动作数据库"
@@ -47,7 +43,6 @@ summary = "读取记录与观察预算，打开动作数据库"
 id = "org.aurora.core:registries/hook_handlers"
 
 [definitions.CLEAN]
-plugin = "actions"
 id = "org.aurora.bot:handlers/actions/clean"
 kind = "hook_handler"
 summary = "关闭本实例持有的数据库连接"
@@ -56,7 +51,6 @@ summary = "关闭本实例持有的数据库连接"
 id = "org.aurora.core:registries/hook_handlers"
 
 [definitions.CONFIGURATION]
-plugin = "actions"
 id = "org.aurora.bot:configs/actions"
 kind = "config"
 summary = "动作记录大小限制"
@@ -66,7 +60,6 @@ contract = "config"
 id = "org.aurora.config:registries/configs"
 
 [definitions.CONFIG_STATE]
-plugin = "actions"
 id = "org.aurora.bot:state/actions/config"
 kind = "state_key"
 summary = "加载后的动作记录参数"
@@ -85,12 +78,7 @@ plugs = [
     "PREPARE",
     "CLEAN",
 ]
-slots = []
-states = []
-inputs = []
-optional_inputs = []
 options = "owner"
-plugin = "actions"
 
 [components.actions.resources]
 evidence = "记录工具批次、调用和结果，并支持后续查询"

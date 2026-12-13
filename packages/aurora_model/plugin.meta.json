@@ -163,11 +163,11 @@
           "plugin": "model",
           "inject": ["ctx", "registry", "resolve_credential", "states", "options"],
           "plugs": ["CHAT_PREPARE", "CHAT_CLEAN"],
-          "slots": [],
           "options": "resource",
           "resources": ["model"],
           "optional_inputs": ["catalog"],
           "optional_states": ["profiles"],
+          "slots": [],
           "role_descriptions": {
             "optional_states": {
               "profiles": "按 options.profile 读取模型配置"
@@ -184,11 +184,11 @@
           "plugin": "model",
           "inject": ["ctx", "registry", "resolve_credential", "states", "options"],
           "plugs": ["CHOICE_PREPARE", "CHOICE_CLEAN"],
-          "slots": [],
           "options": "resource",
           "resources": ["model"],
           "optional_inputs": ["catalog"],
           "optional_states": ["profiles"],
+          "slots": [],
           "role_descriptions": {
             "optional_states": {
               "profiles": "按 options.profile 读取模型配置"
@@ -205,11 +205,11 @@
           "plugin": "model",
           "inject": ["ctx", "registry", "resolve_credential", "states", "options"],
           "plugs": ["EMBEDDING_PREPARE", "EMBEDDING_CLEAN"],
-          "slots": [],
           "options": "resource",
           "resources": ["model"],
           "optional_inputs": ["catalog"],
           "optional_states": ["profiles"],
+          "slots": [],
           "role_descriptions": {
             "optional_states": {
               "profiles": "按 options.profile 读取模型配置"

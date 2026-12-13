@@ -4,16 +4,13 @@ schema_version = 2
 entry_point = "aurora_control"
 title = "执行控制组件"
 summary = "通过实例端口和状态绑定组合执行"
-requires = []
 
 [definitions.CONTROL]
-plugin = "control"
 id = "org.aurora.control:handlers/control"
 kind = "component"
 summary = "通用控制组件"
 
 [definitions.CONTROL_EXECUTE]
-plugin = "control"
 id = "org.aurora.control:handlers/control/execute"
 kind = "hook_handler"
 summary = "通用控制执行插头"
@@ -25,7 +22,6 @@ id = "org.aurora.core:registries/hook_handlers"
 local = "CONTROL"
 
 [definitions.CONTROL_CHILDREN]
-plugin = "control"
 id = "org.aurora.control:handlers/control/children"
 kind = "hook_slot"
 summary = "通用控制子组件槽"
@@ -34,13 +30,11 @@ summary = "通用控制子组件槽"
 id = "org.aurora.core:registries/hook_slots"
 
 [definitions.SERIAL]
-plugin = "control"
 id = "org.aurora.control:handlers/control/serial"
 kind = "component"
 summary = "串行组件"
 
 [definitions.SERIAL_EXECUTE]
-plugin = "control"
 id = "org.aurora.control:handlers/control/serial/execute"
 kind = "hook_handler"
 summary = "依次等待每个子调用完成"
@@ -52,7 +46,6 @@ id = "org.aurora.core:registries/hook_handlers"
 local = "SERIAL"
 
 [definitions.SERIAL_CHILDREN]
-plugin = "control"
 id = "org.aurora.control:handlers/control/serial/children"
 kind = "hook_slot"
 summary = "按连接顺序逐个触发，遇到异常停止后续调用"
@@ -61,13 +54,11 @@ summary = "按连接顺序逐个触发，遇到异常停止后续调用"
 id = "org.aurora.core:registries/hook_slots"
 
 [definitions.BRANCH]
-plugin = "control"
 id = "org.aurora.control:handlers/control/branch"
 kind = "component"
 summary = "分支组件"
 
 [definitions.BRANCH_EXECUTE]
-plugin = "control"
 id = "org.aurora.control:handlers/control/branch/execute"
 kind = "hook_handler"
 summary = "调用 select 选择本次分支"
@@ -79,7 +70,6 @@ id = "org.aurora.core:registries/hook_handlers"
 local = "BRANCH"
 
 [definitions.BRANCH_CHILDREN]
-plugin = "control"
 id = "org.aurora.control:handlers/control/branch/children"
 kind = "hook_slot"
 summary = "只触发被选中的实例，未选择时直接返回"
@@ -88,13 +78,11 @@ summary = "只触发被选中的实例，未选择时直接返回"
 id = "org.aurora.core:registries/hook_slots"
 
 [definitions.WHILE]
-plugin = "control"
 id = "org.aurora.control:handlers/control/while"
 kind = "component"
 summary = "循环组件"
 
 [definitions.WHILE_EXECUTE]
-plugin = "control"
 id = "org.aurora.control:handlers/control/while/execute"
 kind = "hook_handler"
 summary = "在迭代上限内循环，条件仍成立且额度耗尽时报告超限"
@@ -106,7 +94,6 @@ id = "org.aurora.core:registries/hook_handlers"
 local = "WHILE"
 
 [definitions.WHILE_CHILDREN]
-plugin = "control"
 id = "org.aurora.control:handlers/control/while/children"
 kind = "hook_slot"
 summary = "每次条件成立时调用唯一的循环体"
@@ -115,13 +102,11 @@ summary = "每次条件成立时调用唯一的循环体"
 id = "org.aurora.core:registries/hook_slots"
 
 [definitions.PARALLEL]
-plugin = "control"
 id = "org.aurora.control:handlers/control/parallel"
 kind = "component"
 summary = "并行组件"
 
 [definitions.PARALLEL_EXECUTE]
-plugin = "control"
 id = "org.aurora.control:handlers/control/parallel/execute"
 kind = "hook_handler"
 summary = "在并发上限内等待所有子调用，异常时取消并等待其余任务"
@@ -133,7 +118,6 @@ id = "org.aurora.core:registries/hook_handlers"
 local = "PARALLEL"
 
 [definitions.PARALLEL_CHILDREN]
-plugin = "control"
 id = "org.aurora.control:handlers/control/parallel/children"
 kind = "hook_slot"
 summary = "为每个连接创建子任务，在获得并发额度后调用"
@@ -142,7 +126,6 @@ summary = "为每个连接创建子任务，在获得并发额度后调用"
 id = "org.aurora.core:registries/hook_slots"
 
 [definitions.CONTROL_STATE]
-plugin = "control"
 id = "org.aurora.control:state/control"
 kind = "state_key"
 summary = "在途执行状态"
@@ -151,7 +134,6 @@ summary = "在途执行状态"
 id = "org.aurora.core:registries/state_keys"
 
 [components.serial]
-plugin = "control"
 summary = "串行执行显式连接的子组件"
 inject = [
     "ctx",
@@ -168,7 +150,6 @@ slots = [
 ]
 
 [components.branch]
-plugin = "control"
 summary = "分支执行显式连接的子组件"
 inject = [
     "ctx",
@@ -188,7 +169,6 @@ slots = [
 select = "根据执行请求返回目标实例名或 None"
 
 [components.while]
-plugin = "control"
 summary = "循环执行显式连接的子组件"
 inject = [
     "ctx",
@@ -209,7 +189,6 @@ options = "while"
 condition = "每轮开始前根据执行请求判断是否继续"
 
 [components.parallel]
-plugin = "control"
 summary = "并行执行显式连接的子组件"
 inject = [
     "ctx",

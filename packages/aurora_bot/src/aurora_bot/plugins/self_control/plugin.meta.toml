@@ -10,19 +10,16 @@ requires = [
 ]
 
 [definitions.SELF_CONTROL]
-plugin = "self_control"
 id = "org.aurora.bot:state/self_control"
 kind = "state_key"
 summary = "记录自主行为状态和计划唤醒条目"
 
 [definitions.COMPONENT]
-plugin = "self_control"
 id = "org.aurora.bot:components/self_control"
 kind = "component"
 summary = "自主控制工具"
 
 [definitions.EXECUTE]
-plugin = "self_control"
 id = "org.aurora.bot:components/self_control/execute"
 kind = "hook_handler"
 summary = "执行所选控制动作并返回结果"
@@ -34,7 +31,6 @@ id = "org.aurora.core:registries/hook_handlers"
 id = "org.aurora.bot:components/self_control"
 
 [definitions.STATUS]
-plugin = "self_control"
 id = "org.aurora.bot:tools/self_control/status"
 kind = "tool"
 summary = "查询当前自主行为状态"
@@ -44,7 +40,6 @@ contract = "status"
 id = "org.aurora.tools:registries/tools"
 
 [definitions.AUTONOMY]
-plugin = "self_control"
 id = "org.aurora.bot:tools/self_control/autonomy"
 kind = "tool"
 summary = "调整自主行为开关"
@@ -54,7 +49,6 @@ contract = "autonomy"
 id = "org.aurora.tools:registries/tools"
 
 [definitions.FINISH]
-plugin = "self_control"
 id = "org.aurora.bot:tools/self_control/finish"
 kind = "tool"
 summary = "请求在轮次边界结束当前激活"
@@ -64,7 +58,6 @@ contract = "finish"
 id = "org.aurora.tools:registries/tools"
 
 [definitions.SCHEDULE]
-plugin = "self_control"
 id = "org.aurora.bot:tools/self_control/schedule"
 kind = "tool"
 summary = "创建计划唤醒"
@@ -74,7 +67,6 @@ contract = "schedule"
 id = "org.aurora.tools:registries/tools"
 
 [definitions.LIST]
-plugin = "self_control"
 id = "org.aurora.bot:tools/self_control/list"
 kind = "tool"
 summary = "列出唤醒计划"
@@ -84,7 +76,6 @@ contract = "list"
 id = "org.aurora.tools:registries/tools"
 
 [definitions.CANCEL]
-plugin = "self_control"
 id = "org.aurora.bot:tools/self_control/cancel"
 kind = "tool"
 summary = "取消指定唤醒计划"
@@ -94,7 +85,6 @@ contract = "cancel"
 id = "org.aurora.tools:registries/tools"
 
 [definitions.PREPARE]
-plugin = "self_control"
 id = "org.aurora.bot:handlers/self_control/prepare"
 kind = "hook_handler"
 summary = "将恢复的待确认唤醒标记为不确定"
@@ -103,7 +93,6 @@ summary = "将恢复的待确认唤醒标记为不确定"
 id = "org.aurora.core:registries/hook_handlers"
 
 [definitions.START]
-plugin = "self_control"
 id = "org.aurora.bot:handlers/self_control/start"
 kind = "hook_handler"
 summary = "启动计划等待任务并开始接收工作"
@@ -112,7 +101,6 @@ summary = "启动计划等待任务并开始接收工作"
 id = "org.aurora.core:registries/hook_handlers"
 
 [definitions.CLEAN]
-plugin = "self_control"
 id = "org.aurora.bot:handlers/self_control/clean"
 kind = "hook_handler"
 summary = "停止接收并等待计划任务结束"
@@ -130,12 +118,7 @@ plugs = [
     "START",
     "CLEAN",
 ]
-slots = []
-states = []
-optional_states = []
-optional_inputs = []
 options = "owner"
-plugin = "self_control"
 
 [components.control.resources]
 control = "提供自主行为状态、控制操作和计划管理"

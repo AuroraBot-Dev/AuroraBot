@@ -11,13 +11,11 @@ requires = [
 ]
 
 [definitions.COMPONENT]
-plugin = "world_view"
 id = "org.aurora.bot:components/world/read_event"
 kind = "component"
 summary = "事件归档读取工具"
 
 [definitions.EXECUTE]
-plugin = "world_view"
 id = "org.aurora.bot:components/world/read_event/execute"
 kind = "hook_handler"
 summary = "按记录标识与偏移量读取一页事件正文"
@@ -29,7 +27,6 @@ id = "org.aurora.core:registries/hook_handlers"
 id = "org.aurora.bot:components/world/read_event"
 
 [definitions.READ_EVENT]
-plugin = "world_view"
 id = "org.aurora.bot:tools/world/read_event"
 kind = "tool"
 summary = "分页读取归档的世界事件"
@@ -39,7 +36,6 @@ contract = "read_event"
 id = "org.aurora.tools:registries/tools"
 
 [definitions.PREPARE]
-plugin = "world_view"
 id = "org.aurora.bot:handlers/world_view/prepare"
 kind = "hook_handler"
 summary = "从绑定的配置状态读取视图选项"
@@ -48,7 +44,6 @@ summary = "从绑定的配置状态读取视图选项"
 id = "org.aurora.core:registries/hook_handlers"
 
 [definitions.CONFIGURATION]
-plugin = "world_view"
 id = "org.aurora.bot:configs/world_view"
 kind = "config"
 summary = "视图内容选择和字符预算"
@@ -58,7 +53,6 @@ contract = "config"
 id = "org.aurora.config:registries/configs"
 
 [definitions.CONFIG_STATE]
-plugin = "world_view"
 id = "org.aurora.bot:state/world_view/config"
 kind = "state_key"
 summary = "加载后的视图参数"
@@ -75,10 +69,6 @@ inject = [
 plugs = [
     "PREPARE",
 ]
-slots = []
-states = []
-inputs = []
-plugin = "world_view"
 options = "options"
 
 [components.view.resources]
@@ -98,11 +88,6 @@ inject = [
     "ctx",
     "states",
 ]
-plugs = []
-slots = []
-states = []
-optional_inputs = []
-plugin = "world_view"
 
 [components.archive.resources]
 archive = "提供带字符预算的事件分页读取"

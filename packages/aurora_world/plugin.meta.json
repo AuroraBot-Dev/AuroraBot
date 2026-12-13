@@ -87,8 +87,8 @@
           "summary": "归档世界事件并维护有界 ctx 视图，不创建世界来源",
           "inject": ["ctx", "storage"],
           "plugs": ["RECORDS_PREPARE", "RECORDS_START", "RECORDS_STOP", "RECORDS_CLEAN"],
-          "slots": [],
           "resources": ["records"],
+          "slots": [],
           "role_descriptions": {
             "resources": {
               "records": "维护事件数据库与有界视图，供来源写入和消费者查询"
@@ -167,9 +167,9 @@
           "summary": "选择来源工厂、管理任务与接纳入口，借用记录服务",
           "inject": ["ctx", "instance_id"],
           "plugs": ["SOURCES_PREPARE", "SOURCES_START", "SOURCES_STOP", "SOURCES_CLEAN"],
-          "slots": [],
           "resources": ["sources"],
           "inputs": ["records"],
+          "slots": [],
           "role_descriptions": {
             "resources": {
               "sources": "接收来源选择，创建并关闭所选来源，管理运行任务"
@@ -225,10 +225,9 @@
           "summary": "声明来源选择与视图参数，在 config 阶段配置已绑定的来源所有者",
           "inject": ["ctx"],
           "plugs": ["CONFIGURE"],
-          "slots": [],
-          "resources": [],
           "inputs": ["sources"],
           "resource_maps": ["source_resources"],
+          "slots": [],
           "role_descriptions": {
             "inputs": {
               "sources": "应用视图配置并添加所选来源实例"

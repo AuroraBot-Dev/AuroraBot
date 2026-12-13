@@ -9,7 +9,6 @@ requires = [
 ]
 
 [definitions.START]
-plugin = "compaction"
 id = "org.aurora.memory:handlers/compaction/start"
 kind = "hook_handler"
 summary = "启动可恢复的摘要索引任务"
@@ -18,7 +17,6 @@ summary = "启动可恢复的摘要索引任务"
 id = "org.aurora.core:registries/hook_handlers"
 
 [definitions.STOP]
-plugin = "compaction"
 id = "org.aurora.memory:handlers/compaction/stop"
 kind = "hook_handler"
 summary = "停止并等待自有索引任务"
@@ -27,7 +25,6 @@ summary = "停止并等待自有索引任务"
 id = "org.aurora.core:registries/hook_handlers"
 
 [definitions.CLEAN]
-plugin = "compaction"
 id = "org.aurora.memory:handlers/compaction/clean"
 kind = "hook_handler"
 summary = "确认后台任务已结束，不关闭借用的存储和模型"
@@ -36,7 +33,6 @@ summary = "确认后台任务已结束，不关闭借用的存储和模型"
 id = "org.aurora.core:registries/hook_handlers"
 
 [components.recorder]
-plugin = "compaction"
 summary = "压缩记录器及索引任务"
 inject = [
     "options",
@@ -46,7 +42,6 @@ plugs = [
     "STOP",
     "CLEAN",
 ]
-slots = []
 options = "options"
 
 [components.recorder.resources]

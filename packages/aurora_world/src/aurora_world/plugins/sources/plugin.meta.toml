@@ -9,13 +9,11 @@ requires = [
 ]
 
 [definitions.SOURCE_STATUS]
-plugin = "sources"
 id = "org.aurora.world:state/sources"
 kind = "state_key"
 summary = "来源实例的非持久运行诊断"
 
 [definitions.SOURCES]
-plugin = "sources"
 id = "org.aurora.world:registries/sources"
 kind = "registry"
 summary = "世界来源工厂登记目录"
@@ -24,7 +22,6 @@ summary = "世界来源工厂登记目录"
 id = "org.aurora.core:registries/registries"
 
 [definitions.SOURCES_PREPARE]
-plugin = "sources"
 id = "org.aurora.world:handlers/sources/prepare"
 kind = "hook_handler"
 summary = "按选择创建来源并传入资源引用"
@@ -33,7 +30,6 @@ summary = "按选择创建来源并传入资源引用"
 id = "org.aurora.core:registries/hook_handlers"
 
 [definitions.SOURCES_START]
-plugin = "sources"
 id = "org.aurora.world:handlers/sources/start"
 kind = "hook_handler"
 summary = "开放接纳入口并启动所选来源"
@@ -42,7 +38,6 @@ summary = "开放接纳入口并启动所选来源"
 id = "org.aurora.core:registries/hook_handlers"
 
 [definitions.SOURCES_STOP]
-plugin = "sources"
 id = "org.aurora.world:handlers/sources/stop"
 kind = "hook_handler"
 summary = "停止接纳并结束所选来源任务"
@@ -51,7 +46,6 @@ summary = "停止接纳并结束所选来源任务"
 id = "org.aurora.core:registries/hook_handlers"
 
 [definitions.SOURCES_CLEAN]
-plugin = "sources"
 id = "org.aurora.world:handlers/sources/clean"
 kind = "hook_handler"
 summary = "释放各来源持有的资源"
@@ -60,7 +54,6 @@ summary = "释放各来源持有的资源"
 id = "org.aurora.core:registries/hook_handlers"
 
 [components.sources]
-plugin = "sources"
 summary = "选择来源工厂、管理任务与接纳入口，借用记录服务"
 inject = [
     "ctx",
@@ -72,7 +65,6 @@ plugs = [
     "SOURCES_STOP",
     "SOURCES_CLEAN",
 ]
-slots = []
 
 [components.sources.resources]
 sources = "接收来源选择，创建并关闭所选来源，管理运行任务"
