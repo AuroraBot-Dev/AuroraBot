@@ -340,7 +340,7 @@ def test_recorder_start_errors_are_not_tool_timeout_or_rejection(runtime, error)
     assert state(executor, ctx, request)["results"] == []
 
 
-@pytest.mark.parametrize("failure_at", [None, "create", "publish"])
+@pytest.mark.parametrize("failure_at", [None, "create", "publish", "rollback"])
 def test_collection_merges_selections_and_releases_members_without_closing_borrowed_resources(runtime, failure_at):
     from types import SimpleNamespace
 
@@ -350,6 +350,9 @@ def test_collection_merges_selections_and_releases_members_without_closing_borro
     registry, ctx, _ = runtime
     created, closed, configurations = [], [], []
     borrowed = object()
+    prepare_error = RuntimeError()
+    close_error = OSError()
+    fail_close = failure_at == "rollback"
 
     async def execute(request):
         pass
@@ -357,11 +360,15 @@ def test_collection_merges_selections_and_releases_members_without_closing_borro
     async def factory(*, instance_id, input_state, output_state, resources, config, **kwargs):
         assert resources["shared"] is borrowed
         if failure_at == "create" and created:
-            raise RuntimeError("创建失败")
+            raise prepare_error
         created.append(instance_id)
         configurations.append(config)
 
         async def close():
+            nonlocal fail_close
+            if fail_close and instance_id == created[0]:
+                fail_close = False
+                raise close_error
             closed.append(instance_id)
 
         return ToolInstance(
@@ -384,8 +391,8 @@ def test_collection_merges_selections_and_releases_members_without_closing_borro
 
     def publish(members):
         assert len(members) == 2
-        if failure_at == "publish":
-            raise RuntimeError("接线失败")
+        if failure_at in ("publish", "rollback"):
+            raise prepare_error
 
     collection = ToolCollection(
         ctx,
@@ -412,9 +419,16 @@ def test_collection_merges_selections_and_releases_members_without_closing_borro
         if failure_at is None:
             await collection.prepare()
             assert [item["name"] for item in collection.definitions()] == ["first", "second"]
-        else:
-            with pytest.raises(RuntimeError, match="创建失败|接线失败"):
+        elif failure_at == "rollback":
+            with pytest.raises(ExceptionGroup) as caught:
                 await collection.prepare()
+            assert caught.value.exceptions == (prepare_error, close_error)
+            assert closed == [created[1]]
+        else:
+            with pytest.raises(RuntimeError) as caught:
+                await collection.prepare()
+            assert caught.value is prepare_error
+            assert closed == list(reversed(created))
         await collection.clean()
 
     asyncio.run(run())

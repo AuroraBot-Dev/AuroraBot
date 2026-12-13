@@ -54,39 +54,42 @@ class ToolCollection:
 
     @plug(COLLECT)
     async def prepare(self):
+        try:
+            members = await self._create_members()
+            self.publish_members(members)
+        except BaseException as error:
+            try:
+                await self.clean()
+            except BaseException as cleanup_error:  # noqa: BLE001 — 保留准备和回滚异常，包括取消。
+                raise BaseExceptionGroup("工具集合准备与回滚均失败", [error, cleanup_error]) from None
+            raise
+
+    async def _create_members(self) -> dict[str, InstanceExport]:
         members = {}
         selections = {Id(item["id"]): item["config"] for item in self.options["tools"]}
-        try:
-            for identity in self.tool_ids:
-                spec = self.registry.get(identity).target
-                name = self.options["instance_pattern"].format(
-                    collection=self.instance_id, name=spec.definition["name"]
+        for identity in self.tool_ids:
+            spec = self.registry.get(identity).target
+            name = self.options["instance_pattern"].format(collection=self.instance_id, name=spec.definition["name"])
+            if name in members:
+                raise ValueError(f"工具集合实例身份重复：{name}")
+            states = {
+                role: replace(
+                    binding,
+                    location=tuple(sorted(dict(binding.location, **{self.options["location_field"]: name}).items())),
                 )
-                if name in members:
-                    raise ValueError(f"工具集合实例身份重复：{name}")
-                states = {
-                    role: replace(
-                        binding,
-                        location=tuple(
-                            sorted(dict(binding.location, **{self.options["location_field"]: name}).items())
-                        ),
-                    )
-                    for role, binding in self.states.items()
-                }
-                port = await self.add(
-                    identity,
-                    spec,
-                    instance_id=name,
-                    input_state=states["input"],
-                    output_state=states["output"],
-                    resources=self.resources,
-                    config=selections.get(identity, {}),
-                )
-                members[name] = InstanceExport(plugs={port.execute_id: port})
-            self.publish_members(members)
-        except BaseException:
-            await self.clean()
-            raise
+                for role, binding in self.states.items()
+            }
+            port = await self.add(
+                identity,
+                spec,
+                instance_id=name,
+                input_state=states["input"],
+                output_state=states["output"],
+                resources=self.resources,
+                config=selections.get(identity, {}),
+            )
+            members[name] = InstanceExport(plugs={port.execute_id: port})
+        return members
 
     @plug(CLEAN)
     async def clean(self):
