@@ -47,6 +47,8 @@ uv run --locked aurora --data-dir build/simple org.aurora.bot:commands/run/submi
 
 日常修改集中在[模型](./models.md)、[工具](./tools.md)、[上下文](./context.md)和[记忆](./memory.md)。增加一项能力时，在装配文件里启用插件、声明实例并接好状态、资源与端口。仅新增参数文件不会启用能力。
 
+在装配文件里看到 `states.output = "model_output"` 时，可到同一文件的 `[state_addresses]` 查找完整地址。修改该地址会影响所有引用它的实例。已有内联地址仍能使用，初始化会保留等价的已有装配。
+
 TUI 可编辑后端明确开放的业务 TOML，详见[界面指南](./clients.md#编辑配置)。完整装配、环境文件和数据目录仍在本机管理。跨基线升级前保留备份，并按对应版本说明建立配置。
 
 ## 查看插件与装配关系

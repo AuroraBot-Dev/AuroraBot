@@ -27,6 +27,16 @@ plugins = [
     "aurora_control",
 ]
 
+# 多个实例共用的状态地址。名称只在这份装配内有效。
+[state_addresses]
+batch = { key = "org.aurora.bot:state/react_work", scope = "run", location = { instance_id = "main", part = "batch" } }
+decision = { key = "org.aurora.bot:state/react_work", scope = "run", location = { instance_id = "main", part = "decision" } }
+model_input = { key = "org.aurora.bot:state/react_work", scope = "run", location = { instance_id = "main", part = "model_input" } }
+model_output = { key = "org.aurora.bot:state/react_work", scope = "run", location = { instance_id = "main", part = "model_output" } }
+tool_calls = { key = "org.aurora.bot:state/react_work", scope = "run", location = { instance_id = "main", part = "tool_calls" } }
+tool_results = { key = "org.aurora.bot:state/react_work", scope = "run", location = { instance_id = "main", part = "tool_results" } }
+messages = { key = "org.aurora.bot:state/messages", scope = "instance", location = { instance_id = "main" } }
+
 # 配置、运行操作与会话入口
 [instances.configuration]
 plugin = "aurora_config"
@@ -41,7 +51,7 @@ plugin = "aurora_bot.conversation"
 component = "endpoint"
 resources.operations = { instance = "operations", export = "operations" }
 
-# ReAct 与工具执行。同一执行中，相同的 key、scope 和 location 指向同一状态。
+# ReAct 与工具执行
 [instances.main]
 plugin = "aurora_agent.react"
 component = "react"
@@ -49,16 +59,16 @@ depends_on = ["configuration"]
 states.inbox = { key = "org.aurora.bot:state/agents", scope = "instance", location = { instance_id = "main", part = "inbox" } }
 states.progress = { key = "org.aurora.bot:state/agents", scope = "instance", location = { instance_id = "main", part = "progress" } }
 states.runtime = { key = "org.aurora.bot:state/run", scope = "instance", location = { instance_id = "main" } }
-states.batch = { key = "org.aurora.bot:state/react_work", scope = "run", location = { instance_id = "main", part = "batch" } }
-states.decision = { key = "org.aurora.bot:state/react_work", scope = "run", location = { instance_id = "main", part = "decision" } }
+states.batch = "batch"
+states.decision = "decision"
 states.config = { key = "org.aurora.agent:state/react/config", scope = "instance" }
 
 [instances.tools]
 plugin = "aurora_tools"
 component = "executor"
 depends_on = ["configuration"]
-states.input = { key = "org.aurora.bot:state/react_work", scope = "run", location = { instance_id = "main", part = "tool_calls" } }
-states.output = { key = "org.aurora.bot:state/react_work", scope = "run", location = { instance_id = "main", part = "tool_results" } }
+states.input = "tool_calls"
+states.output = "tool_results"
 states.current = { key = "org.aurora.bot:state/react_work", scope = "run", location = { instance_id = "main", part = "tool_current" } }
 states.config = { key = "org.aurora.tools:state/executor/config", scope = "instance" }
 
@@ -89,8 +99,8 @@ resources.catalog = { instance = "collection", export = "catalog" }
 plugin = "aurora_agent.model"
 component = "model_call"
 depends_on = ["chat"]
-states.input = { key = "org.aurora.bot:state/react_work", scope = "run", location = { instance_id = "main", part = "model_input" } }
-states.output = { key = "org.aurora.bot:state/react_work", scope = "run", location = { instance_id = "main", part = "model_output" } }
+states.input = "model_input"
+states.output = "model_output"
 states.config = { key = "org.aurora.agent:state/model_call/config", scope = "instance" }
 resources.chat = { instance = "chat", export = "model" }
 
@@ -98,13 +108,13 @@ resources.chat = { instance = "chat", export = "model" }
 plugin = "aurora_agent.react_defaults"
 component = "defaults"
 depends_on = ["main", "tools"]
-states.context = { key = "org.aurora.bot:state/messages", scope = "instance", location = { instance_id = "main" } }
-states.batch = { key = "org.aurora.bot:state/react_work", scope = "run", location = { instance_id = "main", part = "batch" } }
-states.decision = { key = "org.aurora.bot:state/react_work", scope = "run", location = { instance_id = "main", part = "decision" } }
-states.model_input = { key = "org.aurora.bot:state/react_work", scope = "run", location = { instance_id = "main", part = "model_input" } }
-states.model_output = { key = "org.aurora.bot:state/react_work", scope = "run", location = { instance_id = "main", part = "model_output" } }
-states.tool_input = { key = "org.aurora.bot:state/react_work", scope = "run", location = { instance_id = "main", part = "tool_calls" } }
-states.tool_output = { key = "org.aurora.bot:state/react_work", scope = "run", location = { instance_id = "main", part = "tool_results" } }
+states.context = "messages"
+states.batch = "batch"
+states.decision = "decision"
+states.model_input = "model_input"
+states.model_output = "model_output"
+states.tool_input = "tool_calls"
+states.tool_output = "tool_results"
 states.config = { key = "org.aurora.agent:state/react_defaults/config", scope = "instance" }
 resources.agent = { instance = "main", export = "agent" }
 resources.tools = { instance = "tools", export = "executor" }
@@ -115,9 +125,9 @@ plugin = "aurora_bot.runtime"
 component = "runtime"
 depends_on = ["defaults", "model_call", "collection"]
 options.owner = "main"
-states.context = { key = "org.aurora.bot:state/messages", scope = "instance", location = { instance_id = "main" } }
-states.model_output = { key = "org.aurora.bot:state/react_work", scope = "run", location = { instance_id = "main", part = "model_output" } }
-states.tool_output = { key = "org.aurora.bot:state/react_work", scope = "run", location = { instance_id = "main", part = "tool_results" } }
+states.context = "messages"
+states.model_output = "model_output"
+states.tool_output = "tool_results"
 states.work = { key = "org.aurora.bot:state/react_work", scope = "instance", location = { instance_id = "main" } }
 resources.agent = { instance = "main", export = "agent" }
 resources.operations = { instance = "operations", export = "operations" }

@@ -8,7 +8,8 @@
 | `plugins` | 明确启用的插件名称 |
 | `instances.<name>.plugin/component` | 组件来源与实例名 |
 | `options` | 该实例的静态参数，按组件契约解释 |
-| `states.<role>` | key、scope（instance/run）及可选 location |
+| `state_addresses.<name>` | 顶层声明的具名状态地址，包含 key、scope 和可选 location |
+| `states.<role>` | 完整地址或 `state_addresses` 中的名称，作用域为 instance 或 run |
 | `resources.<role>` | `{ instance, export }`；resource_maps 可使用具名映射 |
 | `depends_on` | 生命周期前置实例 |
 | `connections` | 插头与插槽各自的 instance/id，以及 priority |
@@ -21,6 +22,28 @@ run 作用域由执行身份定位；资源引用按实例与导出名查找。�
 通过 `uv run --locked python -m aurora_bot.preset DATA --preset simple` 初始化[基础对话](../../packages/aurora_bot/src/aurora_bot/presets/simple.toml)，将 `simple` 换成 `default` 可初始化[正式 Bot](../../packages/aurora_bot/src/aurora_bot/presets/default.toml)。命令只补齐缺失文件。已有装配与预设不同会输出差异、另存候选并返回 2。已有候选内容冲突时保留原文件并报错。
 
 旧版的 `default` 对应当前 `simple`，原 `aurora bot` 的启动组合对应当前 `default`。已复制到数据目录的版本 2 文件可以继续使用。升级时检查脚本是否直接引用了包内的旧预设路径。切换插件组合建议使用独立数据目录，以免已有快照包含未登记的状态。
+
+## 共享状态地址
+
+以下片段展示模型响应怎样传给响应解释和运行管理组件。三个角色引用同一个局部名称，各实例的其他字段见 [simple 预设](../../packages/aurora_bot/src/aurora_bot/presets/simple.toml)。
+
+```toml
+[state_addresses]
+model_output = { key = "org.aurora.bot:state/react_work", scope = "run", location = { instance_id = "main", part = "model_output" } }
+
+[instances.model_call]
+states.output = "model_output"
+
+[instances.defaults]
+states.model_output = "model_output"
+
+[instances.runtime]
+states.model_output = "model_output"
+```
+
+名称只在当前文件内有效，表中每项直接给出完整地址。字符串按名称精确查找，缺失时错误会指出实例、角色和名称。宿主不会按角色同名自动共享。`scope = "run"` 仍按执行身份隔离，`scope = "instance"` 可跨轮次使用。
+
+现有内联地址可继续使用。迁移时把相同的地址提取到表中，逐个替换需要共享的角色即可。`assembly plan --format json` 展示展开后的完整地址，可用于核对迁移。初始化也按展开后的计划比较，等价的写法不会生成候选。使用具名地址前需要更新宿主，旧版宿主无法读取该字段。
 
 ## 连接示例
 

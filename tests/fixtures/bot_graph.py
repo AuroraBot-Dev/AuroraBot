@@ -111,13 +111,14 @@ class FixtureHost(Host):
         options = self.options
         owner = options.get("instance_id", "main")
         ins = d["instances"]
-        ins["main"]["states"]["runtime"]["location"]["instance_id"] = owner
+        addresses = list(d["state_addresses"].values())
         for item in ins.values():
-            for binding in item.get("states", {}).values():
-                if "location" in binding:
-                    binding["location"]["instance_id"] = owner
+            addresses.extend(value for value in item.get("states", {}).values() if isinstance(value, dict))
             if "owner" in item.get("options", {}):
                 item["options"]["owner"] = owner
+        for address in addresses:
+            if "instance_id" in address.get("location", {}):
+                address["location"]["instance_id"] = owner
         ins["collection"]["options"]["tools"] = [
             {"id": t["tool"], "config": t.get("config", {})} for t in options.get("tools", [])
         ]
