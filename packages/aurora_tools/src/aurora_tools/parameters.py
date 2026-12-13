@@ -7,10 +7,3 @@ def executor():
         "additionalProperties": False,
         "properties": {"timeout": {"type": "number", "exclusiveMinimum": 0, "default": 30.0}},
     }
-
-
-def executor_options():
-    schema = executor()
-    for field in schema["properties"].values():
-        field.pop("default", None)
-    return schema

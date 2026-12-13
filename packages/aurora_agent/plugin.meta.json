@@ -93,7 +93,8 @@
       "contracts": {
         "model_options": {
           "format": "json-schema",
-          "export": "aurora_agent.parameters:model_call_options",
+          "export": "aurora_agent.parameters:model_call",
+          "omit_defaults": true,
           "content": {
             "type": "object",
             "additionalProperties": false,
@@ -232,7 +233,8 @@
       "contracts": {
         "options": {
           "format": "json-schema",
-          "export": "aurora_agent.parameters:react_options",
+          "export": "aurora_agent.parameters:react",
+          "omit_defaults": true,
           "content": {
             "type": "object",
             "additionalProperties": false,
@@ -433,7 +435,8 @@
       "contracts": {
         "options": {
           "format": "json-schema",
-          "export": "aurora_agent.parameters:react_defaults_options",
+          "export": "aurora_agent.parameters:react_defaults",
+          "omit_defaults": true,
           "content": {
             "type": "object",
             "additionalProperties": false,
@@ -446,7 +449,8 @@
         },
         "input_budget": {
           "format": "json-schema",
-          "export": "aurora_agent.parameters:input_budget_options",
+          "export": "aurora_agent.parameters:input_budget",
+          "omit_defaults": true,
           "content": {
             "type": "object",
             "additionalProperties": false,
@@ -460,7 +464,8 @@
         },
         "compaction": {
           "format": "json-schema",
-          "export": "aurora_agent.parameters:compaction_options",
+          "export": "aurora_agent.parameters:compaction",
+          "omit_defaults": true,
           "content": {
             "type": "object",
             "additionalProperties": false,

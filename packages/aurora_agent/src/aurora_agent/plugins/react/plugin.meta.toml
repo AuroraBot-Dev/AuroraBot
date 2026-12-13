@@ -114,4 +114,5 @@ config = "读取迭代上限，与显式 options 二选一"
 
 [contracts.options]
 format = "json-schema"
-export = "aurora_agent.parameters:react_options"
+export = "aurora_agent.parameters:react"
+omit_defaults = true

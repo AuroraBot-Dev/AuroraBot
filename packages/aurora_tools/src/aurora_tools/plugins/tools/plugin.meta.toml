@@ -142,7 +142,8 @@ output = "按成员实例名定位单次工具结果"
 
 [contracts.executor]
 format = "json-schema"
-export = "aurora_tools.parameters:executor_options"
+export = "aurora_tools.parameters:executor"
+omit_defaults = true
 
 [contracts.collection]
 format = "json-schema"

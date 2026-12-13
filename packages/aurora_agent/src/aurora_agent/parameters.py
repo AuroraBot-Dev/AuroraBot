@@ -13,26 +13,12 @@ def react():
     }
 
 
-def react_options():
-    schema = react()
-    for field in schema["properties"].values():
-        field.pop("default", None)
-    return schema
-
-
 def model_call():
     return {
         "type": "object",
         "additionalProperties": False,
         "properties": {"streaming": {"type": "boolean", "default": True}},
     }
-
-
-def model_call_options():
-    schema = model_call()
-    for field in schema["properties"].values():
-        field.pop("default", None)
-    return schema
 
 
 def react_defaults():
@@ -43,26 +29,12 @@ def react_defaults():
     }
 
 
-def react_defaults_options():
-    schema = react_defaults()
-    for field in schema["properties"].values():
-        field.pop("default", None)
-    return schema
-
-
 def input_budget():
     return {
         "type": "object",
         "additionalProperties": False,
         "properties": {"max_chars": {"type": "integer", "minimum": 1024, "default": DEFAULT_INPUT_CHARS}},
     }
-
-
-def input_budget_options():
-    schema = input_budget()
-    for field in schema["properties"].values():
-        field.pop("default", None)
-    return schema
 
 
 def compaction():
@@ -75,10 +47,3 @@ def compaction():
             "timeout_seconds": {"type": "number", "exclusiveMinimum": 0, "default": DEFAULT_COMPACTION_TIMEOUT},
         },
     }
-
-
-def compaction_options():
-    schema = compaction()
-    for field in schema["properties"].values():
-        field.pop("default", None)
-    return schema

@@ -171,7 +171,8 @@
       "contracts": {
         "executor": {
           "format": "json-schema",
-          "export": "aurora_tools.parameters:executor_options",
+          "export": "aurora_tools.parameters:executor",
+          "omit_defaults": true,
           "content": {
             "type": "object",
             "additionalProperties": false,

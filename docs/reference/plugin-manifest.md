@@ -31,6 +31,17 @@
 | `resource_maps` | 一组具名资源引用 |
 | `options` | 组件参数契约 |
 
+配置文件和组件 `options` 可以引用同一个参数契约。配置需要填充默认值，而组件只需接收装配者显式填写的参数时，在组件引用的契约上声明 `omit_defaults = true`。
+
+```toml
+[contracts.model_options]
+format = "json-schema"
+export = "aurora_agent.parameters:model_call"
+omit_defaults = true
+```
+
+生成器只移除这份契约顶层 `properties` 各字段的 `default`，保留嵌套字段、约束及其他契约。这样，省略 `streaming` 时组件收到空参数表，可以读取配置状态。显式传入 `streaming = false` 时该值会保留。
+
 `ComponentFactory` 通过 create 创建实例、export 导出真实端口和资源、bind 接入借用资源。方法用 `@plug(生成 ID)` 标识，目标槽由装配指定。资源提供者负责生命周期，消费方按角色借用。
 
 ## 描述一次调用

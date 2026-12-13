@@ -58,4 +58,5 @@ config = "读取流式输出开关，与显式 options 二选一"
 
 [contracts.model_options]
 format = "json-schema"
-export = "aurora_agent.parameters:model_call_options"
+export = "aurora_agent.parameters:model_call"
+omit_defaults = true

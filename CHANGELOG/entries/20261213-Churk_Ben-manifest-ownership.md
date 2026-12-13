@@ -17,3 +17,5 @@
 
 - `uv run --locked aurora-meta generate --check` 和 `uv run --locked pytest tests/contract/test_plugin_metadata.py -q` 通过，后者 4 项。
 - `uv run --locked python -` 对照 3eb4f498，31 个生成模块的语法树一致，静态目录除上述空角色字段外语义一致。抽查模型插件旧写法与简写结果相同，错误归属仍被拒绝。
+- `uv run --locked aurora check` 通过，耗时 12.72 秒。`uv run --locked aurora check --full` 通过，耗时 56.29 秒，包含 1223 项 Python、134 项 Vitest 和 6 项原生终端测试。
+- `uv build tooling/aurora_meta_build --wheel --out-dir "$out/meta"`、`uv build --all-packages --wheel --find-links "$out/meta" --out-dir "$out/wheels"` 和 `uv run --locked python scripts/verify_wheels.py --wheels "$out/wheels" --python 3.12` 通过。`$out` 为独立构建目录，16 个 wheel 构建成功，12 组隔离安装及代表性运行和恢复通过。

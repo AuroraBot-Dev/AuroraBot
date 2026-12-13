@@ -165,12 +165,15 @@ config = "读取摘要和工具观察的限制"
 
 [contracts.options]
 format = "json-schema"
-export = "aurora_agent.parameters:react_defaults_options"
+export = "aurora_agent.parameters:react_defaults"
+omit_defaults = true
 
 [contracts.input_budget]
 format = "json-schema"
-export = "aurora_agent.parameters:input_budget_options"
+export = "aurora_agent.parameters:input_budget"
+omit_defaults = true
 
 [contracts.compaction]
 format = "json-schema"
-export = "aurora_agent.parameters:compaction_options"
+export = "aurora_agent.parameters:compaction"
+omit_defaults = true

@@ -108,4 +108,5 @@ export = "aurora_bot.plugins.world_view.parameters:schema"
 
 [contracts.options]
 format = "json-schema"
-export = "aurora_bot.plugins.world_view.parameters:options"
+export = "aurora_bot.plugins.world_view.parameters:schema"
+omit_defaults = true

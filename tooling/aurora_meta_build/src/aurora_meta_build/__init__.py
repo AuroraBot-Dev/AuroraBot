@@ -41,6 +41,10 @@ def _manifest(root: Path, path: Path, project: dict) -> dict:
         else:
             module, function = contract["export"].split(":")
             contract["content"] = runpy.run_path(str(root / "src" / (module.replace(".", "/") + ".py")))[function]()
+        if contract.get("omit_defaults"):
+            for field in contract["content"].get("properties", {}).values():
+                if isinstance(field, dict):
+                    field.pop("default", None)
     return manifest
 
 
