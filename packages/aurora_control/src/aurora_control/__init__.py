@@ -7,7 +7,7 @@ from aurora_core.hooks import HookSlot
 
 from . import _meta
 from ._meta import CONTROL_STATE
-from .calls import CallFrame
+from .calls import CallFrame, MissingCallOutput
 from .components import Branch, Controller, LoopLimitExceeded, Parallel, Serial, While
 from .execution import (
     ExecutionLink,
@@ -64,6 +64,7 @@ __all__ = [
     "ExecutionSlot",
     "InstanceStateBinding",
     "LoopLimitExceeded",
+    "MissingCallOutput",
     "Parallel",
     "Serial",
     "StateBinding",

@@ -15,6 +15,10 @@ if TYPE_CHECKING:
     from .execution import ExecutionRequest
 
 
+class MissingCallOutput(ValueError):
+    """显式调用帧未提交结果，区别于显式返回 None。"""
+
+
 class CallFrame:
     """当前调用的输入副本与输出位置。调用结束后该地址失效。"""
 
@@ -61,7 +65,7 @@ class CallFrame:
             await hooks.invoke(connection, self.request)
             record = self._read()
             if "output" not in record:
-                raise ValueError("调用结束时未写入输出")
+                raise MissingCallOutput("调用结束时未写入输出")
             self._write({**record, "status": "completed"})
             return record["output"]
         except BaseException as error:

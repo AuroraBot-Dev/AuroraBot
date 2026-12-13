@@ -156,6 +156,10 @@ class ExecutionPlug:
         )
 
     @property
+    def is_function(self) -> bool:
+        return isinstance(self.execute, CallHandler)
+
+    @property
     def execute_id(self) -> Id:
         return self.port_id if self.port_id is not None else Id(f"{self.definition_id}/execute")
 
@@ -252,7 +256,12 @@ class ExecutionSlot:
         links = self.links()
         if len(links) != 1:
             raise ValueError(f"匿名调用需要唯一连接，插槽 {self.slot_id} 当前有 {len(links)} 个连接")
-        link = links[0]
+        return await self.call_link(links[0], parent, **inputs)
+
+    async def call_link(self, link: ExecutionLink, parent: ExecutionRequest, /, **inputs: object) -> object:
+        """对本槽明确选中的连接创建子调用，支持工具目录等多目标槽。"""
+        if self._links.get(link.connection) is not link:
+            raise ValueError("目标连接不属于当前插槽")
         handler = link.plug.execute
         if not isinstance(handler, CallHandler):
             raise TypeError(f"插头 {link.plug.execute_id} 未声明函数调用契约")
