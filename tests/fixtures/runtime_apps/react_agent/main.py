@@ -179,7 +179,7 @@ async def run(args: argparse.Namespace) -> None:
         nonlocal executing
         executing = True
         try:
-            await agent.execute(execution)
+            await agent.plug(execution)
         finally:
             executing = False
 

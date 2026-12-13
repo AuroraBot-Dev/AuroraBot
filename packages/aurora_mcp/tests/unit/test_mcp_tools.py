@@ -179,7 +179,7 @@ async def submit(env, executor, arguments=None):
             ],
         },
     )
-    await executor.execute(request)
+    await executor.plug(request)
     return cast(dict, executor.output_state.get(env.ctx, request))["results"][0]
 
 

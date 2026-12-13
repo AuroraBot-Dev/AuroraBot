@@ -315,7 +315,7 @@ async def run(
                             ],
                         },
                     )
-                    await host.run(executor.execute, request)
+                    await host.run(executor.plug, request)
                     results = cast(dict, executor.output_state.get(ctx, request))["results"]
                     assert results[0]["status"] == "completed"
                     assert results[0]["value"]["structuredContent"] == {"text": "你好"}

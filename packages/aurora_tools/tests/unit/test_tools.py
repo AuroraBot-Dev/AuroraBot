@@ -106,7 +106,7 @@ def test_connected_definitions_are_copied_and_execution_uses_ctx(runtime):
     definitions[0]["parameters"]["type"] = "string"
     assert executor.definitions() == [DEFINITION]
     request = submit(executor, ctx, [call("one"), call("two")])
-    asyncio.run(executor.execute(request))
+    asyncio.run(executor.plug(request))
     result = state(executor, ctx, request)
     assert result["status"] == "completed" and result["turn_id"] == "turn"
     assert [row.get("value") for row in result["results"]] == [5, 5]
@@ -117,7 +117,7 @@ def test_connected_definitions_are_copied_and_execution_uses_ctx(runtime):
     assert len({child.execution_id for _, child in invocations}) == 2
     hooks.disconnect(executor.slot.links()[0].connection)
     assert executor.definitions() == []
-    asyncio.run(executor.execute(request))
+    asyncio.run(executor.plug(request))
     assert all(row.get("error", {})["code"] == "unknown_tool" for row in state(executor, ctx, request)["results"])
 
 
@@ -126,7 +126,7 @@ def test_invalid_arguments_do_not_execute(runtime, arguments):
     _, ctx, _ = runtime
     executor, calls, _, _ = assemble(runtime)
     request = submit(executor, ctx, [call(arguments=arguments)])
-    asyncio.run(executor.execute(request))
+    asyncio.run(executor.plug(request))
     assert calls == []
     assert state(executor, ctx, request)["results"][0].get("error", {})["code"] == "invalid_arguments"
 
@@ -140,7 +140,7 @@ def test_tool_errors_become_observations(runtime, behavior, code):
     executor, invocations, cleanups, _ = assemble(runtime, behavior=behavior, timeout=0.01)
     request = submit(executor, ctx, [call()])
     ctx.set(CTX_CALL, {"output": "旧结果"}, location={"run_id": request.run_id, "execution_id": "earlier"})
-    asyncio.run(executor.execute(request))
+    asyncio.run(executor.plug(request))
     result = state(executor, ctx, request)
     assert result["status"] == "completed"
     assert result["results"][0].get("error", {})["code"] == code
@@ -166,7 +166,7 @@ def test_before_rejection_and_after_observation(runtime):
         registry.register_many(component_entries(identity, handler, handler, provider="test"))
         slot.connect(ExecutionPlug(identity, handler))
     request = submit(executor, ctx, [call()])
-    asyncio.run(executor.execute(request))
+    asyncio.run(executor.plug(request))
     assert calls == []
     assert observed[0]["result"]["error"]["code"] == "rejected"
     assert state(executor, ctx, request)["results"][0].get("error", {})["message"] == "当前条件不允许执行"
@@ -178,10 +178,10 @@ def test_cancel_preserves_results_and_does_not_start_later_calls(runtime):
     request = submit(executor, ctx, [call("one"), call("two")])
 
     async def scenario():
-        task = asyncio.create_task(executor.execute(request))
+        task = asyncio.create_task(executor.plug(request))
         await entered.wait()
         with pytest.raises(RuntimeError, match="正在运行"):
-            await executor.execute(request)
+            await executor.plug(request)
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
             await task
@@ -200,7 +200,7 @@ def test_duplicate_call_ids_reject_entire_batch(runtime):
     executor, calls, _, _ = assemble(runtime)
     request = submit(executor, ctx, [call(), call()])
     with pytest.raises(ValueError):
-        asyncio.run(executor.execute(request))
+        asyncio.run(executor.plug(request))
     assert calls == []
 
 
@@ -216,7 +216,7 @@ def test_after_hook_failure_keeps_completed_side_effect_and_stops_batch(runtime)
     executor.after.connect(ExecutionPlug(identity, broken))
     request = submit(executor, ctx, [call("one"), call("two")])
     with pytest.raises(RuntimeError, match="观察扩展失败"):
-        asyncio.run(executor.execute(request))
+        asyncio.run(executor.plug(request))
     result = state(executor, ctx, request)
     assert result["status"] == "failed" and len(calls) == 1
     assert result["results"] == [{"call_id": "one", "name": "add", "status": "completed", "value": 5}]
@@ -279,10 +279,10 @@ def test_recorder_failure_stops_side_effects_and_preserves_original_results(runt
     request = submit(executor, ctx, [call("one"), call("two")])
     if failure_at:
         with pytest.raises(RuntimeError if failure_at == "start" else OSError):
-            asyncio.run(executor.execute(request))
+            asyncio.run(executor.plug(request))
         assert len(calls) == (1 if failure_at == "finish" else 0)
     else:
-        asyncio.run(executor.execute(request))
+        asyncio.run(executor.plug(request))
         assert len(calls) == 2
         assert [item["value"] for item in state(executor, ctx, request)["results"]] == [5, 5]
         assert events == ["begin", "start", "finish", "start", "finish"]
@@ -307,7 +307,7 @@ def test_recorder_captures_cancellation_and_reserves_unexecuted_calls(runtime):
 
         executor.recorder = Recorder()
         request = submit(executor, ctx, [call("one"), call("two")])
-        task = asyncio.create_task(executor.execute(request))
+        task = asyncio.create_task(executor.plug(request))
         await entered.wait()
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
@@ -336,7 +336,7 @@ def test_recorder_start_errors_are_not_tool_timeout_or_rejection(runtime, error)
     executor.recorder = Recorder()
     request = submit(executor, ctx, [call("one"), call("two")])
     with pytest.raises(RuntimeError, match="记录失败") as failure:
-        asyncio.run(executor.execute(request))
+        asyncio.run(executor.plug(request))
     assert failure.value.__cause__ is error and calls == []
     assert state(executor, ctx, request)["results"] == []
 

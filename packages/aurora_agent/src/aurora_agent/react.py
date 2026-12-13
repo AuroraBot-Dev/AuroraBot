@@ -6,6 +6,7 @@ from typing import Literal, TypedDict, cast
 from uuid import uuid4
 
 from aurora_control import (
+    CallFrame,
     ExecutionPlug,
     ExecutionRequest,
     ExecutionSlot,
@@ -119,9 +120,21 @@ class ReActAgent:
             values = cast(dict, self.configuration.get(self.ctx))
             self.max_iterations = values.get("max_iterations")
 
+    def _check_ready(self) -> None:
+        if self._active:
+            raise AgentBusyError(f"ReActAgent 正在运行：{self.instance_id}")
+
     @property
     def plug(self) -> ExecutionPlug:
-        return ExecutionPlug(self.definition_id, self.execute, self.states, instance_id=self.instance_id)
+        return ExecutionPlug.from_function(
+            self.definition_id,
+            self.execute,
+            states=self.states,
+            ctx=self.ctx,
+            instance_id=self.instance_id,
+            use_frame=True,
+            check_ready=self._check_ready,
+        )
 
     @property
     def finish_requested(self) -> bool:
@@ -216,10 +229,9 @@ class ReActAgent:
                 return
 
     @declare_plug(EXECUTE)
-    async def execute(self, request: ExecutionRequest) -> None:
+    async def execute(self, frame: CallFrame) -> None:
         """串行执行一次激活；异常与取消传播，runtime 保留唯一终态及当前运行身份。"""
-        if self._active:
-            raise AgentBusyError(f"ReActAgent 正在运行：{self.instance_id}")
+        request = frame.request
         self._active = True
         self._finish_requested = False
         try:
@@ -251,6 +263,7 @@ class ReActAgent:
                 raise
             else:
                 self._update(request, status="completed")
+                frame.output = None
         finally:
             self._active = False
             self._finish_requested = False

@@ -41,7 +41,7 @@ async def execute_calls(assembly, ctx, calls):
     executor = assembly.defaults.tools
     request = ExecutionRequest("notes-arguments")
     executor.request_state.set(ctx, request, {"turn_id": "arguments", "calls": calls})
-    await executor.execute(request)
+    await executor.plug(request)
     return cast(dict, executor.output_state.get(ctx, request))["results"]
 
 

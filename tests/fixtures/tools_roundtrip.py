@@ -90,7 +90,7 @@ async def main() -> None:
         {"turn_id": "turn", "calls": [{"id": "call", "name": "add", "arguments": {"a": 2, "b": 3}}]},
     )
     try:
-        await executor.execute(request)
+        await executor.plug(request)
         result = cast(dict, executor.output_state.get(ctx, request))
         assert result["status"] == "completed"
         assert result["results"] == [{"call_id": "call", "name": "add", "status": "completed", "value": 5}]

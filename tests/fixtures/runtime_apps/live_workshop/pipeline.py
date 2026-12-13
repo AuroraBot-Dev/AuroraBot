@@ -100,7 +100,7 @@ async def create_inspector(*, registry, ctx, storage, instance_id, owner, resour
         request = frame.request
         try:
             parameters.set(ctx, request, frame.input["call"]["arguments"])
-            await pipeline.execute(request)
+            await pipeline.plug(request)
             frame.output = {
                 "count": counter.get(ctx, request),
                 "parity": parity.get(ctx, request),

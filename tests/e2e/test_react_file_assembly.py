@@ -351,7 +351,7 @@ def test_file_react_swaps_infer_and_expands_mcp_members_with_single_resource_own
             agent = host.graph.instances["react"].instance
             request = ExecutionRequest(name)
             agent.inbox.set(host.ctx, request, [{"id": name, "sequence": 1, "payload": "调用工具"}])
-            await host.run(agent.execute, request)
+            await host.run(agent.plug, request)
             defaults = host.graph.instances["defaults"].instance
             context = defaults.context_state.get(host.ctx, request)
             assert context["messages"][-1]["content"] == name

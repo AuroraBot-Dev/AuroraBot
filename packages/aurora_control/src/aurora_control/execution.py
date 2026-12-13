@@ -128,7 +128,7 @@ class ExecutionPlug:
     """实例执行插头；定义显式指定，实例默认生成 UUID，调用只传递执行身份。"""
 
     definition_id: Id
-    execute: Callable[[ExecutionRequest], Awaitable[None]]
+    execute: Callable[[ExecutionRequest], Awaitable[None]] | CallHandler
     states: Mapping[str, StateBinding] = field(default_factory=dict)
     schema: object | None = None
     instance_id: str = field(default_factory=lambda: uuid4().hex, kw_only=True)
@@ -146,11 +146,16 @@ class ExecutionPlug:
         ctx: Context,
         instance_id: str,
         use_frame: bool = False,
+        check_ready: Callable[[], None] | None = None,
+        states: Mapping[str, StateBinding] | None = None,
+        schema: object | None = None,
     ) -> "ExecutionPlug":
         """导出 @plug 函数或绑定方法。默认接收具名参数，use_frame 显式接收 CallFrame。"""
         return ExecutionPlug(
             definition_id,
-            CallHandler(ctx, target, use_frame),
+            CallHandler(ctx, target, use_frame, check_ready),
+            states=states or {},
+            schema=schema,
             instance_id=instance_id,
             port_id=plug_id(target),
         )
@@ -168,8 +173,20 @@ class ExecutionPlug:
         """用于展示的实例引用；定义与实例仍以独立字段参与寻址。"""
         return f"{self.definition_id}.{self.instance_id}"
 
-    async def __call__(self, request: ExecutionRequest) -> None:
-        await self.execute(request)
+    async def __call__(
+        self,
+        request: ExecutionRequest,
+        *,
+        source: HookConnection | None = None,
+        inputs: dict[str, object] | None = None,
+    ) -> object:
+        """直接激活和槽内调用共用帧管理，只有槽内调用携带来源连接。"""
+        if isinstance(self.execute, CallHandler):
+            frame = CallFrame(self.execute.ctx, request, self)
+            return await frame._invoke(self.execute, str(self.execute_id), source, inputs or {})
+        if inputs:
+            raise TypeError("仅函数插头可接收具名参数")
+        return await self.execute(request)
 
 
 @dataclass(frozen=True)
@@ -245,11 +262,7 @@ class ExecutionSlot:
 
     async def invoke(self, link: ExecutionLink, request: ExecutionRequest) -> None:
         """控制组件使用已经分配的执行身份，函数插头接收空参数，调用方不消费输出。"""
-        handler = link.plug.execute
-        if isinstance(handler, CallHandler):
-            await CallFrame(handler.ctx, request)._invoke(self.hooks, link.connection, {})
-            return
-        await self.hooks.invoke(link.connection, request)
+        await self.hooks.invoke(link.connection, request, source=link.connection)
 
     async def call(self, parent: ExecutionRequest, /, **inputs: object) -> object:
         """匿名调用唯一的函数插头，等待子调用结束后取回其独立结果。"""
@@ -262,8 +275,6 @@ class ExecutionSlot:
         """对本槽明确选中的连接创建子调用，支持工具目录等多目标槽。"""
         if self._links.get(link.connection) is not link:
             raise ValueError("目标连接不属于当前插槽")
-        handler = link.plug.execute
-        if not isinstance(handler, CallHandler):
+        if not link.plug.is_function:
             raise TypeError(f"插头 {link.plug.execute_id} 未声明函数调用契约")
-        frame = CallFrame(handler.ctx, parent.child())
-        return await frame._invoke(self.hooks, link.connection, inputs)
+        return await self.hooks.invoke(link.connection, parent.child(), source=link.connection, inputs=inputs)

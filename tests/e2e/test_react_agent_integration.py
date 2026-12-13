@@ -11,7 +11,7 @@ from aurora_agent.react import plugin as react_plugin
 from aurora_control import ExecutionPlug, ExecutionRequest, InstanceStateBinding, StateBinding, component_entries
 from aurora_core import Id, entry_from, plug
 from aurora_core.bootstrap import bootstrap
-from aurora_core.ctx import Context, StateKey
+from aurora_core.ctx import StateKey, install_context
 from aurora_core.discovery import register_plugins
 from aurora_core.hooks import HookConnections
 from aurora_core.lifecycle import STOP, Lifecycle, LifecycleComponent, install_lifecycle_slots
@@ -40,7 +40,7 @@ def assemble(data_dir, *, fail_tool=False, fail_model=False):
     register_plugins(registry, (react_plugin(), model_plugin()))
     install_lifecycle_slots(registry)
     registry.register(RegistryEntry(STATE, "state_key", StateKey(), "test"))
-    ctx = Context(registry)
+    ctx = install_context(registry)
     hooks = HookConnections(registry)
 
     def fixed(name):
@@ -171,7 +171,7 @@ def test_model_tool_guidance_and_reactivation_survive_host_restart(tmp_path):
 
         subscription = ctx.subscribe(steer, key=STATE, location=dict(output.address(request).location))
         try:
-            await host.run(agent.execute, request)
+            await host.run(agent.plug, request)
             assert len(client.requests) == 2 and injected == [True]
             assert {str(message["content"]) for message in client.requests[-1]["messages"]} >= {"5", "保留已有计算结果"}
             assert cast(ModelCallState, output.get(ctx, request))["text"] == "结果为 5"
@@ -196,7 +196,7 @@ def test_model_tool_guidance_and_reactivation_survive_host_restart(tmp_path):
             restored_agent.inbox.set(
                 restored_ctx, next_request, [initial, steering, {"sequence": 3, "id": "idle", "payload": "无需行动"}]
             )
-            await restored_host.run(restored_agent.execute, next_request)
+            await restored_host.run(restored_agent.plug, next_request)
             assert restored_agent.progress.get(restored_ctx, next_request) == 3
             assert cast(ModelCallState, restored_output.get(restored_ctx, next_request))["text"] == ""
             assert cast(dict, restored_agent.runtime.get(restored_ctx, next_request))["status"] == "completed"
@@ -218,7 +218,7 @@ def test_failure_closes_model_resources_and_persists_terminal_state(tmp_path, fa
         await host.start()
         try:
             with pytest.raises(ValueError if failure == "tool" else ModelError):
-                await host.run(agent.execute, request)
+                await host.run(agent.plug, request)
             assert cast(dict, agent.runtime.get(ctx, request))["status"] == "failed"
             if failure == "model":
                 assert cast(ModelCallState, output.get(ctx, request))["text"] == "保留部分推理"

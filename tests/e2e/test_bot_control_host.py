@@ -17,7 +17,7 @@ from aurora_control import (
     plugin,
 )
 from aurora_core.bootstrap import bootstrap
-from aurora_core.ctx import Context, StateKey
+from aurora_core.ctx import StateKey, install_context
 from aurora_core.discovery import register_plugins
 from aurora_core.hooks import HookConnections
 from aurora_core.ids import Id
@@ -40,7 +40,7 @@ def environment(root):
     register_plugins(registry, (plugin(),))
     registry.register(RegistryEntry(DATA, "state_key", StateKey(), "example"))
     install_lifecycle_slots(registry)
-    ctx = Context(registry)
+    ctx = install_context(registry)
     hooks = HookConnections(registry)
     storage = StorageService(root)
     store = storage.snapshot_store()
@@ -100,7 +100,7 @@ def test_composed_control_flow_restores_business_results_without_control_history
         root_slot.connect(make_plug(registry, "result", finish, {"result": result}))
         request = ExecutionRequest("composed")
         await host.start(configure=lambda: count.set(ctx, request, 0))
-        await host.run(Serial(ctx, root_slot).execute, request)
+        await host.run(Serial(ctx, root_slot).plug, request)
         assert result.get(ctx, request) == ["left", "right"]
         assert ctx.list(key=CONTROL_STATE) == ()
         await host.stop()
@@ -140,7 +140,7 @@ def test_host_stop_cancels_parallel_work_and_persists_last_writes(tmp_path):
         slot.connect(worker("second"))
         request = ExecutionRequest("cancelled")
         await host.start()
-        task = asyncio.create_task(host.run(Parallel(ctx, slot, concurrency=2).execute, request))
+        task = asyncio.create_task(host.run(Parallel(ctx, slot, concurrency=2).plug, request))
         await asyncio.wait_for(entered.wait(), 1)
         await host.stop()
         with pytest.raises(asyncio.CancelledError):

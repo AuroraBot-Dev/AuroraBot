@@ -21,7 +21,7 @@ from aurora_control import (
 )
 from aurora_core.admission import inspect_admissions
 from aurora_core.bootstrap import bootstrap
-from aurora_core.ctx import Context
+from aurora_core.ctx import install_context
 from aurora_core.discovery import register_plugins
 from aurora_core.hooks import HookConnections
 from aurora_core.ids import Id
@@ -31,7 +31,7 @@ from aurora_core.ids import Id
 def runtime():
     registry = bootstrap()
     register_plugins(registry, (plugin(), model_plugin()))
-    ctx = Context(registry)
+    ctx = install_context(registry)
     hooks = HookConnections(registry)
     yield registry, ctx, hooks
     hooks.close()
@@ -80,7 +80,7 @@ def test_auto_instances_share_definition_but_keep_targets_and_execution_ids(runt
     assert links[0].connection.handler_instance != links[1].connection.handler_instance
     assert registry.get(first.execute_id).provider == "third_party"
     request = ExecutionRequest("run")
-    asyncio.run(root.execute(request))
+    asyncio.run(root.plug(request))
     assert [label for label, _ in calls] == ["first", "second"]
     assert len({execution.execution_id for _, execution in calls}) == 2
     assert all(execution.parent_execution_id == request.execution_id for _, execution in calls)
@@ -93,7 +93,7 @@ def test_nested_controllers_use_their_own_ports(runtime):
     link = root.slot.connect(branch.plug)
     assert link.connection.slot == Id("org.aurora.control:handlers/control/serial/children")
     assert link.connection.handler == Id("org.aurora.control:handlers/control/branch/execute")
-    asyncio.run(root.execute(ExecutionRequest("run")))
+    asyncio.run(root.plug(ExecutionRequest("run")))
     assert ctx.list(key=CONTROL_STATE) == ()
 
 
@@ -151,7 +151,7 @@ def test_control_state_separates_definitions_with_same_local_instance_and_execut
             slot = ExecutionSlot(kind.definition_id, hooks, instance_id="root")
             slot.connect(ExecutionPlug(definition, execute))
             controller = Serial(ctx, slot) if kind is Serial else Parallel(ctx, slot, concurrency=1)
-            tasks.append(asyncio.create_task(controller.execute(request)))
+            tasks.append(asyncio.create_task(controller.plug(request)))
         await asyncio.wait_for(asyncio.gather(*(event.wait() for event in entered.values())), 1)
         addresses = ctx.list(key=CONTROL_STATE)
         assert {dict(address.location)["definition_id"] for address in addresses} == {

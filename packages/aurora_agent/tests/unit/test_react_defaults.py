@@ -170,7 +170,7 @@ def test_file_guidance_and_thinking_survive_tool_roundtrip_and_context_restore(f
     agent.inbox.set(
         ctx, request, [{"id": "input-1", "sequence": 1, "payload": {"kind": "model_input", "content": content}}]
     )
-    asyncio.run(agent.execute(request))
+    asyncio.run(agent.plug(request))
     assert calls_seen[0]["messages"][-1]["content"] == content
     assistant = next(item for item in calls_seen[1]["messages"] if item["role"] == "assistant")
     assert assistant["reasoning_content"] == "检查附件" and assistant["thinking_blocks"] == [signed]
@@ -196,7 +196,7 @@ def test_tools_and_failures_return_to_model_as_observations(factory, outcome):
 
     ctx, agent, defaults, client, calls, _, _ = factory(respond, behavior="fail" if outcome == "fail" else "success")
     request = ExecutionRequest("run")
-    asyncio.run(agent.execute(request))
+    asyncio.run(agent.plug(request))
     assert len(client.requests) == 2
     observation = json.loads(client.requests[-1]["messages"][-1]["content"])
     assert observation["status"] == ("completed" if outcome == "success" else "failed")
@@ -226,13 +226,13 @@ def test_guidance_during_stream_is_seen_without_discarding_tools(factory):
             agent.inbox.set(ctx, request, [initial, steer])
 
     ctx.subscribe(observe, key=STATE, location=dict(defaults.states["model_output"].address(request).location))
-    asyncio.run(agent.execute(request))
+    asyncio.run(agent.plug(request))
     context = cast(ReActContext, defaults.context_state.get(ctx, request))
     assert context["guidance_sequence"] == agent.progress.get(ctx, request) == 2
     assert len(calls) == 1 and len(client.requests) == 2
     assert [row["role"] for row in context["messages"]] == ["user", "assistant", "tool", "user"]
     assert json.loads(context["messages"][-1]["content"]) == steer["payload"]
-    asyncio.run(agent.execute(ExecutionRequest("again")))
+    asyncio.run(agent.plug(ExecutionRequest("again")))
     assert len(calls) == 1
     assert cast(ReActContext, defaults.context_state.get(ctx, request)) == context
 
@@ -243,8 +243,8 @@ def test_prepare_is_idempotent_when_context_was_saved_before_progress(factory):
     incoming = [{"id": "first", "sequence": 1, "payload": "保持安静"}]
     agent.inbox.set(ctx, request, incoming)
     agent.batch.set(ctx, request, incoming)
-    asyncio.run(defaults.build_prompt(request))
-    asyncio.run(agent.execute(request))
+    asyncio.run(defaults.execution_plugs()[BUILD_PROMPT_EXECUTE](request))
+    asyncio.run(agent.plug(request))
     context = cast(ReActContext, defaults.context_state.get(ctx, request))
     assert context["messages"] == [{"role": "user", "content": "保持安静"}]
     assert agent.progress.get(ctx, request) == 1
@@ -267,7 +267,7 @@ def test_context_view_refreshes_without_changing_history_or_tool_pairs(factory):
     ctx, agent, defaults, client, calls, _, _ = factory(respond, context_view=view)
     request = ExecutionRequest("run")
     agent.inbox.set(ctx, request, [{"id": "first", "sequence": 1, "payload": "执行计算"}])
-    asyncio.run(agent.execute(request))
+    asyncio.run(agent.plug(request))
     assert boundaries == ["run", "run"] and len(calls) == 1
     first, second = [item["messages"] for item in client.requests]
     assert first[1] == {"role": "user", "content": "初始观察"}
@@ -276,7 +276,7 @@ def test_context_view_refreshes_without_changing_history_or_tool_pairs(factory):
     assert second[-2]["tool_calls"][0]["id"] == second[-1]["tool_call_id"] == "one"
     history = defaults.context_state.get(ctx, request)["messages"]
     assert [message["content"] for message in history if message["role"] == "user"] == ["执行计算"]
-    asyncio.run(agent.execute(ExecutionRequest("again")))
+    asyncio.run(agent.plug(ExecutionRequest("again")))
     assert boundaries[-1] == "again" and len(calls) == 1
     assert sum(message["content"] == observations[-1] for message in client.requests[-1]["messages"]) == 1
 
@@ -294,9 +294,9 @@ def test_context_view_failure_retries_guidance_without_duplicate_history(factory
     request = ExecutionRequest("first")
     agent.inbox.set(ctx, request, [{"id": "guide", "sequence": 1, "payload": "继续"}])
     with pytest.raises(ValueError, match="视图不可用"):
-        asyncio.run(agent.execute(request))
+        asyncio.run(agent.plug(request))
     assert not client.requests and len(agent.pending(request)) == 1
-    asyncio.run(agent.execute(ExecutionRequest("retry")))
+    asyncio.run(agent.plug(ExecutionRequest("retry")))
     history = defaults.context_state.get(ctx, request)["messages"]
     assert history == [{"role": "user", "content": "继续"}]
     assert agent.progress.get(ctx, request) == 1
@@ -318,13 +318,13 @@ def test_cancelled_batch_is_observed_next_time_without_reexecution(factory):
     request = ExecutionRequest("first")
 
     async def scenario():
-        task = asyncio.create_task(agent.execute(request))
+        task = asyncio.create_task(agent.plug(request))
         await entered.wait()
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
             await task
         assert cast(ReActContext, defaults.context_state.get(ctx, request))["pending"] is not None
-        await agent.execute(ExecutionRequest("next"))
+        await agent.plug(ExecutionRequest("next"))
 
     asyncio.run(scenario())
     assert [call["id"] for call in calls] == ["one", "two"] and cleaned == ["two"]
@@ -360,7 +360,7 @@ def test_missing_results_are_not_replaced_by_stale_batch(factory):
             "results": [{"call_id": "one", "name": "compute", "status": "completed", "value": 999}],
         },
     )
-    asyncio.run(agent.execute(request))
+    asyncio.run(agent.plug(request))
     observation = json.loads(client.requests[-1]["messages"][-1]["content"])
     assert observation["error"]["code"] == "interrupted" and calls == []
 
@@ -370,6 +370,6 @@ def test_incomplete_model_response_cannot_be_treated_as_success(factory, finish_
     ctx, agent, defaults, _, calls, _, _ = factory(lambda _: FakeReply(("部分输出",), finish_reason=finish_reason))
     request = ExecutionRequest("run")
     with pytest.raises(ModelProtocolError):
-        asyncio.run(agent.execute(request))
+        asyncio.run(agent.plug(request))
     assert calls == [] and cast(dict, agent.runtime.get(ctx, request))["status"] == "failed"
     assert defaults.context_state.get(ctx, request)["exchange_ends"] == []

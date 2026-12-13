@@ -10,6 +10,7 @@ from typing import Literal, Protocol, cast
 from uuid import uuid4
 
 from aurora_control import (
+    CallFrame,
     ExecutionLink,
     ExecutionPlug,
     ExecutionRequest,
@@ -271,9 +272,21 @@ class ToolExecutor:
         if self.configuration is not None:
             self.timeout = cast(dict, self.configuration.get(self.ctx))["timeout"]
 
+    def _check_ready(self) -> None:
+        if self._active:
+            raise RuntimeError("工具执行器正在运行")
+
     @property
     def plug(self) -> ExecutionPlug:
-        return ExecutionPlug(self.definition_id, self.execute, self.states, instance_id=self.instance_id)
+        return ExecutionPlug.from_function(
+            self.definition_id,
+            self.execute,
+            states=self.states,
+            ctx=self.ctx,
+            instance_id=self.instance_id,
+            use_frame=True,
+            check_ready=self._check_ready,
+        )
 
     def connect(self, identity: Id, plug: ExecutionPlug) -> ExecutionLink:
         """选择登记工具并绑定实例；模型名称在同一执行器内唯一。"""
@@ -349,10 +362,9 @@ class ToolExecutor:
             return failure(call, "rejected", str(error))
 
     @declare_plug(EXECUTE)
-    async def execute(self, request: ExecutionRequest) -> None:
-        if self._active:
-            raise RuntimeError("工具执行器正在运行")
-        batch = read_request(self.request_state.get(self.ctx, request))
+    async def execute(self, frame: CallFrame) -> None:
+        request = frame.request
+        batch = read_request(frame.input or self.request_state.get(self.ctx, request))
         self._active = True
         results: list[ToolResult] = []
 
@@ -387,6 +399,7 @@ class ToolExecutor:
                 async with asyncio.timeout(self.timeout):
                     await self._hooks(self.after, request)
             write("completed")
+            frame.output = results
         except asyncio.CancelledError:
             for call in batch["calls"][len(results) :]:
                 results.append(failure(call, "not_executed", "本次取消前尚未执行"))
