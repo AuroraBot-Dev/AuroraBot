@@ -28,6 +28,7 @@
 
 - [插件清单](reference/plugin-manifest.md)：声明区域、组件角色与真实示例。
 - [装配文件](reference/assembly-file.md)：版本 2 字段、绑定和连接。
+- [配置模板与表单](reference/configuration-forms.md)：从插件模板提供配置标题、字段说明和控件提示。
 - [公共 ID 查询](reference/public-ids.md)：身份规则、静态目录与运行定义；完整条目从清单查询。
 - [开发与验证](development/workflow.md)：检查、生成、分发和发布。
 - [维护文档站](development/docsite.md)：VitePress 构建、内容边界和复用来源。

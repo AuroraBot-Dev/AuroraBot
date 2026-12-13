@@ -321,16 +321,17 @@ describe('浏览器工作台页面交互', () => {
     expect(clients.every((item) => item.sent.length === 0)).toBe(true);
   });
 
-  it('按宿主配置 ID 编辑已有字段，保留注释和未知字段，冲突不重试', async () => {
+  it('按插件提供的表单编辑已有字段，保留注释和未知字段，冲突不重试', async () => {
     const client = await connect();
     const file = {
-      id: 'org.aurora.agent:configs/react_defaults',
+      id: 'test.sky:configs/instructions',
       path: 'custom/prompts.toml',
-      state: 'org.aurora.agent:state/defaults',
+      state: 'test.sky:state/instructions',
+      ui: { group: 'context', named_tables: false, fields: { prompt: { widget: 'textarea' } } },
     };
     const plugin = { id: 'test.sky:configs/extra', path: 'other/prompts.toml', state: 'test.sky:state/extra' };
     const revision = 'b'.repeat(64);
-    const content = '# 提示词\r\nsystem_prompt = "原文" # 保留\r\n[custom]\r\nsystem_prompt = "保持原样"\r\n';
+    const content = '# 提示词\r\nprompt = "原文" # 保留\r\n[custom]\r\nprompt = "保持原样"\r\n';
     const save = vi.fn().mockRejectedValue(new RemoteError('configuration_conflict', '配置变化', 409));
     client.configuration = {
       list: async () => [file, plugin],
@@ -344,7 +345,7 @@ describe('浏览器工作台页面交互', () => {
     await settle();
     expect(element('.toml').textContent).toContain('保持原样');
     expect(document.querySelector('.settings-content textarea')).toBeNull();
-    input('.settings-nav input', 'system_prompt');
+    input('.settings-nav input', 'prompt');
     await nextTick();
     element('.settings-nav input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     await settle();
