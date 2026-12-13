@@ -34,8 +34,9 @@
 
 ## 后续设计题
 
-1. 对照[清单](../reference/plugin-manifest.md)和真实调用，补足调用时机、入口职责和资源说明。检验能否仅靠公开信息理解一次跨插件调用。
+1. [清单](../reference/plugin-manifest.md)已提供端口说明和具名角色说明。可用 `plugin show` 查看单个插件，再用 `assembly plan` 对照具体调用。后续考虑如何在装配编辑器里双向查找端点。
 2. 用同一实例的多条连接、多个实例共享状态和多个预设复用能力验证接线简写。局部符号、具名地址、片段组合和 Python 参与装配都只是候选。任何简写都应能追溯到明确的实例、完整 ID 和原始声明。尚未决定升级装配版本或引入新的表达语言。
 3. 用两个 Agent 共享模型但独立设置提示词的例子研究实例级配置绑定。先明确配置归属、共享与隔离，再决定是否需要新增语法。
+4. 评估将产品入口收敛到 `default` 与 `simple`。当前发行目录按能力组合提供七份装配，`aurora bot` 首次初始化使用 `bot`，现有 `default` 提供基础对话。需要明确两份预设分别启用哪些能力、其他组合如何复用与回归，以及怎样保留已有用户装配。
 
 相关依据见 [ADR-002](../decisions/002-metadata-source.md)、[ADR-003](../decisions/003-explicit-assembly.md) 和 [ADR-004](../decisions/004-configuration-state.md)。

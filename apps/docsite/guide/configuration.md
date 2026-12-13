@@ -57,8 +57,11 @@ TUI 可编辑后端明确开放的业务 TOML，详见[界面指南](./clients.m
 
 ```sh
 uv run --locked aurora plugin list
+uv run --locked aurora plugin show aurora_agent.react
 uv run --locked aurora plugin show aurora_agent.react --format json
 ```
+
+默认输出按组件列出发起调用的槽、被调用的插头、提供和借用的资源以及状态角色。需要完整契约时加 `--format json`。
 
 检查数据目录选择的装配文件：
 
@@ -67,7 +70,7 @@ uv run --locked aurora --data-dir build/onboarding assembly plan --format json
 uv run --locked aurora --data-dir build/onboarding assembly plan --format mermaid
 ```
 
-计划查询不启动模型、工具或后台来源。输出包含实例、状态地址、资源引用、连接与生命周期依赖；工具集合保留待展开规则。缺少所选插件的安装目录时会报错。
+计划查询不启动模型、工具或后台来源。输出包含实例、状态地址、资源引用、连接与生命周期依赖。文本和 Mermaid 的调用箭头从发起调用的槽指向被调用的插头，工具集合先显示待展开的成员。缺少所选插件的安装目录时会报错。
 
 需要查看启动后实际展开的工具成员和连接时，在后端停止后执行：
 
