@@ -45,6 +45,27 @@ states.model_output = "model_output"
 
 现有内联地址可继续使用。迁移时把相同的地址提取到表中，逐个替换需要共享的角色即可。`assembly plan --format json` 展示展开后的完整地址，可用于核对迁移。初始化也按展开后的计划比较，等价的写法不会生成候选。使用具名地址前需要更新宿主，旧版宿主无法读取该字段。
 
+## 实例级配置绑定
+
+两个 Agent 可以共用聊天模型，同时分别指定默认阶段的提示词。下面只列出配置角色，其他角色与调用连接仍由完整装配提供。
+
+```toml
+[instances.alice_defaults]
+states.config = { key = "org.aurora.agent:state/react_defaults/config", scope = "instance", location = { config = "alice" } }
+
+[instances.bob_defaults]
+states.config = { key = "org.aurora.agent:state/react_defaults/config", scope = "instance", location = { config = "bob" } }
+```
+
+配置服务读取全局配置，并按实际绑定的地址加载以下文件。
+
+- `config/instances/alice/org.aurora.agent/react_defaults.toml`
+- `config/instances/bob/org.aurora.agent/react_defaults.toml`
+
+每个文件从同一份发行模板独立初始化，只补缺失文件。具名文件使用自己的全部参数，不逐字段继承全局文件。要共享配置，两个角色可以引用同一个具名状态地址。省略 location 时使用全局文件。实例组名与 Agent 实例名没有隐式关联。
+
+只有登记为配置的状态、`scope = "instance"` 且 location 仅含 `config` 时才会加载分组文件。组名为单个公共 ID 路径段，例如 `writer_1`。宿主只传递装配已引用的地址，未被使用的具名地址或磁盘目录不会触发加载。关联校验读取同组配置，其他声明沿用全局值。所有配置仍在 config 阶段一次性注入非持久状态。
+
 ## 连接示例
 
 两份预设都使用下面的推理接线。每个端点由实例名和完整公共 ID 共同定位。

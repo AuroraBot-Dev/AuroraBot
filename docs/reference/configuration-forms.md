@@ -42,4 +42,6 @@ message = { title = "问候内容", widget = "textarea" }
 
 [配置模板](../../packages/aurora_config/src/aurora_config/templates.py)只在目标缺失时生成业务文件，移除发行模板保留的顶层 `__ui__` 表。已有用户文件不会改写，也不会从中读取界面定义。使用该表的插件需要支持此约定的配置服务，旧加载器会把整份模板当作业务数据。已有插件如果将该表名用于业务，升级前需先解决命名冲突。
 
+[实例级配置](assembly-file.md#实例级配置绑定)复用同一个模板，编辑接口的文件 ID 在原声明 ID 后追加 `/instances/<组名>`，例如 `org.aurora.agent:configs/react_defaults/instances/alice`。公共状态 ID 保持不变。列表用文件路径和标题中的组名区分各份文件，读取和保存均使用列表返回的文件 ID。所有文件仍共享一个修订号。
+
 后端启用 `--edit-config` 后，配置列表按配置 ID 返回可选的 `ui`。读取与保存仍使用用户原文和修订号。Panel 只替换实际修改的标量，其他内容保持原样。缺少描述的旧后端仍可在 Panel 中预览原文。TUI 显示配置标题和相对路径，继续编辑原始 TOML。保存时检查跨文件关联及并发修改，重启后生效。

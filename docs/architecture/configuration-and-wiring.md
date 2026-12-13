@@ -38,6 +38,12 @@
 
 首轮实现见[配置模板与表单](../reference/configuration-forms.md)。Panel 按模板映射已有标量和具名表，按原文局部修改，保留未知字段和注释，继续使用全配置集修订检查和重启生效的约定。模板中的展示信息不注入 ctx，也不交给用户维护。后续再处理未填写的可选项、数组和重复表的增删、选择项与更多客户端控件。例如 ReAct 未设置迭代上限有独立语义，表单不能自行补一个数字。
 
+## 实例级配置
+
+[双 Agent 回归](../../tests/e2e/test_product_presets.py)让两个运行所有者各自持有上下文与工作状态。两条模型调用链借用同一个 `chat` 资源，两个默认阶段组件分别从 `location = { config = "alice" }` 和 `location = { config = "bob" }` 读取系统提示词。配置名由装配者选择，可以独立于实例名。多个消费者引用同一配置地址时就共享同一份文件。
+
+现有状态绑定足以表达这层关系。宿主提供装配中实际引用的固定地址集合，配置服务只为已登记的配置状态解析[分组文件](../reference/assembly-file.md#实例级配置绑定)。模板、编辑和校验复用同一份配置声明。此组合验证了顺序调用，当前 LiteLLM 客户端不支持多个同时在途的请求。
+
 ## 两份产品预设
 
 [`simple`](../../packages/aurora_bot/src/aurora_bot/presets/simple.toml) 提供基础对话和空工具集合。[`default`](../../packages/aurora_bot/src/aurora_bot/presets/default.toml) 是 `aurora bot` 首次启动的完整装配，接入 MCP 工具、世界事件、视图、主动引导和 API。安装助手使用自己的独立装配。长期记忆、压缩与决策等组合见[集成夹具](../../tests/fixtures/full.toml)。
@@ -48,6 +54,5 @@
 
 1. [清单](../reference/plugin-manifest.md)已提供端口说明和具名角色说明。可用 `plugin show` 查看单个插件，再用 `assembly plan` 对照具体调用。后续考虑如何在装配编辑器里双向查找端点。
 2. 用同一槽的多条连接和跨预设复用能力验证进一步简写的价值。片段组合和 Python 参与装配仍是候选。任何简写都应能追溯到明确的实例、完整 ID 和原始声明。尚未决定升级装配版本或引入新的表达语言。
-3. 用两个 Agent 共享模型但独立设置提示词的例子研究实例级配置绑定。先明确配置归属、共享与隔离，再决定是否需要新增语法。
 
 相关依据见 [ADR-002](../decisions/002-metadata-source.md)、[ADR-003](../decisions/003-explicit-assembly.md) 和 [ADR-004](../decisions/004-configuration-state.md)。

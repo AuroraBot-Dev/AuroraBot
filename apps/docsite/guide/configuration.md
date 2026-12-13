@@ -51,6 +51,17 @@ uv run --locked aurora --data-dir build/simple org.aurora.bot:commands/run/submi
 
 TUI 可编辑后端明确开放的业务 TOML，详见[界面指南](./clients.md#编辑配置)。完整装配、环境文件和数据目录仍在本机管理。跨基线升级前保留备份，并按对应版本说明建立配置。
 
+## 为不同 Agent 配置提示词
+
+为每个 Agent 的默认阶段组件绑定独立的配置地址。例如 Alice 使用以下字段。
+
+```toml
+[instances.alice_defaults]
+states.config = { key = "org.aurora.agent:state/react_defaults/config", scope = "instance", location = { config = "alice" } }
+```
+
+启动时会补齐 `config/instances/alice/org.aurora.agent/react_defaults.toml`。在这个文件里设置 `system_prompt`，重启后生效。Bob 使用 `config = "bob"` 时会得到独立文件。两者都用 `config = "alice"` 时共享配置。未指定分组的实例继续使用全局文件。
+
 ## 查看插件与装配关系
 
 查看当前环境已安装的插件及其能力说明：
