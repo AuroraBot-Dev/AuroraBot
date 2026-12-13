@@ -188,8 +188,7 @@ export class Workbench {
         if (group && (group.status !== 'pending' || queried.has(group.id))) continue;
         if (group) queried.add(group.id);
         try {
-          const { text: _text, ...query } = message.request;
-          const result = await this.client.conversation.query(query);
+          const result = await this.client.conversation.query(message.request);
           if (this.stopped || epoch !== this.epoch) return;
           message.receipt = result;
           message.status = 'accepted';
