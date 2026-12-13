@@ -16,10 +16,11 @@ import pytest
 import tomli_w
 from aurora_bot.operations import RUN_CONTROL, RunOperations
 from aurora_bot.preset import initialize
+from aurora_control import ExecutionRequest, Serial
 from aurora_core import Id
 from aurora_core.bootstrap import bootstrap
 from aurora_core.discovery import load_plugins, register_plugins
-from aurora_core.lifecycle import STOP, Lifecycle, install_lifecycle_slots
+from aurora_core.lifecycle import Lifecycle, install_lifecycle_slots
 from aurora_core.persistence import ContextPersistence
 from aurora_core.registry import RegistryEntry
 from aurora_host import AssemblyPlan, Host
@@ -97,7 +98,6 @@ def setup(root, declarations, mode, monkeypatch, events):
     # 只观察来源和工具共享客户端的行为，事件不触发第二轮对话。
     host_config["plugins"].remove("aurora_bot.cadence")
     del host_config["instances"]["cadence"]
-    host_config["instances"]["sources"]["depends_on"].remove("cadence")
     host_config["connections"] = [edge for edge in host_config["connections"] if edge["plug"]["instance"] != "cadence"]
     host_config["instances"]["chat"]["options"]["profile"] = "test"
     registry = bootstrap()
@@ -235,8 +235,10 @@ def test_shared_product_closes_consumers_before_clients_and_snapshot(tmp_path, m
                     )
                 )
                 if mode == "source_stop":
-                    for connection in hooks.for_slot(STOP, "sources"):
-                        await hooks.invoke(connection)
+                    (source_stop,) = (
+                        c for c in hooks.for_slot(Serial.children_id, "shutdown") if c.handler_instance == "sources"
+                    )
+                    await hooks.invoke(source_stop, ExecutionRequest("source-stop"), source=source_stop)
                     assert cast(
                         dict,
                         ctx.get(CLIENT_STATUS, location={"owner": "mcp_clients", "connection_id": "server0"}),
@@ -341,7 +343,12 @@ def test_shared_product_closes_consumers_before_clients_and_snapshot(tmp_path, m
 def test_partial_product_startup_closes_prepared_shared_resources(tmp_path, monkeypatch, transport, mode):
     async def scenario():
         events = []
-        clean, close_tool = MCPClients.clean, MCPTool.close
+        stop, clean, close_tool = MCPClients.stop, MCPClients.clean, MCPTool.close
+
+        @wraps(stop)
+        async def observed_stop(self):
+            await stop(self)
+            events.append("clients.stopped")
 
         @wraps(clean)
         async def observed_clean(self):
@@ -352,6 +359,7 @@ def test_partial_product_startup_closes_prepared_shared_resources(tmp_path, monk
             await close_tool(self)
             events.append("tool.closed")
 
+        monkeypatch.setattr(MCPClients, "stop", observed_stop)
         monkeypatch.setattr(MCPClients, "clean", observed_clean)
         monkeypatch.setattr(MCPTool, "close", observed_tool_close)
         async with services(tmp_path, transport) as (declarations, processes):
@@ -364,6 +372,7 @@ def test_partial_product_startup_closes_prepared_shared_resources(tmp_path, monk
             with pytest.raises(expected[0], match=expected[1]):
                 await host.start()
             assert host.state == "stopped" and events[-1] == "snapshot"
+            assert events.index("clients.stopped") < events.index("clients.closed")
             assert operations.instances == () and all(model.closed and not model.requests for model in models)
             for name, declaration in declarations.items():
                 assert not (tmp_path / name / "calls").exists()

@@ -163,7 +163,7 @@ class FixtureHost(Host):
             resources["evidence"] = ref("actions", "evidence")
             tools.append({"id": str(READ_ACTION), "config": {}})
             instances["tools"]["resources"] = {"recorder": ref("actions", "evidence")}
-            instances["tools"]["depends_on"].append("actions")
+            instances["preparation"]["depends_on"] = ["actions"]
         if enabled("self_control"):
             from aurora_bot.self_control import SELF_TOOLS
 
