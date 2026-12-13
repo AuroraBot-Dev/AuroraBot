@@ -5,6 +5,7 @@ from aurora_core.components import ComponentFactory, bind_by_name
 
 from .compaction import HistoryCompactor
 from .input_budget import ModelInputBudget
+from .parameters import DEFAULT_COMPACTION_TIMEOUT, DEFAULT_INPUT_CHARS, DEFAULT_SUMMARY_CHARS
 from .plugins.defaults._meta import BUDGET_CONFIGURE, COMPACTION_CONFIGURE
 
 
@@ -12,7 +13,7 @@ class BudgetResource(ModelInputBudget):
     def __init__(self, *, ctx, states, options):
         if "config" in states and options:
             raise ValueError("参数须选择配置状态或显式 options")
-        super().__init__(options.get("max_chars", 128000))
+        super().__init__(options.get("max_chars", DEFAULT_INPUT_CHARS))
         self.ctx, self.states = ctx, states
 
     @plug(BUDGET_CONFIGURE)
@@ -21,12 +22,14 @@ class BudgetResource(ModelInputBudget):
             self.max_chars = self.states["config"].get(self.ctx)["max_chars"]
 
 
-class CompactionResource(HistoryCompactor):
+class CompactionResource:
+    """装配时导出稳定的压缩入口，预算配置就绪后创建压缩器。"""
+
     def __init__(self, *, ctx, states, options):
         if "config" in states and options:
             raise ValueError("参数须选择配置状态或显式 options")
         self.ctx, self.states, self.options = ctx, states, options
-        self.recorder = None
+        self._compactor: HistoryCompactor
 
     def bind(self, *, chat, budget, recorder=None):
         self.client, self.budget, self.recorder = chat, budget, recorder
@@ -34,13 +37,16 @@ class CompactionResource(HistoryCompactor):
     @plug(COMPACTION_CONFIGURE)
     def configure(self):
         parameters = self.states["config"].get(self.ctx) if "config" in self.states else self.options
-        super().__init__(
+        self._compactor = HistoryCompactor(
             self.client,
             self.budget,
-            summary_chars=parameters.get("summary_chars", 6000),
-            timeout=parameters.get("timeout_seconds", 60),
+            summary_chars=parameters.get("summary_chars", DEFAULT_SUMMARY_CHARS),
+            timeout=parameters.get("timeout_seconds", DEFAULT_COMPACTION_TIMEOUT),
             recorder=self.recorder,
         )
+
+    async def apply(self, request, **history):
+        return await self._compactor.apply(request, **history)
 
 
 def factories():
