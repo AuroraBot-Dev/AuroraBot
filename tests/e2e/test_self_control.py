@@ -21,19 +21,18 @@ class Clock:
         self.waiters = []
         self.timing = CadenceTiming(lambda: self.now, self.sleep)
 
-    async def sleep(self, delay):
-        item = (self.now + delay, asyncio.Event())
+    def sleep(self, delay):
+        timer = asyncio.get_running_loop().create_future()
+        item = (self.now + delay, timer)
         self.waiters.append(item)
-        try:
-            await item[1].wait()
-        finally:
-            self.waiters.remove(item)
+        timer.add_done_callback(lambda _: self.waiters.remove(item))
+        return timer
 
     def advance(self, seconds):
         self.now += seconds
-        for due, event in self.waiters:
-            if due <= self.now:
-                event.set()
+        for due, timer in self.waiters:
+            if due <= self.now and not timer.done():
+                timer.set_result(None)
 
 
 def configured(root, *, clock=None):

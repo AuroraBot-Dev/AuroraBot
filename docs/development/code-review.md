@@ -94,7 +94,7 @@ await host.start(configure=lambda: seed(host, credential=True))
 
 ## 4. 把数据构造移出调度流程
 
-[主动决策 `_evaluate`](../../packages/aurora_bot/src/aurora_bot/cadence/forwarder.py#L339)原先把模型请求、引导内容和证据引用穿插在调度逻辑中。[数据构造函数](../../packages/aurora_bot/src/aurora_bot/cadence/inputs.py#L13)现在只依赖输入。沿主流程可以直接看到每次等待和状态写入的顺序。
+[主动决策 `_evaluate`](../../packages/aurora_bot/src/aurora_bot/cadence/forwarder.py#L330)原先把模型请求、引导内容和证据引用穿插在调度逻辑中。[数据构造函数](../../packages/aurora_bot/src/aurora_bot/cadence/inputs.py#L13)现在只依赖输入。沿主流程可以直接看到每次等待和状态写入的顺序。
 
 1. 收集事件并等待决策返回。
 2. 复查停止和暂停状态，仍在运行才记录已观察范围。

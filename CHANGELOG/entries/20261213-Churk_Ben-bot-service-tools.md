@@ -11,9 +11,11 @@
 
 ## 兼容性与迁移
 
-- 公共 ID、工具参数、实例资源归属及快照不变。直接组装工具可从登记的 `ToolSpec.factory` 取得工厂，工作笔记集成用例也改为使用公开登记入口。
+- 公共 ID、工具参数、实例资源归属及快照不变。直接使用 `work_notes._factory` 或 `self_control.create_tool` 的代码应改为从相应工具 ID 登记的 `ToolSpec.factory` 取得工厂，无需再传动作名。工作笔记集成用例已使用该入口。
 
 ## 验证
 
 - `uv run --locked pytest packages/aurora_bot/tests tests/e2e/test_work_notes_integration.py tests/e2e/test_action_evidence_integration.py tests/e2e/test_event_archive_integration.py tests/e2e/test_self_control.py tests/e2e/test_context_view_integration.py -q` 通过 169 项。
 - `uv run --locked python -` 比对 29 个插件的定义和 default、simple、full 夹具与 onboarding 的 69 个实例导出，摘要一致。
+- `uv run --locked aurora check` 通过，耗时 10.81 秒。`uv run --locked aurora check --full` 通过，耗时 55.52 秒，包含 1223 项 Python、134 项 Vitest 和 6 项原生终端测试。
+- `uv build tooling/aurora_meta_build --wheel --out-dir "$out/meta"`、`uv build --all-packages --wheel --find-links "$out/meta" --out-dir "$out/wheels"` 和 `uv run --locked python scripts/verify_wheels.py --wheels "$out/wheels" --python 3.12` 通过。`$out` 为独立构建目录，16 个 wheel 构建成功，12 组隔离安装及代表性运行和恢复通过。

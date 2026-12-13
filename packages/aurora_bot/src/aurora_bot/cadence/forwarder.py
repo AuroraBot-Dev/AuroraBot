@@ -18,6 +18,7 @@ from aurora_model.contract import ChoiceClient
 from aurora_model.usage import usage_scope
 from aurora_world import ENVIRONMENT, RECORDS, CursorError, WorldRecords
 
+from .._timing import wait_for_change_or_timer
 from ..context_view import BusinessContextView
 from ..plugins.cadence._meta import CLEAN, PREPARE, START, STOP
 from ..plugins.runtime._meta import AGENTS, MESSAGES, RUN, WORK
@@ -301,17 +302,7 @@ class Cadence:
                     continue
                 delay = self._rhythm.deadline - self._timing.monotonic()
                 if delay > 0:
-                    timer = asyncio.create_task(self._timing.sleep(delay))
-                    changed = asyncio.create_task(self._changed.wait())
-                    try:
-                        await asyncio.wait((timer, changed), return_when=asyncio.FIRST_COMPLETED)
-                        if timer.done():
-                            await timer
-                    finally:
-                        for task in (timer, changed):
-                            if not task.done():
-                                task.cancel()
-                        await asyncio.gather(timer, changed, return_exceptions=True)
+                    await wait_for_change_or_timer(self._changed, self._timing.sleep(delay))
                     continue
                 self._rhythm.begin(self._timing.monotonic())
                 await self._evaluate()

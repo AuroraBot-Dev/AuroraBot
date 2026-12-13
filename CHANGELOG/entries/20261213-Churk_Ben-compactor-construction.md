@@ -16,3 +16,4 @@
 
 - `uv run --locked pytest packages/aurora_agent/tests/unit/test_compaction.py tests/e2e/test_input_budget_integration.py tests/e2e/test_memory_plugin.py tests/contract/test_plugin_metadata.py -q` 通过 26 项。
 - `uv run --locked python -` 分别检查显式参数和配置绑定。提前取得的调用入口在配置完成后可正常使用，摘要预算与最终输入上限的关联检查仍然生效。
+- `uv run --locked aurora check` 通过，耗时 10.81 秒。`uv run --locked aurora check --full` 通过，耗时 55.52 秒，包含 1223 项 Python、134 项 Vitest 和 6 项原生终端测试。

@@ -20,6 +20,7 @@ from aurora_core.ctx import Context, StateKey
 from aurora_tools.execution import ToolExecutionError, ToolSpec
 
 from ._service_tool import ServiceTool
+from ._timing import wait_for_change_or_timer
 from .plugins.self_control._meta import (
     AUTONOMY,
     CANCEL,
@@ -228,20 +229,6 @@ class SelfControl:
             },
         }
 
-    async def _wait(self, delay: float | None) -> None:
-        if delay is None:
-            await self._changed.wait()
-            return
-        tasks = [asyncio.create_task(self.sleep(min(delay, 60))), asyncio.create_task(self._changed.wait())]
-        try:
-            done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
-            for task in done:
-                task.result()
-        finally:
-            for task in tasks:
-                task.cancel()
-            await asyncio.gather(*tasks, return_exceptions=True)
-
     async def _deliver(self, item: dict) -> None:
         pending = self._replace(item, status="pending")
         try:
@@ -259,7 +246,7 @@ class SelfControl:
             self._replace(pending, status="scheduled")
             current = self.runtime.current
             if current is None:
-                await self._wait(1)
+                await wait_for_change_or_timer(self._changed, self.sleep(1))
             else:
                 await current.wait()
             return
@@ -290,7 +277,7 @@ class SelfControl:
                     key=lambda item: (item["due_at"], item["wake_id"]),
                 )
                 if state["paused"] or state["error"] is not None or not scheduled:
-                    await self._wait(None)
+                    await self._changed.wait()
                     continue
                 item = scheduled[0]
                 now = self.now()
@@ -300,7 +287,7 @@ class SelfControl:
                     await self._deliver(item)
                     await asyncio.sleep(0)
                 else:
-                    await self._wait(item["due_at"] - now)
+                    await wait_for_change_or_timer(self._changed, self.sleep(min(item["due_at"] - now, 60)))
         except asyncio.CancelledError:
             return
         except Exception as error:  # noqa: BLE001 - 后台错误转为持久诊断，不启动自动重试。
