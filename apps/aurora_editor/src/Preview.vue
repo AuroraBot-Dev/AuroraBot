@@ -18,7 +18,8 @@ async function preview() {
   pending.value = true;
   dialog.value?.showModal();
   try {
-    text.value = (await w.preview()).toml;
+    const result = await w.preview();
+    text.value = result.toml;
   } catch (error_) {
     error.value = String(error_);
   } finally {

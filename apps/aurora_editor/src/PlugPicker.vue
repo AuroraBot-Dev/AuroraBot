@@ -20,8 +20,30 @@ const nextPriority = computed(() => (calls.value.at(-1)?.priority ?? -10) + 10);
 const priority = ref(existing?.priority ?? nextPriority.value);
 const label = computed(() => (existing ? '修改接线' : '接入插头'));
 
+// 串行组件无条件调用全部子项。只沿连续的串行入口检查必然递归的路径。
+const ancestors = computed(() => {
+  const visited = new Set<string>();
+  const pending = w.source ? [w.source] : [];
+  while (pending.length > 0) {
+    const name = pending.pop();
+    if (!name) continue;
+    const spec = w.index.instances.get(name);
+    if (visited.has(name) || spec?.plugin !== 'aurora_control' || spec.component !== 'serial') continue;
+    visited.add(name);
+    for (const g of w.index.groups) {
+      if (
+        g.kind === 'call' &&
+        g.from &&
+        !w.snapshot?.lifecycle.includes(g.from.port) &&
+        g.targets.some((t) => t.to.name === name)
+      )
+        pending.push(g.from.name);
+    }
+  }
+  return visited;
+});
 function conflict(plug: Endpoint) {
-  if (w.source && owner.value === plug.instance) return '不能直接调用自身';
+  if (ancestors.value.has(plug.instance)) return '会形成串行循环';
   if (
     calls.value.some(
       (c, i) => i !== props.index && c.plug.instance === plug.instance && (w.source || c.plug.id === plug.id),
@@ -33,6 +55,9 @@ function conflict(plug: Endpoint) {
 
 const choices = computed(() => {
   const query = search.value.trim().toLowerCase();
+  const original = w.snapshot?.plan?.connections.filter(
+    ({ slot }) => slot.instance === owner.value && slot.id === props.slotId,
+  );
   return [...w.index.instances]
     .flatMap(([instance, spec]) =>
       spec.plugs.flatMap((id) => {
@@ -42,10 +67,17 @@ const choices = computed(() => {
         const summary = definition?.summary ?? '';
         if (!`${instance} ${spec.plugin} ${id} ${summary}`.toLowerCase().includes(query)) return [];
         const plug = { instance, id };
-        return [{ plug, summary, reason: conflict(plug) }];
+        const reason = conflict(plug);
+        const prior = original?.some((c) => c.plug.id === id && c.plug.instance === instance);
+        const current = existing?.plug.id === id && existing.plug.instance === instance;
+        let rank = 2;
+        if (reason) rank = 3;
+        else if (current) rank = 0;
+        else if (prior) rank = 1;
+        return [{ plug, summary, reason, rank }];
       }),
     )
-    .sort((a, b) => Number(!!a.reason) - Number(!!b.reason));
+    .toSorted((a, b) => a.rank - b.rank);
 });
 function save() {
   const plug = chosen.value;

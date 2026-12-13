@@ -32,9 +32,7 @@ function add() {
   picker.value = { owner };
 }
 function position(target: Target) {
-  return w
-    .callsFor(target.owner, props.slotId)
-    .findIndex(({ plug }) => plug.instance === target.to.name && plug.id === target.to.port);
+  return props.targets.filter((row) => row.owner === target.owner && row.to.side === 'plug').indexOf(target);
 }
 function remove(target: Target) {
   const calls = w.callsFor(target.owner, props.slotId);
@@ -50,7 +48,7 @@ function move(target: Target, dest: number) {
   w.wire(
     target.owner,
     props.slotId,
-    reordered.map(({ plug }, i) => ({ plug, priority: calls[i]!.priority })),
+    reordered.map(({ plug, priority }, i) => ({ plug, priority: calls[i]?.priority ?? priority })),
   );
 }
 function start(event: DragEvent, target: Target) {

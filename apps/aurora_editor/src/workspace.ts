@@ -74,7 +74,7 @@ export const useWorkspace = defineStore('workspace', () => {
   function wire(name: string, role: string, calls: Call[]) {
     const value = calls.toSorted((a, b) => a.priority - b.priority);
     draft.edit({ kind: 'calls', name, role, value });
-    dock.value = problems.value.length ? 'problems' : 'changes';
+    dock.value = problems.value.length > 0 ? 'problems' : 'changes';
   }
   const focus = ref('');
   const all = ref(false);

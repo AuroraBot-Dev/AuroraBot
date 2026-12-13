@@ -38,7 +38,7 @@ const rows = computed(() => {
         (lifecycle || g.from.name === w.source),
     );
     const attached = groups.flatMap((g) =>
-      g.targets.map(({ to, priority }) => ({ to, priority, owner: g.from!.name })),
+      g.targets.map(({ to, priority }) => ({ to, priority, owner: g.from?.name ?? '' })),
     );
     const targets = lifecycle ? attached : attached.toSorted((a, b) => (a.priority ?? 0) - (b.priority ?? 0));
     const names = targets.map((t) => t.to.name);
@@ -78,7 +78,7 @@ function arrange() {
   }
   void nextTick(() => requestAnimationFrame(() => flow.fitView(framing.value)));
 }
-watch([rows, () => w.slot], arrange, { immediate: true });
+watch([() => w.source, () => w.slot, () => rows.value.length, listHeight], arrange, { immediate: true });
 function toggle(id: string) {
   w.slot = w.slot === id ? '' : id;
 }

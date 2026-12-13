@@ -80,7 +80,7 @@ export function callsAt(plan: Plan, name: string, role: string): Call[] {
   return plan.connections
     .filter(({ slot }) => slot.instance === name && slot.id === role)
     .map(({ plug, priority }) => ({ plug: { instance: plug.instance, id: plug.id }, priority }))
-    .sort((a, b) => a.priority - b.priority);
+    .toSorted((a, b) => a.priority - b.priority);
 }
 
 export interface Plan {
