@@ -61,7 +61,8 @@ def _accept_execution(entry: RegistryEntry) -> str | None:
     plug = entry.target
     if not isinstance(plug, ExecutionPlug):
         return "需要绑定执行插头实例"
-    if entry.interface != plug.definition_id or entry.id != plug.execute_id:
+    definition = entry.id if entry.interface is None and plug.is_function else entry.interface
+    if definition != plug.definition_id or entry.id != plug.execute_id:
         return "执行插头与登记的组件定义不符"
     return None
 
@@ -125,7 +126,7 @@ class InstanceStateBinding(StateBinding):
 
 @dataclass(frozen=True)
 class ExecutionPlug:
-    """实例执行插头；定义显式指定，实例默认生成 UUID，调用只传递执行身份。"""
+    """实例执行插头。函数插头按执行身份隔离输入和返回值。"""
 
     definition_id: Id
     execute: Callable[[ExecutionRequest], Awaitable[None]] | CallHandler

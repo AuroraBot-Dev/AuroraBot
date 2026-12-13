@@ -7,10 +7,12 @@ from dataclasses import dataclass, field
 from importlib.resources import files
 from pathlib import Path
 from typing import Any, cast
+from uuid import uuid4
 
 from aurora_config.schema import ConfigSchema
 from aurora_config.templates import read_toml
-from aurora_control import ExecutionPlug, ExecutionSlot, InstanceStateBinding, StateBinding
+from aurora_control import ExecutionPlug, ExecutionRequest, ExecutionSlot, InstanceStateBinding, StateBinding
+from aurora_control.calls import CallHandler
 from aurora_core.components import ComponentInstance, InstanceExport
 from aurora_core.ctx import Context, StateAddress
 from aurora_core.discovery import Plugin
@@ -187,8 +189,9 @@ class AssemblyPlan:
             instances[name].bind(resources)
 
         hooks: HookConnections = services["hooks"]
+        lifecycle_id = f"lifecycle-{uuid4().hex}"
         for connection in self.connections:
-            connections.append(_connect(instances, hooks, connection))
+            connections.append(_connect(instances, hooks, services["ctx"], lifecycle_id, connection))
 
         bindings = {
             name: {key: spec[key] for key in ("plugin", "component", "states", "resources")}
@@ -224,18 +227,38 @@ def _resolve_resources(
 
 
 def _connect(
-    instances: Mapping[str, ComponentInstance], hooks: HookConnections, connection: Mapping[str, Any]
+    instances: Mapping[str, ComponentInstance],
+    hooks: HookConnections,
+    ctx: Context,
+    lifecycle_id: str,
+    connection: Mapping[str, Any],
 ) -> HookConnection:
     plug_ref, slot_ref = connection["plug"], connection["slot"]
     plug_id, slot_id = Id(plug_ref["id"]), Id(slot_ref["id"])
     target = instances[plug_ref["instance"]].exports.plugs[plug_id]
     owner = instances[slot_ref["instance"]]
     priority = connection["priority"]
-    if slot_id not in (CONFIG, PREPARE, START, STOP, CLEAN):
-        slot = owner.exports.slots[slot_id]
+    lifecycle = slot_id in (CONFIG, PREPARE, START, STOP, CLEAN)
+    slot = None if lifecycle else owner.exports.slots[slot_id]
+    if lifecycle or isinstance(slot, ExecutionSlot):
+        if isinstance(target, ExecutionPlug):
+            port = target
+        else:
+            interface = ctx.registry.get(plug_id).interface
+            port = ExecutionPlug(
+                interface if isinstance(interface, Id) else plug_id,
+                CallHandler(ctx, target, use_frame=False),
+                instance_id=plug_ref["instance"],
+                port_id=plug_id,
+            )
         if isinstance(slot, ExecutionSlot):
-            return slot.connect(cast(ExecutionPlug, target), priority=priority).connection
-    return hooks.connect(
+            return slot.connect(port, priority=priority).connection
+
+        async def activate() -> None:
+            await port(ExecutionRequest(lifecycle_id), source=link)
+
+        target = activate
+    link = hooks.connect(
         slot_id,
         plug_id,
         slot_instance=slot_ref["instance"],
@@ -243,6 +266,7 @@ def _connect(
         target=target,
         priority=priority,
     )
+    return link
 
 
 @dataclass(frozen=True)

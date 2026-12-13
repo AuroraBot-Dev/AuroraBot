@@ -86,12 +86,12 @@ class CallFrame:
 
 @dataclass(frozen=True)
 class CallHandler:
-    """绑定到宿主 ctx 的函数适配器，插头调用仍只传递执行身份。"""
+    """用同一调用帧驱动具名参数函数或显式读写帧的函数。"""
 
     ctx: Context
     target: Callable[..., object]
     use_frame: bool
-    check_ready: Callable[[], None] | None
+    check_ready: Callable[[], None] | None = None
 
     async def __call__(self, frame: CallFrame) -> None:
         if self.use_frame:
