@@ -13,6 +13,7 @@ const w = useWorkspace();
 const dialog = ref<HTMLDialogElement>();
 const owner = ref(props.owner);
 const search = ref('');
+const lifecycle = computed(() => w.snapshot?.lifecycle.includes(props.slotId));
 const calls = computed(() => w.callsFor(owner.value, props.slotId));
 const existing = props.index === undefined ? undefined : calls.value[props.index];
 const chosen = ref<Endpoint | undefined>(existing?.plug);
@@ -23,7 +24,7 @@ const label = computed(() => (existing ? '修改接线' : '接入插头'));
 // 串行组件无条件调用全部子项。只沿连续的串行入口检查必然递归的路径。
 const ancestors = computed(() => {
   const visited = new Set<string>();
-  const pending = w.source ? [w.source] : [];
+  const pending = lifecycle.value ? [] : [owner.value];
   while (pending.length > 0) {
     const name = pending.pop();
     if (!name) continue;
@@ -46,10 +47,10 @@ function conflict(plug: Endpoint) {
   if (ancestors.value.has(plug.instance)) return '会形成串行循环';
   if (
     calls.value.some(
-      (c, i) => i !== props.index && c.plug.instance === plug.instance && (w.source || c.plug.id === plug.id),
+      (c, i) => i !== props.index && c.plug.instance === plug.instance && (!lifecycle.value || c.plug.id === plug.id),
     )
   )
-    return w.source ? '该实例已接入' : '已接入';
+    return lifecycle.value ? '已接入' : '该实例已接入';
   return '';
 }
 
@@ -100,9 +101,9 @@ onMounted(() => dialog.value?.showModal());
         <h2>{{ label }}</h2>
         <button type="button" aria-label="关闭接线" @click="dialog?.close()"><X /></button>
       </div>
-      <code>{{ w.source ?? 'core' }} · {{ slotId }}</code>
+      <code>{{ lifecycle ? 'core' : owner }} · {{ slotId }}</code>
       <div class="call-fields">
-        <label v-if="!w.source"
+        <label v-if="lifecycle"
           >槽归属
           <select v-model="owner" :disabled="!!existing" @change="priority = nextPriority">
             <option v-for="name in w.index.instances.keys()" :key="name" :value="name">{{ name }}</option>

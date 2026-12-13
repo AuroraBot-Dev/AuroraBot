@@ -175,7 +175,7 @@ onUnmounted(() => {
               </div>
               <div class="blueprint">
                 <ResourceCanvas :key="w.canvasKey" :class="{ covered: w.ports }" />
-                <Ports v-if="w.ports" />
+                <Ports v-show="w.ports" />
               </div>
             </template>
           </main>

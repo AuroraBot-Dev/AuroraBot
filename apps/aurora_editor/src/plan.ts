@@ -116,6 +116,28 @@ export interface Group {
   address?: Address;
   targets: { priority?: number; to: Point }[];
 }
+export interface Target {
+  owner: string;
+  to: Point;
+  priority?: number;
+}
+
+/** 生命周期按槽实例分组，只有同一实例内的优先级可比较。 */
+export function slotTargets(groups: Group[], source: null | string, slot: string): Target[] {
+  const targets: Target[] = [];
+  for (const { kind, from, targets: attached } of groups) {
+    if ((kind !== 'call' && kind !== 'collection') || from?.port !== slot || (source !== null && from.name !== source))
+      continue;
+    for (const target of attached) targets.push({ ...target, owner: from.name });
+  }
+  return source === null ? targets : targets.toSorted((a, b) => (a.priority ?? 0) - (b.priority ?? 0));
+}
+
+export function serialSlot(spec?: Instance) {
+  if (spec?.plugin === 'aurora_control' && spec.component === 'serial') return spec.slots[0];
+  return undefined;
+}
+
 export function same(a: Point, b: Point) {
   return a.name === b.name && a.side === b.side && a.port === b.port && a.member === b.member;
 }

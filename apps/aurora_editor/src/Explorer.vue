@@ -92,7 +92,7 @@ const packages = computed(() => {
           class="instance"
           :class="{ active: name === w.current.instance }"
           :title="spec.plugin"
-          @click="w.locate(name)"
+          @click="w.browse(name)"
         >
           <Box />{{ name }}
         </button>

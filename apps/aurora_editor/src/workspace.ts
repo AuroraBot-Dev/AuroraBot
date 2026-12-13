@@ -5,7 +5,7 @@ import { computed, ref, shallowRef } from 'vue';
 import { defineStore } from 'pinia';
 
 import { useDraft } from './draft';
-import { callsAt, declaration, indexPlan, related, same } from './plan';
+import { callsAt, declaration, indexPlan, related, same, serialSlot } from './plan';
 
 interface Location {
   plugin: string;
@@ -32,7 +32,7 @@ export const useWorkspace = defineStore('workspace', () => {
   const detail = ref('');
   const ports = ref(false);
   const source = ref<null | string>(null);
-  const slot = ref('');
+  const portRequest = shallowRef({ slot: '' });
   const dragging = ref('');
   function showDock(name: string) {
     dock.value = name;
@@ -40,18 +40,59 @@ export const useWorkspace = defineStore('workspace', () => {
   }
   function showPorts(owner: null | string = null, id = '') {
     source.value = owner;
-    slot.value = id;
+    portRequest.value = { slot: id };
     ports.value = true;
+  }
+  function revealSlot(point: Point) {
+    const lifecycle = snapshot.value?.lifecycle ?? [];
+    if (lifecycle.includes(point.port)) {
+      showPorts(null, point.port);
+      return;
+    }
+    if (!source.value && serialSlot(index.value.instances.get(point.name)) === point.port) {
+      const entry = index.value.groups.find(
+        (g) =>
+          g.kind === 'call' &&
+          g.from &&
+          lifecycle.includes(g.from.port) &&
+          g.targets.some((t) => t.to.name === point.name),
+      );
+      if (entry?.from) {
+        showPorts(null, entry.from.port);
+        return;
+      }
+    }
+    showPorts(point.name, point.port);
+  }
+  function browse(name: string) {
+    if (!ports.value) {
+      locate(name);
+      return;
+    }
+    const spec = index.value.instances.get(name);
+    if (spec?.slots.length) {
+      canvas(name);
+      showPorts(name);
+      return;
+    }
+    const calls = index.value.groups.filter((g) => g.kind === 'call' && g.targets.some((t) => t.to.name === name));
+    const slot = (calls.find((g) => g.from?.name === source.value) ?? calls[0])?.from;
+    if (!slot) {
+      locate(name);
+      return;
+    }
+    canvas(name);
+    revealSlot(slot);
   }
   function inspect(point: Point) {
     if (point.side === 'slot') {
-      showPorts(snapshot.value?.lifecycle.includes(point.port) ? null : point.name, point.port);
+      revealSlot(point);
       return;
     }
     if (point.side === 'plug') {
       const group = index.value.groups.find((g) => g.kind === 'call' && g.targets.some((t) => same(t.to, point)));
       if (group?.from) {
-        showPorts(snapshot.value?.lifecycle.includes(group.from.port) ? null : group.from.name, group.from.port);
+        revealSlot(group.from);
       }
     }
     go({ point });
@@ -102,7 +143,7 @@ export const useWorkspace = defineStore('workspace', () => {
   function repairSelection() {
     if (source.value !== null && !index.value.instances.has(source.value)) {
       source.value = null;
-      slot.value = '';
+      portRequest.value = { slot: '' };
     }
     const fallback = index.value.instances.keys().next().value ?? '';
     if (!index.value.instances.has(focus.value)) focus.value = fallback;
@@ -209,9 +250,9 @@ export const useWorkspace = defineStore('workspace', () => {
     all.value = false;
     focus.value = '';
     detail.value = '';
-    ports.value = false;
+    ports.value = true;
     source.value = null;
-    slot.value = '';
+    portRequest.value = { slot: '' };
     dragging.value = '';
     const request = ++generation;
     const previous = snapshot.value;
@@ -315,10 +356,11 @@ export const useWorkspace = defineStore('workspace', () => {
     detail,
     ports,
     source,
-    slot,
+    portRequest,
     showPorts,
     inspect,
     locate,
+    browse,
     dragging,
     current,
     past,

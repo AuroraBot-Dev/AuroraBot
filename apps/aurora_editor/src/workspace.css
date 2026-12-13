@@ -17,8 +17,6 @@
 .blueprint-tools,
 .layers,
 .ref-target,
-.port-row,
-.branch-name,
 .inspector summary {
   display: flex;
   gap: 7px;
@@ -48,9 +46,7 @@
   padding: 5px 11px;
 }
 
-.layers [aria-pressed='true'],
-.branch-card .active,
-.port-row.active {
+.layers [aria-pressed='true'] {
   color: var(--blue);
   background: var(--tint);
 }
@@ -88,8 +84,7 @@
 }
 
 .inspector summary small,
-.dock-tabs button:last-child,
-.port-row small {
+.dock-tabs button:last-child {
   margin-left: auto;
 }
 
@@ -288,179 +283,11 @@ footer {
   outline-offset: -5px;
 }
 
-.port-root {
-  padding-bottom: 5px;
-}
-
-.port-row {
-  position: relative;
-  width: 100%;
-  height: 42px;
-  padding: 0 18px;
-}
-
-.port-row .vue-flow__handle,
-.branch-card .vue-flow__handle {
-  width: 12px;
-  height: 12px;
-  background: var(--edge);
-  border: 2px solid var(--surface);
-}
-
-.branch-card {
-  width: 388px;
-}
-
-.branch-heading {
-  display: flex;
-  align-items: center;
-}
-
-.sequence-link {
-  flex: none;
-  gap: 3px;
-  padding: 7px 9px;
-  margin-right: 10px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--teal);
-  background: var(--fog);
-  border: 1px solid var(--line);
-  border-radius: 7px;
-}
-
-.branch-name {
-  flex: 1;
-  min-width: 0;
-  height: 63px;
-  padding: 13px;
-}
-
-.branch-name b {
-  flex: none;
-}
-
-.branch-name span {
-  margin-left: auto;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-size: 12px;
-  color: var(--hint);
-  white-space: nowrap;
-}
-
-.branch-name[aria-expanded='true'] {
-  color: var(--blue);
-  background: var(--tint);
-}
-
-.branch-name[aria-expanded='true'] svg {
-  transform: rotate(180deg);
-}
-
-.target-list {
-  padding: 6px;
-  overflow: auto;
-}
-
-.call-heading,
-.call-row,
 .call-fields,
 .plug-picker label {
   display: flex;
   gap: 6px;
   align-items: center;
-}
-
-.call-heading {
-  padding: 3px 5px 7px;
-}
-
-.call-heading code,
-.call-target span,
-.call-target code {
-  display: block;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-size: 12px;
-  color: var(--hint);
-  white-space: nowrap;
-}
-
-.call-heading button {
-  flex: none;
-  padding: 5px 8px;
-  margin-left: auto;
-  font-size: 12px;
-  color: var(--teal);
-  background: var(--fog);
-  border: 1px solid var(--line);
-}
-
-.call-row {
-  gap: 2px;
-  padding-right: 4px;
-  border-top: 1px solid var(--line);
-}
-
-.call-row.landing {
-  background: var(--tint);
-  box-shadow: inset 3px 0 var(--teal);
-}
-
-.call-row .call-target {
-  display: block;
-  flex: 1;
-  min-width: 0;
-  padding: 5px;
-}
-
-.call-target strong {
-  font-size: 14px;
-  color: var(--ink);
-}
-
-.call-target code:last-child:not(:nth-child(2)) {
-  white-space: normal;
-}
-
-.call-edit,
-.call-remove,
-.call-grip,
-.call-order button {
-  gap: 4px;
-  padding: 5px;
-  font-size: 13px;
-  color: var(--hint);
-}
-
-.call-edit {
-  color: var(--blue);
-  background: var(--fog);
-}
-
-.call-edit svg {
-  width: 12px;
-}
-
-.call-grip {
-  padding-inline: 2px;
-  cursor: grab;
-}
-
-.call-order button {
-  padding: 2px 5px;
-}
-
-.call-row .call-remove:hover {
-  color: var(--danger);
-}
-
-.empty-call {
-  padding: 10px;
-  font-size: 12px;
-  color: var(--hint);
 }
 
 .plug-picker {
