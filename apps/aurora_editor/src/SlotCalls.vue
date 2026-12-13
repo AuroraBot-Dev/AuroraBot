@@ -1,51 +1,54 @@
 <script setup lang="ts">
+import type { Slot } from './callGraph';
 import type { Target } from './plan';
 import type { Frame } from './Rehearsal.vue';
 
 import { computed, nextTick, ref, shallowRef } from 'vue';
 
-import { ChevronDown, ChevronUp, GitFork, GripVertical, Pencil, Plug, Unplug } from '@lucide/vue';
+import { ChevronDown, ChevronUp, GripVertical, Pencil, Plus, Unplug } from '@lucide/vue';
+import { Handle, Position } from '@xyflow/vue';
 
-import { serialSlot, slotTargets } from './plan';
+import { toolSlot } from './callGraph';
+import { serialSlot } from './plan';
 import PlugPicker from './PlugPicker.vue';
 import Rehearsal from './Rehearsal.vue';
 import { useWorkspace } from './workspace';
 
-const props = defineProps<{ path: string[]; slotId: string; source: null | string; targets: Target[] }>();
+const props = defineProps<{ branch: Slot; frames: Frame[]; source: null | string }>();
+const emit = defineEmits<{ focus: [id: string]; result: [frames: Frame[]] }>();
 const w = useWorkspace();
 const picker = ref<{ index?: number; owner: string }>();
 const dragging = shallowRef<Target>();
 const over = shallowRef<Target>();
 const counts = computed(() => {
   const map = new Map<string, number>();
-  for (const { owner, to } of props.targets) {
+  for (const { owner, to } of props.branch.targets) {
     if (to.side === 'plug') map.set(owner, (map.get(owner) ?? 0) + 1);
   }
   return map;
 });
-const toolSlot = computed(() => props.slotId === 'org.aurora.tools:components/executor/children');
 function add() {
-  const previous = w.snapshot?.plan?.connections.find((c) => c.slot.id === props.slotId);
-  const owner = props.source ?? props.targets[0]?.owner ?? previous?.slot.instance ?? w.focus;
+  const previous = w.snapshot?.plan?.connections.find((c) => c.slot.id === props.branch.id);
+  const owner = props.source ?? props.branch.targets[0]?.owner ?? previous?.slot.instance ?? w.focus;
   picker.value = { owner };
 }
 function position(target: Target) {
-  return props.targets.filter((row) => row.owner === target.owner && row.to.side === 'plug').indexOf(target);
+  return props.branch.targets.filter((row) => row.owner === target.owner && row.to.side === 'plug').indexOf(target);
 }
 function remove(target: Target) {
-  const calls = w.callsFor(target.owner, props.slotId);
+  const calls = w.callsFor(target.owner, props.branch.id);
   const index = position(target);
-  if (index >= 0) w.wire(target.owner, props.slotId, calls.toSpliced(index, 1));
+  if (index >= 0) w.wire(target.owner, props.branch.id, calls.toSpliced(index, 1));
 }
 function move(target: Target, dest: number) {
-  const calls = w.callsFor(target.owner, props.slotId);
+  const calls = w.callsFor(target.owner, props.branch.id);
   const prev = position(target);
   const item = calls[prev];
   if (!item || dest === prev || dest < 0 || dest >= calls.length) return;
   const reordered = calls.toSpliced(prev, 1).toSpliced(dest, 0, item);
   w.wire(
     target.owner,
-    props.slotId,
+    props.branch.id,
     reordered.map(({ plug, priority }, i) => ({ plug, priority: calls[i]?.priority ?? priority })),
   );
 }
@@ -68,7 +71,6 @@ function drop(target: Target) {
   if (target.to.side === 'plug' && target.owner === dragging.value?.owner) move(dragging.value, position(target));
   finish();
 }
-const frames = ref<Frame[]>([]);
 const detail = ref<Frame>();
 const dialog = ref<HTMLDialogElement>();
 async function inspect(frame: Frame) {
@@ -76,58 +78,42 @@ async function inspect(frame: Frame) {
   await nextTick();
   dialog.value?.showModal();
 }
-const serial = computed(() => props.source && serialSlot(w.index.instances.get(props.source)) === props.slotId);
+const serial = computed(() => props.source && serialSlot(w.index.instances.get(props.source)) === props.branch.id);
 const modified = computed(() =>
   w.changes.some(
-    (edit) => edit.kind === 'calls' && edit.role === props.slotId && (!props.source || props.source === edit.name),
+    (edit) => edit.kind === 'calls' && edit.role === props.branch.id && (!props.source || props.source === edit.name),
   ),
 );
-function collectionRules(options: Record<string, unknown> = {}) {
-  const rows = [];
-  if (Array.isArray(options.tools)) {
-    for (const tool of options.tools) if (typeof tool?.id === 'string') rows.push(`指定工具 · ${tool.id}`);
-  }
-  if (Array.isArray(options.include)) for (const pattern of options.include) rows.push(`匹配 · ${pattern}`);
-  if (Array.isArray(options.exclude)) for (const pattern of options.exclude) rows.push(`排除 · ${pattern}`);
-  return rows;
-}
 const items = computed(() =>
-  props.targets.map((target) => {
-    const { name, port } = target.to;
-    const spec = w.index.instances.get(name);
-    const defs = spec && w.catalog.get(spec.plugin)?.manifest.definitions;
-    const summary = Object.values(defs ?? {}).find((d) => d.id === port)?.summary;
-    const parts = port.split('/');
-    const rules = target.to.side === 'collection' ? collectionRules(spec?.options) : undefined;
-    const label = parts.at(-1) === 'execute' ? parts.at(-2) : parts.at(-1);
-    const slot = serialSlot(spec);
-    const nested =
-      slot && props.path.length < 2 && !props.path.includes(name)
-        ? { slot, targets: slotTargets(w.index.groups, name, slot) }
-        : undefined;
-    const frame = frames.value.find((f) => f.parent_execution_id !== null && f.instance_id === name);
-    return { target, name, port, label, rules, summary, nested, frame, slots: spec?.slots.length ?? 0 };
-  }),
+  props.branch.targets.map((target) => ({
+    target,
+    name: target.to.name,
+    frame: props.frames.find((f) => f.parent_execution_id !== null && f.instance_id === target.to.name),
+  })),
 );
-function follow(name: string) {
-  w.canvas(name);
-  w.showPorts(name);
-}
 </script>
 <template>
-  <div class="call-block">
-    <div class="call-heading">
-      <code :title="slotId">{{ source ?? 'core' }} · {{ slotId.split('/').at(-1) }}</code>
+  <div class="call-block nodrag nopan" @click.stop :class="{ muted: !branch.visible }">
+    <div class="call-heading socket outlet">
+      <button :title="branch.id" class="slot-title" @click="emit('focus', branch.id)">
+        {{ branch.id.split('/').at(-1) }} <small>{{ branch.targets.length }}</small>
+      </button>
       <small v-if="modified">已修改</small>
-      <button v-if="!toolSlot" @click="add"><Plug />接入插头</button>
+      <button v-if="branch.id !== toolSlot" title="接入插头" aria-label="接入插头" @click="add"><Plus /></button>
+      <Handle :id="branch.id" type="source" :position="Position.Right" :is-connectable="branch.id !== toolSlot" />
     </div>
-    <Rehearsal v-if="source && serial" v-model="frames" :owner="source" :slot-id="slotId" @inspect="inspect" />
-    <div
-      v-for="({ target, name, port, label, rules, summary, nested, frame, slots }, i) in items"
-      :key="JSON.stringify([target.owner, target.to])"
-      class="call-item"
-    >
+    <template v-if="branch.visible">
+      <Rehearsal
+        v-if="source && serial"
+        :model-value="frames"
+        :owner="source"
+        :slot-id="branch.id"
+        @inspect="inspect"
+        @update:model-value="emit('result', $event)"
+      />
       <div
+        v-for="({ target, name, frame }, i) in items"
+        :key="JSON.stringify([target.owner, target.to])"
         class="call-row"
         :class="{
           active: w.current.instance === name,
@@ -151,17 +137,9 @@ function follow(name: string) {
           <GripVertical />
         </button>
         <small v-if="serial" class="call-step">{{ i + 1 }}</small>
-        <button class="call-target" :title="[port, summary].filter(Boolean).join('\n')" @click="w.canvas(name)">
-          <span
-            ><strong>{{ name }}</strong
-            ><code>{{ nested ? 'Serial' : label }}</code>
-            <template v-if="!source && target.owner !== name"> · 槽实例 {{ target.owner }}</template>
-          </span>
-          <template v-if="rules">
-            <small class="collection-rule">工具集合 · 成员在准备阶段确定</small>
-            <small v-for="(rule, index) in rules" :key="index" class="collection-rule">{{ rule }}</small>
-          </template>
-          <small v-else-if="summary && !nested">{{ summary }}</small>
+        <button class="call-target" :title="target.to.port" @click="w.canvas(name)">
+          <strong>{{ name }}</strong>
+          <small v-if="!source && target.owner !== name">槽实例 {{ target.owner }}</small>
         </button>
         <button
           v-if="frame"
@@ -173,15 +151,6 @@ function follow(name: string) {
           {{ frame.status === 'failed' ? '模拟失败' : '已完成' }}
         </button>
         <small v-else-if="frames.length" class="skipped">未执行</small>
-        <button
-          v-if="slots && !nested"
-          class="call-follow"
-          :aria-label="`查看 ${name} 的插槽`"
-          title="查看实例的全部插槽"
-          @click="follow(name)"
-        >
-          <GitFork />{{ slots }}
-        </button>
         <template v-if="target.to.side === 'plug'">
           <div class="call-order" v-if="(counts.get(target.owner) ?? 0) > 1">
             <button
@@ -212,17 +181,9 @@ function follow(name: string) {
           </button>
         </template>
       </div>
-      <SlotCalls
-        v-if="nested"
-        :slot-id="nested.slot"
-        :source="name"
-        :targets="nested.targets"
-        :path="[...path, name]"
-      />
-    </div>
-    <p v-if="!targets.length" class="empty-call">{{ toolSlot ? '工具成员由工具集合在准备时接入。' : '尚未接线' }}</p>
+    </template>
     <Teleport to="body">
-      <PlugPicker v-if="picker" v-bind="picker" :slot-id="slotId" @close="picker = undefined" />
+      <PlugPicker v-if="picker" v-bind="picker" :slot-id="branch.id" @close="picker = undefined" />
       <dialog
         v-if="detail"
         ref="dialog"

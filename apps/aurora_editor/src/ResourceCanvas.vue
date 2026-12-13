@@ -7,11 +7,13 @@ import { Maximize, Minus, Plus, Unplug } from '@lucide/vue';
 import { Background, MarkerType, setupVueFlow, VueFlow } from '@xyflow/vue';
 
 import { inputs } from './draft';
+import { usePositions } from './layout';
 import ResourceNode from './ResourceNode.vue';
 import { useWorkspace } from './workspace';
 
 const w = useWorkspace();
 const flow = setupVueFlow();
+const layout = usePositions('resources');
 const nodes = ref<Node[]>([]);
 const selected = ref('');
 const links = computed(() =>
@@ -130,7 +132,12 @@ function arrange() {
     )
       y = 108;
     return col.map((id) => {
-      const node = { id, type: 'instance', data: {}, position: { x: i * 306, y } };
+      const node = {
+        id,
+        type: 'instance',
+        data: {},
+        position: layout.position(id, w.addedAt.get(id) ?? { x: i * 306, y }),
+      };
       y += height(id);
       return node;
     });
@@ -147,7 +154,7 @@ watch(
     for (const id of w.index.instances.keys()) {
       if (seen.has(id)) continue;
       const pos = w.addedAt.get(id);
-      if (pos) visible.push({ id, type: 'instance', data: {}, position: pos });
+      if (pos) visible.push({ id, type: 'instance', data: {}, position: layout.position(id, pos) });
       else if (w.all || w.current.instance === id) {
         arrange();
         return;
@@ -165,6 +172,11 @@ watch(
     selected.value = '';
   },
 );
+function resetLayout() {
+  layout.reset(nodes.value);
+  for (const node of nodes.value) w.addedAt.delete(node.id);
+  arrange();
+}
 function drop(event: DragEvent) {
   w.dragging = '';
   const asset = event.dataTransfer?.getData('application/aurora-component');
@@ -178,7 +190,7 @@ onMounted(() => window.addEventListener('keydown', remove));
 onUnmounted(() => window.removeEventListener('keydown', remove));
 </script>
 <template>
-  <div class="board">
+  <div class="board" :inert="w.ports" :class="{ covered: w.ports }">
     <div class="board-tools">
       <button
         :class="{ active: !w.all }"
@@ -192,7 +204,7 @@ onUnmounted(() => window.removeEventListener('keydown', remove));
       </button>
       <button :class="{ active: w.all }" @click="w.all = true">全部 {{ w.index.instances.size }}</button>
       <span></span>
-      <button @click="arrange">自动排列</button>
+      <button @click="resetLayout" title="清除可见节点的手动位置并重新排列">自动排列</button>
       <button aria-label="缩小" @click="flow.zoomOut()"><Minus /></button>
       <button aria-label="放大" @click="flow.zoomIn()"><Plus /></button>
       <button aria-label="适应画布" @click="fit"><Maximize /></button>
@@ -208,6 +220,7 @@ onUnmounted(() => window.removeEventListener('keydown', remove));
         :edges-reconnectable="false"
         :fit-view-options="{ padding: '32px', maxZoom: 1.15 }"
         fit-view
+        @nodes-change="layout.remember"
         @connect="connect"
         @edges-change="selectEdge"
         @pane-click="selected = ''"

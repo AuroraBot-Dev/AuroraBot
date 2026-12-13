@@ -19,6 +19,7 @@ import {
 import Dock from './Dock.vue';
 import Explorer from './Explorer.vue';
 import Inspector from './Inspector.vue';
+import { usePaneWidth } from './layout';
 import PluginView from './PluginView.vue';
 import Ports from './Ports.vue';
 import Preview from './Preview.vue';
@@ -26,6 +27,8 @@ import ResourceCanvas from './ResourceCanvas.vue';
 import { useWorkspace } from './workspace';
 
 const w = useWorkspace();
+const left = usePaneWidth('left', 236, 176, 350);
+const right = usePaneWidth('right', 310, 232, 460);
 const labels: Record<string, string> = {
   default: '正式预设 · default.toml',
   simple: '基础对话 · simple.toml',
@@ -137,7 +140,7 @@ onUnmounted(() => {
   </dialog>
   <KunSplitPane
     class="work-area"
-    :size="236"
+    v-model:size="left"
     :min-size="176"
     :max-size="350"
     :stack-below="false"
@@ -148,7 +151,7 @@ onUnmounted(() => {
       <KunSplitPane
         class="work-area"
         primary="end"
-        :size="310"
+        v-model:size="right"
         :min-size="232"
         :max-size="460"
         :stack-below="false"
@@ -174,8 +177,8 @@ onUnmounted(() => {
                 </div>
               </div>
               <div class="blueprint">
-                <ResourceCanvas :key="w.canvasKey" :class="{ covered: w.ports }" />
-                <Ports v-show="w.ports" />
+                <ResourceCanvas :key="w.canvasKey" />
+                <Ports />
               </div>
             </template>
           </main>

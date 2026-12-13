@@ -7,7 +7,7 @@ import { Check, Search, X } from '@lucide/vue';
 
 import { useWorkspace } from './workspace';
 
-const props = defineProps<{ index?: number; owner: string; slotId: string }>();
+const props = defineProps<{ index?: number; initial?: Endpoint; owner: string; slotId: string }>();
 const emit = defineEmits<{ close: [] }>();
 const w = useWorkspace();
 const dialog = ref<HTMLDialogElement>();
@@ -16,7 +16,7 @@ const search = ref('');
 const lifecycle = computed(() => w.snapshot?.lifecycle.includes(props.slotId));
 const calls = computed(() => w.callsFor(owner.value, props.slotId));
 const existing = props.index === undefined ? undefined : calls.value[props.index];
-const chosen = ref<Endpoint | undefined>(existing?.plug);
+const chosen = ref<Endpoint | undefined>(existing?.plug ?? props.initial);
 const nextPriority = computed(() => (calls.value.at(-1)?.priority ?? -10) + 10);
 const priority = ref(existing?.priority ?? nextPriority.value);
 const label = computed(() => (existing ? '修改接线' : '接入插头'));

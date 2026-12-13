@@ -25,15 +25,11 @@
   border-bottom: 1px solid var(--line);
 }
 
-.phase-nav button,
-.phase-node {
+.phase-nav button {
+  padding: 5px 12px;
   font:
     600 14px/1.4 Consolas,
     monospace;
-}
-
-.phase-nav button {
-  padding: 5px 12px;
   color: var(--hint);
   background: var(--fog);
 }
@@ -48,132 +44,163 @@
   box-shadow: inset 0 -2px var(--edge);
 }
 
-.call-stage {
-  container-type: inline-size;
-  overflow: auto;
-  overscroll-behavior: contain;
-  background: radial-gradient(var(--dot) 0.8px, transparent 1px) 0 0 / 18px 18px var(--canvas);
+.call-card {
+  width: 218px;
 }
 
-.call-tree {
-  min-width: 375px;
-  padding: 16px 20px;
+.call-card.emitter {
+  width: 276px;
 }
 
-.call-branch {
-  position: relative;
-  display: grid;
-  grid-template-columns: 135px minmax(0, 1fr);
-  gap: 20px;
-  align-items: start;
-  padding-bottom: 22px;
+.call-card.origin {
+  width: 194px;
 }
 
-.call-branch:not(:last-child)::before,
-.call-branch::after {
-  position: absolute;
-  content: '';
-  background: var(--edge);
+.call-card .resource-heading {
+  padding: 9px 10px;
+  cursor: grab;
 }
 
-.call-branch:not(:last-child)::before {
-  top: 30px;
-  bottom: 0;
-  left: 16px;
-  width: 2px;
-  opacity: 0.5;
+.call-card .resource-heading > div:first-of-type {
+  min-width: 0;
 }
 
-.call-branch::after {
-  top: 20px;
-  left: 135px;
-  width: 20px;
-  height: 2px;
+.call-card .resource-heading:active {
+  cursor: grabbing;
 }
 
-.phase-node {
-  position: sticky;
-  top: 12px;
-  z-index: 1;
-  padding: 10px 7px;
+.call-card .resource-heading b,
+.call-card .resource-heading span {
+  max-width: 100%;
+}
+
+.call-card .plug-row {
+  height: auto;
+  padding: 8px 13px;
+  border-bottom: 1px solid var(--line);
+}
+
+.plug-row > div:last-child {
+  min-width: 0;
+}
+
+.plug-row b {
   color: var(--blue);
   overflow-wrap: anywhere;
-  background: var(--tint);
-  border: 1px solid var(--edge);
-  border-radius: 9px;
 }
 
-.phase-node[aria-expanded='true'] svg {
-  transform: rotate(90deg);
-}
-
-.call-block,
-.call-outline {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  box-shadow: 0 2px 4px #101e3410;
-}
-
-.call-outline button {
-  width: 100%;
-  padding: 9px 14px;
-  overflow-wrap: anywhere;
-}
-
-.call-heading,
-.trial {
-  padding: 6px 10px;
+.plug-row small {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   font-size: 12px;
   color: var(--hint);
-}
-
-.call-heading code {
   overflow-wrap: anywhere;
 }
 
-.call-heading small {
-  color: var(--teal);
-}
-
-.call-heading button {
-  flex: none;
-  padding: 4px 7px;
+.node-ports {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   margin-left: auto;
-  color: var(--blue);
 }
 
-.call-item,
-.trial {
+.node-ports button {
+  gap: 2px;
+  padding: 3px;
+  font-size: 12px;
+  color: inherit;
+}
+
+.call-block + .call-block {
   border-top: 1px solid var(--line);
 }
 
-.call-item > .call-block {
-  position: relative;
-  margin: 0 10px 10px 24px;
-  border-color: var(--dot);
-  box-shadow: none;
+.call-heading.socket {
+  height: 35px;
+  padding: 0 12px;
+  color: var(--teal);
+  background: color-mix(in srgb, var(--teal) 6%, transparent);
 }
 
-.call-item > .call-block::before {
-  position: absolute;
-  top: -10px;
-  left: -13px;
-  width: 13px;
-  height: 30px;
-  content: '';
-  border: solid var(--edge);
-  border-width: 0 0 2px 2px;
-  border-bottom-left-radius: 8px;
+.call-heading button {
+  padding: 4px;
+}
+
+.call-heading .slot-title {
+  margin-right: auto;
+  font-weight: 600;
+}
+
+.call-heading small {
+  color: var(--hint);
+}
+
+.call-block.muted .call-heading {
+  color: var(--hint);
+  background: transparent;
+}
+
+.call-block.muted .vue-flow__handle {
+  background: var(--surface);
 }
 
 .call-row {
   position: relative;
-  gap: 3px;
-  min-height: 42px;
-  padding: 3px 8px;
+  gap: 1px;
+  min-height: 34px;
+  padding: 1px 5px;
+  font-size: 12px;
+  border-radius: 6px;
+}
+
+.call-card .call-target strong {
   font-size: 13px;
-  border-radius: 7px;
+}
+
+.call-card .call-target small {
+  display: block;
+}
+
+.call-card .call-target {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.call-card .call-edit,
+.call-card .call-remove,
+.call-card .call-grip,
+.call-card .call-order button {
+  padding: 3px;
+}
+
+.call-order button svg.lucide {
+  width: 13px;
+  height: 12px;
+}
+
+.call-row .call-order button {
+  padding: 2px;
+}
+
+.trial {
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 7px 9px;
+  font-size: 12px;
+  color: var(--hint);
+}
+
+.trial label {
+  flex: 1;
+  white-space: nowrap;
+}
+
+.trial .trial-result {
+  margin-right: auto;
 }
 
 .call-row:hover,
@@ -206,7 +233,6 @@
   padding: 4px 6px;
 }
 
-.call-target span,
 .call-target small {
   display: block;
   overflow: hidden;
@@ -214,18 +240,7 @@
   white-space: nowrap;
 }
 
-.call-target strong {
-  font-size: 14px;
-}
-
-.call-target code {
-  margin-left: 8px;
-  font-size: 12px;
-  color: var(--teal);
-}
-
 .call-target small,
-.empty-call,
 .skipped,
 .call-step {
   font-size: 12px;
@@ -235,8 +250,7 @@
 .call-edit,
 .call-remove,
 .call-grip,
-.call-order button,
-.call-follow {
+.call-order button {
   gap: 4px;
   padding: 5px;
   color: var(--hint);
@@ -268,12 +282,8 @@
   padding: 0 12px 10px;
 }
 
-.trial {
-  flex-wrap: wrap;
-}
-
 .trial select {
-  max-width: 135px;
+  max-width: 92px;
   padding: 3px 6px;
   font-size: 12px;
 }
@@ -310,44 +320,4 @@
 .frame-detail pre {
   margin-top: 12px;
   overflow-wrap: anywhere;
-}
-
-.call-target .collection-rule {
-  overflow-wrap: anywhere;
-  white-space: normal;
-}
-
-@container (width < 670px) {
-  .call-tree {
-    padding: 12px;
-  }
-
-  .call-branch {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 6px;
-  }
-
-  .phase-node {
-    position: relative;
-    top: auto;
-    justify-self: start;
-    padding: 5px 9px;
-  }
-
-  .call-branch::after {
-    display: none;
-  }
-
-  .call-block,
-  .call-outline {
-    position: relative;
-  }
-
-  .call-item > .call-block {
-    margin: 0 4px 6px 16px;
-  }
-
-  .call-row {
-    padding-inline: 3px;
-  }
 }
