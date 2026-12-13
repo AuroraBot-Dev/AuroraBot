@@ -27,15 +27,39 @@ class ConfigFile:
 
     def describe(self, directory: Path) -> dict:
         presentation = self.spec.template.presentation()
-        if self.address.location and "ui" in presentation:
+        group = _config_group(self.address)
+        if group is not None and "ui" in presentation:
             ui = presentation["ui"]
-            ui["title"] = f"{ui.get('title', self.path.stem)} · {dict(self.address.location)['config']}"
+            ui["title"] = f"{ui.get('title', self.path.stem)} · {group}"
         return {
             "id": str(self.identity),
             "state": str(self.address.key),
             "path": self.path.relative_to(directory).as_posix(),
             **presentation,
         }
+
+
+def _config_group(address: StateAddress) -> str | None:
+    """只有单独使用 config 定位的固定地址才对应独立配置文件。"""
+    match address.location:
+        case (("config", group),):
+            return group
+    return None
+
+
+def _config_file(root: Path, identity: Id, spec: ConfigSpec, group: str | None) -> ConfigFile:
+    if group is None:
+        address = StateAddress(spec.state)
+    else:
+        if "/" in group:
+            raise ValueError(f"配置分组必须是单个 ID 段：{group}")
+        identity = Id(f"{identity}/instances/{group}")
+        address = StateAddress(spec.state, (("config", group),))
+        root = root / "instances" / group
+    template = spec.template
+    owner = template.owner or spec.state.namespace
+    path = root / owner / template.resource.removeprefix("plugin.config.tomls/")
+    return ConfigFile(identity, spec, checked_path(path), address)
 
 
 def configuration_files(
@@ -49,8 +73,9 @@ def configuration_files(
     identities: set[Id] = set()
     groups: dict[Id, list[str]] = {}
     for address in instance_addresses:
-        if len(address.location) == 1 and address.location[0][0] == "config":
-            groups.setdefault(address.key, []).append(address.location[0][1])
+        group = _config_group(address)
+        if group is not None:
+            groups.setdefault(address.key, []).append(group)
     for entry in registry.view(register_to=CONFIGS):
         reason = ConfigReceiver().rejection_reason(entry)
         if reason is not None:
@@ -60,26 +85,16 @@ def configuration_files(
         state = registry.get(spec.state)
         if state.kind != "state_key" or not isinstance(state.target, StateKey) or state.target.persistent:
             raise ValueError(f"配置目标必须为非持久状态：{spec.state}")
-        template = spec.template
-        template.source()
-        relative = Path(template.owner or spec.state.namespace) / template.resource.removeprefix("plugin.config.tomls/")
+        spec.template.source()
         for group in (None, *sorted(groups.get(spec.state, []))):
-            if group is None:
-                address, identity, base = StateAddress(spec.state), entry.id, root
-            else:
-                if "/" in group:
-                    raise ValueError(f"配置分组必须是单个 ID 段：{group}")
-                identity = Id(f"{entry.id}/instances/{group}")
-                address = StateAddress(spec.state, (("config", group),))
-                base = root / "instances" / group
-            target = checked_path(base / relative)
-            destination = str(target).casefold()
-            if destination in destinations or address in states or identity in identities:
-                raise ValueError(f"配置文件、标识或状态地址重复：{identity}")
+            source = _config_file(root, entry.id, spec, group)
+            destination = str(source.path).casefold()
+            if destination in destinations or source.address in states or source.identity in identities:
+                raise ValueError(f"配置文件、标识或状态地址重复：{source.identity}")
             destinations.add(destination)
-            states.add(address)
-            identities.add(identity)
-            sources.append(ConfigFile(identity, spec, target, address))
+            states.add(source.address)
+            identities.add(source.identity)
+            sources.append(source)
     return tuple(sources)
 
 
