@@ -31,6 +31,7 @@
 - [配置模板与表单](reference/configuration-forms.md)：从插件模板提供配置标题、字段说明和控件提示。
 - [公共 ID 查询](reference/public-ids.md)：身份规则、静态目录与运行定义；完整条目从清单查询。
 - [开发与验证](development/workflow.md)：检查、生成、分发和发布。
+- [代码可读性审阅](development/code-review.md)沿调用链分析附件回执、测试夹具、装配和调度。
 - [维护文档站](development/docsite.md)：VitePress 构建、内容边界和复用来源。
 - [变更与验收](../CHANGELOG/INDEX.md)：按独立变更保存结果与验证证据，并提供版本汇总约定。
 
