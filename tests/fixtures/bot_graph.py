@@ -107,7 +107,7 @@ class FixtureHost(Host):
         saved = self.root / "config/assembly.toml"
         if not self.options and saved.exists():
             return tomllib.loads(saved.read_text())
-        d = tomllib.loads(files("aurora_bot").joinpath("presets/simple.toml").read_text())
+        d = tomllib.loads(files("aurora_bot").joinpath("presets/simple.toml").read_text(encoding="utf-8"))
         options = self.options
         owner = options.get("instance_id", "main")
         ins = d["instances"]
@@ -148,7 +148,7 @@ class FixtureHost(Host):
         def enabled(name):
             return options.get(name, {}).get("enabled", False)
 
-        resources = ins["collection"]["resources"].setdefault("tools", {})
+        resources = ins["collection"].setdefault("resources", {}).setdefault("tools", {})
         tools = ins["collection"]["options"]["tools"]
         if enabled("notes"):
             from aurora_bot.work_notes import NOTE_TOOLS

@@ -210,7 +210,7 @@ def setup(
 
     from tests.fixtures.bot_graph import FixtureHost
 
-    base = tomllib.loads(files("aurora_bot").joinpath("presets/simple.toml").read_text())["plugins"]
+    base = tomllib.loads(files("aurora_bot").joinpath("presets/simple.toml").read_text(encoding="utf-8"))["plugins"]
     selected = load_plugins(
         explicit=extra_plugins,
         enabled=tuple(

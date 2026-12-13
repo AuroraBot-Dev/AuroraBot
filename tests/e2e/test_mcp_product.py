@@ -75,7 +75,7 @@ def seed(root, server, *, explicit=False):
     assembly = root / "config/assembly.toml"
     import tomllib
 
-    declaration = tomllib.loads(assembly.read_text())
+    declaration = tomllib.loads(assembly.read_text(encoding="utf-8"))
     declaration["plugins"].append("test.product")
     declaration["instances"]["chat"]["options"]["profile"] = "test"
     name = automatic_name("sample", "echo")
