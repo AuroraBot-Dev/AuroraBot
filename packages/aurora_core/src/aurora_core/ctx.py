@@ -7,7 +7,17 @@ from dataclasses import dataclass
 from threading import get_ident
 from typing import Literal
 
-from ._meta import CTX_CHANGED, CTX_DELETE, CTX_GET, CTX_LIST, CTX_SET, CTX_SUBSCRIBE, CTX_UNSUBSCRIBE, HOST_DEFINITIONS
+from ._meta import (
+    CTX_CALL,
+    CTX_CHANGED,
+    CTX_DELETE,
+    CTX_GET,
+    CTX_LIST,
+    CTX_SET,
+    CTX_SUBSCRIBE,
+    CTX_UNSUBSCRIBE,
+    HOST_DEFINITIONS,
+)
 from .declarations import entry_from, operation
 from .events import Event, EventBus
 from .ids import Id
@@ -313,7 +323,7 @@ class Context:
 
 
 def install_context(registry: DefinitionRegistry) -> Context:
-    """将当前 ctx 的六个操作和变化事件登记至总表，重复装配报错。"""
+    """登记当前 ctx 的操作、变化事件与非持久调用空间，重复装配报错。"""
     ctx = Context(registry)
     registry.register_many(
         [
@@ -322,6 +332,7 @@ def install_context(registry: DefinitionRegistry) -> Context:
                 for target in (ctx.get, ctx.set, ctx.delete, ctx.list, ctx.subscribe, ctx.unsubscribe)
             ),
             HOST_DEFINITIONS[CTX_CHANGED].bind(StateChange),
+            HOST_DEFINITIONS[CTX_CALL].bind(StateKey(persistent=False)),
         ]
     )
     return ctx

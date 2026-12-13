@@ -177,3 +177,11 @@ summary = "共享状态变化事件"
 
 [definitions.CTX_CHANGED.register_to]
 id = "org.aurora.core:registries/events"
+
+[definitions.CTX_CALL]
+id = "org.aurora.core:state/ctx/call"
+kind = "state_key"
+summary = "单次调用的临时输入、输出与状态，不进入快照"
+
+[definitions.CTX_CALL.register_to]
+id = "org.aurora.core:registries/state_keys"

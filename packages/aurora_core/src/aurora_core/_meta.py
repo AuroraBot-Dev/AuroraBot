@@ -25,6 +25,7 @@ CTX_LIST = Id("org.aurora.core:operations/ctx/list")
 CTX_SUBSCRIBE = Id("org.aurora.core:operations/ctx/subscribe")
 CTX_UNSUBSCRIBE = Id("org.aurora.core:operations/ctx/unsubscribe")
 CTX_CHANGED = Id("org.aurora.core:events/ctx/changed")
+CTX_CALL = Id("org.aurora.core:state/ctx/call")
 
 HOST_DEFINITIONS = {
     REGISTRY_DIRECTORY: Definition(REGISTRY_DIRECTORY, "registry", "aurora_core", register_to=None),
@@ -65,4 +66,5 @@ HOST_DEFINITIONS = {
         CTX_UNSUBSCRIBE, "operation", "aurora_core", register_to=Id("org.aurora.core:registries/operations")
     ),
     CTX_CHANGED: Definition(CTX_CHANGED, "event", "aurora_core", register_to=Id("org.aurora.core:registries/events")),
+    CTX_CALL: Definition(CTX_CALL, "state_key", "aurora_core", register_to=Id("org.aurora.core:registries/state_keys")),
 }
