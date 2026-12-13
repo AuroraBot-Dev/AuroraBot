@@ -6,23 +6,19 @@ from importlib.resources import files
 from typing import cast
 
 from aurora_config import ConfigSchema
-from aurora_control import ExecutionPlug, ExecutionRequest
+from aurora_control import ExecutionRequest
 from aurora_core import plug
 from aurora_core.json_data import encode_json
-from aurora_tools.execution import ToolExecutionError, ToolInstance
+from aurora_tools.execution import ToolExecutionError
 from aurora_world import CursorError, WorldContentPage, WorldRecords
 
+from ._service_tool import ServiceTool
 from .plugins.world_view._meta import COMPONENT, EXECUTE, READ_EVENT
 
-CONTRACTS = {
-    name: json.loads(
-        files("aurora_bot").joinpath("plugins/world_view/" + name + ".schema.json").read_text(encoding="utf-8")
-    )
-    for name in ["read_event"]
-}
-
-_PARAMETERS = CONTRACTS["read_event"]["parameters"]
-_ARGUMENTS = ConfigSchema(_PARAMETERS)
+READ_EVENT_DEFINITION = json.loads(
+    files("aurora_bot.plugins.world_view").joinpath("read_event.schema.json").read_text(encoding="utf-8")
+)
+_ARGUMENTS = ConfigSchema(READ_EVENT_DEFINITION["parameters"])
 
 
 def _value(page: WorldContentPage, text: str) -> dict:
@@ -46,7 +42,7 @@ def _value(page: WorldContentPage, text: str) -> dict:
 class EventArchive:
     """固定到装配所持 world，预算覆盖返回 value 的 JSON，不包含工具结果外层信封。"""
 
-    def __init__(self, records: WorldRecords | None, *, max_chars: int = 8000, ctx=None, states=None) -> None:
+    def __init__(self, records: WorldRecords | None = None, *, max_chars: int = 8000, ctx=None, states=None) -> None:
         if type(max_chars) is not int or not 1024 <= max_chars <= 32000:
             raise ValueError("归档工具预算须在 1024 到 32000 字符之间")
         self.records, self.max_chars = records, max_chars
@@ -89,29 +85,15 @@ class EventArchive:
         return _value(page, page.text[:low])
 
 
-class BoundTool:
-    """执行已选择的产品工具，借用装配显式提供的服务。"""
-
-    def __init__(self, ctx, input_state, output_state, service, action=None):
-        self.ctx, self.input_state, self.output_state = ctx, input_state, output_state
-        self.service, self.action = service, action
-
+class BoundTool(ServiceTool):
     @plug(EXECUTE)
     async def execute(self, request: ExecutionRequest) -> None:
-        call = cast(dict, self.input_state.get(self.ctx, request))
-        arguments = dict(call["arguments"])
-        offset = arguments.get("offset")
-        if type(offset) is float and offset.is_integer():
-            arguments["offset"] = int(offset)
+        arguments = self.read_call(request, "offset")["arguments"]
         result = self.service.read(arguments)
         self.output_state.set(self.ctx, request, result)
 
 
-async def create_reader(*, ctx, storage, instance_id, input_state, output_state, owner, resources, config):
-    tool = BoundTool(ctx, input_state, output_state, resources["archive"], None)
-    return ToolInstance(
-        ExecutionPlug(COMPONENT, tool.execute, {"input": input_state, "output": output_state}, instance_id=instance_id)
-    )
+create_reader = BoundTool.factory(COMPONENT, "archive")
 
 
-__all__ = ["READ_EVENT", "BoundTool", "EventArchive", "create_reader"]
+__all__ = ["READ_EVENT", "READ_EVENT_DEFINITION", "BoundTool", "EventArchive", "create_reader"]

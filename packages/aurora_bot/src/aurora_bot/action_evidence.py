@@ -8,14 +8,15 @@ from importlib.resources import files
 from typing import cast
 
 from aurora_config import ConfigSchema, ConfigSpec, ConfigTemplate
-from aurora_control import ExecutionPlug, ExecutionRequest
+from aurora_control import ExecutionRequest
 from aurora_core import plug
 from aurora_core.components import ComponentFactory
 from aurora_core.json_data import decode_json, encode_json
 from aurora_core.storage import StorageService
 from aurora_tools.contract import ToolBatchRequest, ToolCall, ToolResult
-from aurora_tools.execution import ToolExecutionError, ToolInstance, ToolSpec
+from aurora_tools.execution import ToolExecutionError, ToolSpec
 
+from ._service_tool import ServiceTool
 from .plugins.actions._meta import (
     CLEAN,
     COMPONENT,
@@ -285,29 +286,15 @@ class ActionEvidence:
         return page(low)
 
 
-class BoundTool:
-    """执行已选择的产品工具，借用装配显式提供的服务。"""
-
-    def __init__(self, ctx, input_state, output_state, service, action=None):
-        self.ctx, self.input_state, self.output_state = ctx, input_state, output_state
-        self.service, self.action = service, action
-
+class BoundTool(ServiceTool):
     @plug(EXECUTE)
     async def execute(self, request: ExecutionRequest) -> None:
-        call = cast(dict, self.input_state.get(self.ctx, request))
-        arguments = dict(call["arguments"])
-        offset = arguments.get("offset")
-        if type(offset) is float and offset.is_integer():
-            arguments["offset"] = int(offset)
+        arguments = self.read_call(request, "offset")["arguments"]
         result = self.service.read(**arguments)
         self.output_state.set(self.ctx, request, result)
 
 
-async def create_reader(*, ctx, storage, instance_id, input_state, output_state, owner, resources, config):
-    tool = BoundTool(ctx, input_state, output_state, resources["evidence"], None)
-    return ToolInstance(
-        ExecutionPlug(COMPONENT, tool.execute, {"input": input_state, "output": output_state}, instance_id=instance_id)
-    )
+create_reader = BoundTool.factory(COMPONENT, "evidence")
 
 
 def plugin():

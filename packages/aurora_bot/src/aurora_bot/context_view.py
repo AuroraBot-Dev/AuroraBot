@@ -1,7 +1,5 @@
 """将世界记录、本实例笔记和执行证据呈现为有界观察，不读取配置或执行工作区。"""
 
-import json
-from importlib.resources import files
 from typing import TypedDict, cast
 
 from aurora_config import ConfigSchema, ConfigSpec, ConfigTemplate
@@ -13,7 +11,7 @@ from aurora_tools.execution import ToolSpec
 from aurora_world import ENVIRONMENT, RECORDS, WorldRecords
 
 from .action_evidence import ActionEvidence
-from .event_archive import BoundTool, EventArchive, create_reader
+from .event_archive import READ_EVENT_DEFINITION, BoundTool, EventArchive, create_reader
 from .plugins.world_view._meta import (
     COMPONENT,
     CONFIG_STATE,
@@ -23,17 +21,10 @@ from .plugins.world_view._meta import (
     READ_EVENT,
     world_view_plugin,
 )
-
-CONTRACTS = {
-    name: json.loads(
-        files("aurora_bot").joinpath("plugins/world_view/" + name + ".schema.json").read_text(encoding="utf-8")
-    )
-    for name in ["read_event"]
-}
-
 from .plugins.world_view.parameters import schema
+from .work_notes import WorkNotes
 
-CONTRACTS["config"] = schema()
+CONTRACTS = {"config": schema(), "read_event": READ_EVENT_DEFINITION}
 
 
 class ContextViewConfig(TypedDict):
@@ -42,9 +33,6 @@ class ContextViewConfig(TypedDict):
     notes: bool
     actions: bool
     max_chars: int
-
-
-from .work_notes import WorkNotes
 
 
 def _fit(item: dict, budget: int) -> dict | None:
@@ -216,7 +204,7 @@ def plugin():
                 bind=bind_by_name,
             ),
             "archive": ComponentFactory(
-                lambda ctx, states: EventArchive(None, ctx=ctx, states=states),
+                EventArchive,
                 lambda instance: InstanceExport(resources={"archive": instance}),
                 bind=bind_by_name,
             ),

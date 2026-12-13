@@ -2,19 +2,19 @@
 
 import json
 from collections.abc import Callable
-from functools import partial
 from importlib.resources import files
 from re import fullmatch
 from time import time
 from typing import cast
 
 from aurora_config import ConfigSchema
-from aurora_control import ExecutionPlug, ExecutionRequest, InstanceStateBinding
+from aurora_control import ExecutionRequest, InstanceStateBinding
 from aurora_core import plug
 from aurora_core.components import ComponentFactory, InstanceExport
 from aurora_core.ctx import Context, StateKey
-from aurora_tools.execution import ToolExecutionError, ToolInstance, ToolSpec
+from aurora_tools.execution import ToolExecutionError, ToolSpec
 
+from ._service_tool import ServiceTool
 from .plugins.notes._meta import COMPONENT, EXECUTE, LIST, NOTES, READ, WRITE, notes_plugin
 
 CONTRACTS = {
@@ -163,22 +163,11 @@ class WorkNotes:
         }
 
 
-class BoundTool:
-    """执行已选择的产品工具，借用装配显式提供的服务。"""
-
-    def __init__(self, ctx, input_state, output_state, service, action=None):
-        self.ctx, self.input_state, self.output_state = ctx, input_state, output_state
-        self.service, self.action = service, action
-
+class BoundTool(ServiceTool):
     @plug(EXECUTE)
     async def execute(self, request: ExecutionRequest) -> None:
-        call = cast(dict, self.input_state.get(self.ctx, request))
-        arguments = {
-            name: int(value)
-            if name in ("expected_revision", "limit") and type(value) is float and value.is_integer()
-            else value
-            for name, value in call["arguments"].items()
-        }
+        call = self.read_call(request, "expected_revision", "limit")
+        arguments = call["arguments"]
         if self.action == "write":
             result = self.service.write(arguments, request, call["id"])
         elif self.action == "read":
@@ -188,13 +177,6 @@ class BoundTool:
         self.output_state.set(self.ctx, request, result)
 
 
-async def _factory(action, *, ctx, storage, instance_id, input_state, output_state, owner, resources, config):
-    tool = BoundTool(ctx, input_state, output_state, resources["notes"], action)
-    return ToolInstance(
-        ExecutionPlug(COMPONENT, tool.execute, {"input": input_state, "output": output_state}, instance_id=instance_id)
-    )
-
-
 def plugin():
     return notes_plugin(
         targets={
@@ -202,7 +184,7 @@ def plugin():
             COMPONENT: BoundTool,
             EXECUTE: BoundTool.execute,
             **{
-                identity: ToolSpec(COMPONENT, CONTRACTS[action], factory=partial(_factory, action))
+                identity: ToolSpec(COMPONENT, CONTRACTS[action], factory=BoundTool.factory(COMPONENT, "notes", action))
                 for action, identity in NOTE_TOOLS.items()
             },
         },

@@ -6,7 +6,6 @@ import logging
 import math
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
-from functools import partial
 from importlib.resources import files
 from time import time
 from typing import cast
@@ -14,12 +13,13 @@ from typing import cast
 from aurora_agent.react import AgentBusyError, ReActAgent
 from aurora_agent.runtime import AgentRuntime
 from aurora_config import ConfigSchema
-from aurora_control import ExecutionPlug, ExecutionRequest
+from aurora_control import ExecutionRequest
 from aurora_core import plug
 from aurora_core.components import ComponentFactory, bind_by_name
 from aurora_core.ctx import Context, StateKey
-from aurora_tools.execution import ToolExecutionError, ToolInstance, ToolSpec
+from aurora_tools.execution import ToolExecutionError, ToolSpec
 
+from ._service_tool import ServiceTool
 from .plugins.self_control._meta import (
     AUTONOMY,
     CANCEL,
@@ -308,28 +308,15 @@ class SelfControl:
             self._save(error="WakeupFailed")
 
 
-class BoundTool:
-    """执行已选择的产品工具，借用装配显式提供的服务。"""
-
-    def __init__(self, ctx, input_state, output_state, service, action=None):
-        self.ctx, self.input_state, self.output_state = ctx, input_state, output_state
-        self.service, self.action = service, action
-
+class BoundTool(ServiceTool):
     @plug(EXECUTE)
     async def execute(self, request: ExecutionRequest) -> None:
-        call = cast(dict, self.input_state.get(self.ctx, request))
+        call = self.read_call(request)
         try:
             result = self.service.execute(self.action, call["arguments"], request, call["id"])
         except ValueError as error:
             raise ToolExecutionError("invalid_control", str(error)) from None
         self.output_state.set(self.ctx, request, result)
-
-
-async def create_tool(action, *, ctx, storage, instance_id, input_state, output_state, owner, resources, config):
-    tool = BoundTool(ctx, input_state, output_state, resources["control"], action)
-    return ToolInstance(
-        ExecutionPlug(COMPONENT, tool.execute, {"input": input_state, "output": output_state}, instance_id=instance_id)
-    )
 
 
 def plugin():
@@ -339,7 +326,9 @@ def plugin():
             COMPONENT: BoundTool,
             EXECUTE: BoundTool.execute,
             **{
-                identity: ToolSpec(COMPONENT, CONTRACTS[action], factory=partial(create_tool, action))
+                identity: ToolSpec(
+                    COMPONENT, CONTRACTS[action], factory=BoundTool.factory(COMPONENT, "control", action)
+                )
                 for action, identity in SELF_TOOLS.items()
             },
         },
