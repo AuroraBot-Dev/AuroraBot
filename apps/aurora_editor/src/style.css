@@ -1,0 +1,740 @@
+@import 'tailwindcss' source(none);
+@import '@kungal/ui-tokens/css';
+@import '@kungal/ui-vue/style.css';
+
+@source '../node_modules/@kungal/ui-vue/dist';
+@source '../node_modules/@kungal/ui-core/dist';
+
+:root {
+  --ink: #22304a;
+  --hint: #65748b;
+  --line: #dee5ef;
+  --fog: #f6f8fc;
+  --blue: #305ec6;
+  --tint: #e8efff;
+  --teal: #087868;
+
+  font:
+    14px/1.55 system-ui,
+    'Microsoft YaHei',
+    sans-serif;
+  color: var(--ink);
+}
+
+* {
+  scrollbar-color: #ccd5e4 transparent;
+  scrollbar-width: thin;
+}
+
+#app {
+  display: grid;
+  grid-template-rows: 54px minmax(0, 1fr) clamp(110px, 16vh, 170px);
+  min-width: 1020px;
+  height: 100dvh;
+  min-height: 580px;
+}
+
+button,
+summary,
+select {
+  cursor: pointer;
+}
+
+button,
+summary,
+.project,
+.readonly,
+.link,
+.pane-title,
+.search,
+.scope,
+.role-title,
+.identity,
+.bindings,
+.chips,
+header,
+.switcher,
+.controls,
+.tabs,
+.dock-tabs,
+.rail-info,
+.refs {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+}
+
+button {
+  text-align: left;
+  border-radius: 6px;
+}
+
+button:hover:not(:disabled),
+summary:hover {
+  color: var(--blue);
+  background: var(--tint);
+}
+
+button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: -2px;
+}
+
+svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+select,
+.search {
+  padding: 6px 10px;
+  font-size: 13px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+}
+
+select {
+  max-width: 280px;
+}
+
+code,
+pre,
+.console,
+.instance,
+.node {
+  font-family: Consolas, 'Microsoft YaHei', monospace;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+pre,
+.error,
+.node code {
+  white-space: pre-wrap;
+}
+
+small,
+.muted,
+.project,
+.role p,
+.source,
+.chips,
+.bindings,
+.scope,
+.rail-info,
+.console {
+  font-size: 13px;
+  color: var(--hint);
+}
+
+small {
+  font-size: 12px;
+}
+
+.link {
+  display: inline-flex;
+  font:
+    13px/1.6 Consolas,
+    'Microsoft YaHei',
+    monospace;
+  color: var(--blue);
+  overflow-wrap: anywhere;
+}
+
+.link svg {
+  width: 13px;
+}
+
+header {
+  padding: 0 15px;
+  background: var(--fog);
+  border-bottom: 1px solid var(--line);
+}
+
+header strong {
+  font-size: 17px;
+  letter-spacing: -0.5px;
+}
+
+.project {
+  padding-left: 20px;
+  margin-left: 18px;
+  border-left: 1px solid var(--line);
+}
+
+.readonly {
+  margin: 0 10px 0 auto;
+  font-size: 12px;
+  color: var(--teal);
+}
+
+header button,
+.tabs button,
+.dock-tabs button,
+.controls button {
+  padding: 8px;
+}
+
+.column,
+.work-area {
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.rail {
+  background: var(--fog);
+  border-right: 1px solid var(--line);
+}
+
+.switcher {
+  gap: 2px;
+  padding: 3px;
+  margin: 14px 10px 10px;
+  background: #e9edf5;
+  border-radius: 8px;
+}
+
+.switcher button {
+  flex: 1;
+  gap: 4px;
+  justify-content: center;
+  padding: 5px 0;
+  font-size: 13px;
+}
+
+.switcher .active {
+  color: var(--blue);
+  background: white;
+  box-shadow: 0 1px 4px #1f387119;
+}
+
+.search {
+  margin: 0 10px 10px;
+  color: var(--hint);
+}
+
+.search input {
+  flex: 1;
+  min-width: 0;
+  color: var(--ink);
+  outline: none;
+}
+
+.search:focus-within {
+  border-color: var(--blue);
+}
+
+.tree {
+  padding: 0 8px 18px;
+}
+
+.tree summary {
+  padding: 8px 4px;
+  font:
+    600 14px Consolas,
+    monospace;
+  border-radius: 6px;
+}
+
+.tree summary small,
+.component-name small,
+.badge,
+.tree i {
+  margin-left: auto;
+}
+
+.tree summary svg:first-child {
+  width: 14px;
+}
+
+.tree details:not([open]) summary svg:first-child {
+  transform: rotate(-90deg);
+}
+
+.tree button {
+  width: 100%;
+  padding: 6px 12px 6px 44px;
+  font-size: 13px;
+}
+
+.tree .instance {
+  padding: 7px 9px;
+  overflow-wrap: anywhere;
+}
+
+.tree button.active,
+.controls button.active,
+.scope button {
+  font-weight: 600;
+  color: var(--blue);
+  background: var(--tint);
+}
+
+.empty-result {
+  padding: 15px;
+}
+
+.empty-result:not(:only-child) {
+  display: none;
+}
+
+.rail-info {
+  padding: 12px 16px;
+  font-size: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.rail i {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  background: #20ac91;
+  border-radius: 50%;
+}
+
+.tabs,
+.pane-title,
+.dock-tabs {
+  flex: none;
+  gap: 2px;
+  height: 43px;
+  padding: 0 10px;
+  font-size: 13px;
+  border-bottom: 1px solid var(--line);
+}
+
+.tabs button,
+.dock-tabs button {
+  color: var(--hint);
+}
+
+.tabs button:nth-child(n + 3),
+.dock-tabs button {
+  height: 100%;
+  padding: 0 14px;
+  border-radius: 0;
+}
+
+.tabs button.active,
+.dock-tabs button.active {
+  font-weight: 600;
+  color: var(--blue);
+  box-shadow: inset 0 -2px var(--blue);
+}
+
+.document {
+  display: flex;
+  flex-direction: column;
+}
+
+.plugin,
+pre,
+.placeholder {
+  padding: 26px clamp(20px, 3vw, 48px);
+}
+
+.identity {
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+.mark {
+  padding: 13px;
+  color: var(--blue);
+  background: var(--tint);
+  border-radius: 14px;
+}
+
+.mark svg {
+  width: 25px;
+  height: 25px;
+}
+
+h1 {
+  font-size: 22px;
+  font-weight: 650;
+}
+
+.identity code,
+.definition div,
+.component p {
+  font-size: 13px;
+  color: var(--hint);
+}
+
+.badge,
+.chips button,
+.scope button {
+  padding: 3px 8px;
+  font-size: 12px;
+  background: var(--fog);
+  border-radius: 6px;
+}
+
+.badge.enabled {
+  color: var(--teal);
+  background: #e0f6ef;
+}
+
+.chips,
+.bindings,
+.scope,
+.role-title,
+.controls,
+.refs {
+  flex-wrap: wrap;
+}
+
+.chips {
+  margin-top: 16px;
+}
+
+.chips button {
+  font-family: Consolas, monospace;
+}
+
+h2 {
+  font-weight: 650;
+}
+
+.plugin h2 {
+  margin: 26px 0 10px;
+}
+
+.plugin h2 small {
+  margin-left: 5px;
+}
+
+.component {
+  padding: 14px 16px;
+  margin: 10px 0;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+
+.component.picked {
+  background: #f8faff;
+  border-color: #a9bef4;
+}
+
+.component-name {
+  width: 100%;
+  font:
+    600 15px Consolas,
+    monospace;
+}
+
+.component p,
+.bindings {
+  margin-top: 9px;
+}
+
+.definition {
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+
+.definition code {
+  color: #344f86;
+}
+
+.definition small {
+  padding-right: 8px;
+  color: var(--teal);
+}
+
+.reveal {
+  margin-top: 20px;
+}
+
+.inspector {
+  border-left: 1px solid var(--line);
+}
+
+.pane-title {
+  gap: 8px;
+  padding: 0 16px;
+}
+
+.source,
+.role,
+.option {
+  padding: 10px 16px;
+  overflow-wrap: anywhere;
+}
+
+.source {
+  display: grid;
+  gap: 4px;
+  padding-block: 15px;
+}
+
+h3 {
+  font:
+    600 17px Consolas,
+    monospace;
+  color: var(--ink);
+}
+
+h4 {
+  padding: 6px 16px;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--fog);
+  border-block: 1px solid var(--line);
+}
+
+.role + .role {
+  border-top: 1px solid #edf0f6;
+}
+
+.role-title {
+  justify-content: space-between;
+  font-family: Consolas, 'Microsoft YaHei', monospace;
+}
+
+.role p {
+  margin-top: 3px;
+  font-size: 12px;
+}
+
+.role.picked {
+  background: var(--tint);
+}
+
+.controls {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  flex: none;
+  gap: 2px;
+  padding: 8px 12px;
+  font-size: 13px;
+  background: white;
+  border-bottom: 1px solid var(--line);
+}
+
+.controls select {
+  margin-left: auto;
+}
+
+.canvas {
+  flex: 1;
+  padding: 20px;
+  background:
+    radial-gradient(#dfe6f2 0.9px, transparent 1px) 0 0/16px 16px,
+    #f8fafe;
+}
+
+.scope {
+  margin-bottom: 24px;
+}
+
+.scope strong {
+  font-size: 16px;
+  color: var(--ink);
+}
+
+.scope span {
+  margin-left: auto;
+}
+
+.cluster {
+  display: grid;
+  grid-template-columns: 42% 58%;
+  align-items: center;
+  max-width: 960px;
+  margin: 15px auto;
+}
+
+.node {
+  display: grid;
+  gap: 5px;
+  width: 100%;
+  padding: 12px;
+  background: white;
+  border: 1px solid #c4d1e6;
+  border-radius: 9px;
+  box-shadow: 0 2px 5px #304d9010;
+}
+
+.node.picked {
+  border-color: #6188df;
+  box-shadow: 0 0 0 2px #447aff20;
+}
+
+.node b {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 15px;
+  color: var(--blue);
+}
+
+.node code {
+  font-size: 12px;
+}
+
+.address b,
+.shared .node b {
+  color: var(--teal);
+}
+
+.branch {
+  position: relative;
+  display: grid;
+  grid-template-columns: 27% 73%;
+  align-items: center;
+  padding: 7px 0;
+}
+
+.wire {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 2px;
+  color: var(--blue);
+  background: #91a9d6;
+}
+
+.wire small {
+  position: absolute;
+  padding: 0 5px;
+  color: inherit;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.wire::after {
+  position: absolute;
+  right: 0;
+  content: '';
+  border: 5px solid transparent;
+  border-right: 0;
+  border-left-color: #91a9d6;
+}
+
+.branch:not(:only-child)::before {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 6%;
+  content: '';
+  border-left: 2px solid #91a9d6;
+}
+
+.branch:first-child::before {
+  top: 50%;
+}
+
+.branch:last-child::before {
+  bottom: 50%;
+}
+
+.branch:not(:only-child) .wire {
+  margin-left: 22%;
+}
+
+.branches {
+  position: relative;
+}
+
+.branches:has(.branch + .branch)::before {
+  position: absolute;
+  top: 50%;
+  width: 6%;
+  content: '';
+  border-top: 2px solid #91a9d6;
+}
+
+.shared .wire {
+  background: transparent;
+  border-top: 2px dashed #66baa9;
+}
+
+.shared .wire::after {
+  display: none;
+}
+
+.linear {
+  background: white;
+}
+
+.linear .node {
+  display: flex;
+  flex-wrap: wrap;
+  padding: 5px;
+  color: var(--ink);
+  border: none;
+  box-shadow: none;
+}
+
+.linear .branch::before,
+.linear .branches::before {
+  display: none;
+}
+
+.linear .branch {
+  grid-template-columns: 84px 1fr;
+  padding: 3px 0;
+  margin-left: 18px;
+  font-size: 12px;
+  color: var(--hint);
+}
+
+.linear .cluster {
+  display: block;
+  padding: 8px 0;
+  margin: 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.linear .node.picked {
+  background: var(--tint);
+}
+
+footer {
+  display: flex;
+  flex-direction: column;
+  background: var(--fog);
+  border-top: 1px solid var(--line);
+}
+
+.dock-tabs {
+  height: 35px;
+}
+
+.console {
+  padding: 8px 20px;
+  line-height: 1.9;
+  user-select: text;
+}
+
+.console button {
+  margin-right: 10px;
+}
+
+.error {
+  color: #ad3840;
+}

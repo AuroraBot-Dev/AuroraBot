@@ -1,10 +1,32 @@
-# Aurora Editor 设计
+# Aurora Editor 只读工作区与设计
 
-> 设计提案 · 2026-12-13。当前可用的是[插件与装配查询](../reference/public-ids.md)。本文描述拟建的独立应用 `apps/aurora_editor`，首期只读。
+> [独立应用](../../apps/aurora_editor/)已提供 M1 静态浏览。装配编辑、连接宿主、追踪与实验仍在规划中。
 
 装配中明明有世界视图，为什么 `cadence` 没接到它？开发者调整主动节律时，需要分别查插件清单、装配文件和配置模板。Editor 要把这些线索放在同一个对象旁边，让开发者能从任何一条线索追到对应的声明。
 
 **首期成功的标志是，插件作者无需编写专属前端，装配者也能在 Bot 未启动时查清一个实例的能力、连接和缺失的信息。** 至于某次运行是否触发了这个实例、它做了什么决定，界面要明确说明还需要哪些运行证据。
+
+## 启动
+
+在仓库根目录准备依赖，已完成安装时只需执行最后一行。
+
+```powershell
+uv sync --locked --all-packages
+pnpm install --frozen-lockfile
+pnpm editor
+```
+
+打开 [本地工作区](http://127.0.0.1:5174/)。初始只查询当前 uv 工作区的发行目录。右上角可切换正式预设、基础对话和安装助手。下方「输出」显示解释器、文件来源和实例数量。修改装配后点刷新。修改插件声明后先按[清单说明](../reference/plugin-manifest.md)更新发行目录，再刷新。
+
+也可以在启动前指定一份仓库内的装配副本。下面用安装助手的装配演示，启动后在右上角选择「自选装配」。停止服务后可用最后一行清除当前 PowerShell 会话的设置。
+
+```powershell
+$env:AURORA_EDITOR_ASSEMBLY = 'examples/onboarding/plugin.config.tomls/assembly.toml'
+pnpm editor
+Remove-Item Env:AURORA_EDITOR_ASSEMBLY
+```
+
+只选择可在开发界面展示的装配文件。实例选项会原样显示。目录查询由 [Vite 本机服务](../../apps/aurora_editor/vite.config.ts)调用[静态查询脚本](../../apps/aurora_editor/dev/query.py)，浏览器只提交预设标识。单独部署前端构建产物无法提供查询服务。
 
 ## 产品边界
 
@@ -42,7 +64,7 @@ Editor 优先服务桌面浏览器。沿用 Panel 的 Vue、TypeScript、Vite、
 
 ## 工作区与选择
 
-采用多标签工作区。插件说明、实例关系图和声明详情可以同时打开。右侧检查器始终跟随当前标签中的选择。
+工作区提供「插件说明」「装配关系」「清单」三个固定标签。右侧检查器跟随选择。选中有实例的组件后可以打开装配关系。「清单」展示发行目录中的结构化声明和契约。
 
 ```text
 工作区    AuroraBot    Python 环境    default.toml    静态计划    刷新
@@ -99,11 +121,13 @@ flowchart LR
 | --- | --- | --- |
 | 当前环境能查到什么 | [发行目录查询](../../packages/aurora_host/src/aurora_host/catalog.py)及 `plugin list/show` | 已安装发行包公开了哪些清单、定义、角色说明和契约 |
 | 文件如何组装实例 | [装配计划](../../packages/aurora_host/src/aurora_host/assembly.py)与 [`describe_plan`](../../packages/aurora_host/src/aurora_host/inspection.py) | 哪些插件被选用、角色绑定到哪里、哪些连接待展开 |
-| 某项配置是什么意思 | [配置模板与表单](../reference/configuration-forms.md) | 模板能提供的说明和字段，缺失时仅展示已有声明 |
+| 某项配置是什么意思 | 清单中的契约及[配置模板与表单](../reference/configuration-forms.md) | 当前可查清单内的 schema。模板中的说明需另查，界面不加载用户配置 |
 
 静态查询只读工作区内选定的装配和发行目录。浏览器不能提交任意命令或读取任意路径。查询不导入能力实现，不创建业务数据目录，不读取凭证，不启动模型、MCP 或世界来源。源码清单和已安装目录可能不同，界面标明当前环境及目录来源，提供重新查询入口。
 
-首期沿用项目的基础 UI。节点画布优先评估 [Vue Flow](https://vueflow.dev/)，用真实预设验证多端口、同槽多条边、局部展开和选择联动。画布只负责展示与交互，换用列表也能得到相同的关系。具体库版本、布局算法和开发服务的启动方式留待原型验证。引入依赖时核对对应版本的许可证。
+首期复用 KUN 分栏。关系图和列表共用[关系索引](../../apps/aurora_editor/src/plan.ts)，按端口或状态地址分组。选择资源提供方可查看同一导出的全部使用者，选择插头可查回同槽调用。全图按组铺开，同一实例可能出现在多组中。后续需要拖拽接线时再评估 [Vue Flow](https://vueflow.dev/) 等画布库。
+
+「问题」覆盖装配解析、必需输入和状态、端点与资源引用等静态检查。实例选项的完整校验、工厂实际导出、动态集合成员和运行结果仍由宿主确认。
 
 ### 查询失败时保留什么
 
@@ -126,7 +150,7 @@ flowchart LR
 
 ## 首期验收
 
-在已安装工作区依赖的环境，从仓库根目录运行以下命令即可获得对照数据。它们可在 Editor 开发前使用。
+从仓库根目录运行以下命令即可获得对照数据。
 
 ```powershell
 uv run --locked aurora plugin list --format json
@@ -135,7 +159,7 @@ uv run --locked aurora --assembly-file packages/aurora_bot/src/aurora_bot/preset
 uv run --locked aurora --assembly-file packages/aurora_bot/src/aurora_bot/presets/simple.toml assembly plan --format json
 ```
 
-首期用以下任务验收界面。当前文档只核对查询基准，界面验证留到实现时执行。
+打开工作区后依次验证以下任务。
 
 | 操作 | 通过条件 |
 | --- | --- |
