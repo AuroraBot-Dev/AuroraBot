@@ -2,7 +2,6 @@
 
 import asyncio
 from collections.abc import Callable
-from contextlib import asynccontextmanager
 
 import aurora_core as aurora
 from aurora_core.ctx import Context
@@ -10,15 +9,20 @@ from aurora_core.declarations import plug_id
 
 from ._meta import (
     BRANCH,
+    BRANCH_CHILDREN,
     BRANCH_EXECUTE,
     CONTROL,
+    CONTROL_CHILDREN,
     CONTROL_EXECUTE,
     CONTROL_STATE,
     PARALLEL,
+    PARALLEL_CHILDREN,
     PARALLEL_EXECUTE,
     SERIAL,
+    SERIAL_CHILDREN,
     SERIAL_EXECUTE,
     WHILE,
+    WHILE_CHILDREN,
     WHILE_EXECUTE,
 )
 from .execution import ExecutionLink, ExecutionPlug, ExecutionRequest, ExecutionSlot
@@ -32,6 +36,7 @@ class Controller:
     """
 
     definition_id = CONTROL
+    children_id = CONTROL_CHILDREN
 
     def __init__(self, ctx: Context, slot: ExecutionSlot) -> None:
         if slot.definition_id != self.definition_id:
@@ -66,11 +71,6 @@ class Controller:
 
     @aurora.plug(CONTROL_EXECUTE)
     async def execute(self, request: ExecutionRequest) -> None:
-        async with self._execution(request):
-            await self._run(request)
-
-    @asynccontextmanager
-    async def _execution(self, request: ExecutionRequest):
         """发布 running 与终态后清理本次状态；异常与取消继续传播给调用方。"""
         self.ctx.set(
             CONTROL_STATE,
@@ -78,7 +78,7 @@ class Controller:
             location=self._location(request),
         )
         try:
-            yield
+            await self._run(request)
         except asyncio.CancelledError:
             self._update(request, status="cancelled")
             raise
@@ -101,12 +101,15 @@ class Serial(Controller):
     """按连接顺序等待子组件，失败或取消立即终止后续调用。"""
 
     definition_id = SERIAL
+    children_id = SERIAL_CHILDREN
 
     @aurora.plug(SERIAL_EXECUTE)
     async def execute(self, request: ExecutionRequest) -> None:
-        async with self._execution(request):
-            for link in self.slot.links():
-                await self._invoke(link, request)
+        await super().execute(request)
+
+    async def _run(self, request: ExecutionRequest) -> None:
+        for link in self.slot.links():
+            await self._invoke(link, request)
 
 
 class Branch(Controller):
@@ -116,6 +119,7 @@ class Branch(Controller):
     """
 
     definition_id = BRANCH
+    children_id = BRANCH_CHILDREN
 
     def __init__(
         self, ctx: Context, slot: ExecutionSlot, select: Callable[[ExecutionRequest], str | None] | None = None
@@ -124,6 +128,9 @@ class Branch(Controller):
         self.select: Callable[[ExecutionRequest], str | None]
         if select is not None:
             self.select = select
+
+    def bind(self, *, select: Callable[[ExecutionRequest], str | None]) -> None:
+        self.select = select
 
     @aurora.plug(BRANCH_EXECUTE)
     async def execute(self, request: ExecutionRequest) -> None:
@@ -152,6 +159,7 @@ class While(Controller):
     """
 
     definition_id = WHILE
+    children_id = WHILE_CHILDREN
 
     def __init__(
         self,
@@ -168,6 +176,9 @@ class While(Controller):
         if condition is not None:
             self.condition = condition
         self.max_iterations = max_iterations
+
+    def bind(self, *, condition: Callable[[ExecutionRequest], bool]) -> None:
+        self.condition = condition
 
     @aurora.plug(WHILE_EXECUTE)
     async def execute(self, request: ExecutionRequest) -> None:
@@ -196,6 +207,7 @@ class Parallel(Controller):
     """
 
     definition_id = PARALLEL
+    children_id = PARALLEL_CHILDREN
 
     def __init__(self, ctx: Context, slot: ExecutionSlot, *, concurrency: int) -> None:
         super().__init__(ctx, slot)

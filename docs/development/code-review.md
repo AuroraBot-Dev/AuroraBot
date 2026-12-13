@@ -1,6 +1,6 @@
 # 从调用链看代码可读性
 
-2026-12-13，审阅基线为 `db4c2bbc`。规模统计、原始代码片段和问题复现均以该版本为准。前四节已补充实施结果，末尾的跨包建议供后续评审参考。
+2026-12-13，审阅基线为 `db4c2bbc`。规模统计、原始代码片段和问题复现均以该版本为准。前五节已补充实施结果，末尾的跨包建议供后续评审参考。
 
 两处容易误读的约定都和省略名字有关。Panel 通过删字段来构造回执查询，新增附件后查询就会失败。集成测试用八个位置传递一套环境，读者得翻回定义才能知道第五项是模型客户端。
 
@@ -103,6 +103,19 @@ await host.start(configure=lambda: seed(host, credential=True))
 
 [决策用例](../../tests/e2e/test_cadence_decision.py)覆盖暂停、忙碌、重启和投递结果不明等路径。六种场景的请求及写入顺序对照见[主动决策验收](../../CHANGELOG/entries/20261213-Churk_Ben-cadence-decisions.md)。
 
+## 5. 内建插件的共同写法与例外
+
+对照 31 份清单，其中 29 份有公开插件入口，core 和 CLI 提供宿主目录。33 个组件的 110 个状态、资源角色均有说明。主要重复集中在 Python 工厂，尤其是清单已经给出 ID 后，作者还需要手工保持多处映射一致。
+
+| 问题 | 统一后的入口 | 保留的差异 |
+| --- | --- | --- |
+| 配置与状态分别指定校验器，CLI 还构造了两份 schema | [配置声明](../../packages/aurora_config/src/aurora_config/declarations.py)为 15 份配置提供同源校验器和非持久状态 | CLI 直接绑定宿主定义，模型角色配置保留跨文件校验 |
+| 普通插头在类方法列表和实例导出字典各写一次 | 19 个组件使用 [from_methods](../../packages/aurora_core/src/aurora_core/components.py) | 9 个组件构造专用执行端口，另 5 个只导出资源 |
+| 同样的关键字转发分散在多个工厂，少数组件通过 setattr 接收资源 | 22 个组件使用 `bind_by_name` | [模型调用](../../packages/aurora_agent/src/aurora_agent/plugins/model/__init__.py)把装配的 `chat` 传给现有的 `bind(client)`，保留调用方参数名 |
+| Serial 独立进入执行上下文，工厂重复组装执行插头 | [控制组合](../../packages/aurora_control/src/aurora_control/components.py#L73)共用执行与清理逻辑，工厂复用 `instance.plug` | 四个组合各自保留 `@plug` 入口和调度行为 |
+
+这些写法都是插件作者可以选择的普通 Python 接口。宿主只消费导出结果，不扫描方法，也不为插件补接线。例子见[插件清单](../reference/plugin-manifest.md)。
+
 ## 其他包中值得保留的写法和局部改进
 
 [内核调用](../../packages/aurora_core/src/aurora_core/invocation.py#L10)是值得沿用的例子。普通函数、异步函数、返回可等待对象的普通函数都走同一路径，调用结果本身就能回答是否需要等待。
@@ -115,7 +128,6 @@ return await result if inspect.isawaitable(result) else result
 | 阅读入口 | 判断和建议 |
 | --- | --- |
 | [core 生命周期](../../packages/aurora_core/src/aurora_core/lifecycle.py#L115) | 启动失败时，进入过 prepare和已完成清理的组件集合可以不同。合并标记前先核对部分失败和取消路径。 |
-| [control 组合](../../packages/aurora_control/src/aurora_control/components.py#L67) | Serial 单独进入执行上下文，其余组合复用父类入口。可统一执行入口，保留每个公开插头的登记身份。 |
 | [agent 循环](../../packages/aurora_agent/src/aurora_agent/react.py#L187)与[调度](../../packages/aurora_agent/src/aurora_agent/runtime.py#L201) | 走到行动分支才要求 act 和 observe，允许只生成回答的组合。运行等待和取消收尾继续由调度者负责。 |
 | [tools 调用](../../packages/aurora_tools/src/aurora_tools/execution.py#L310) | 可单独提取参数解码。保留调用前的记录和 finally 清理，超时时工具可能已经产生外部效果。 |
 | [model 适配器](../../packages/aurora_model/src/aurora_model/litellm.py#L205) | 多个实例可以引用同一客户端。并发调用还涉及使用状态和用量归属，保留占用保护。 |
