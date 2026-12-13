@@ -66,15 +66,27 @@ export interface Instance {
   depends_on: string[];
 }
 
-interface Endpoint {
+export interface Endpoint {
   instance: string;
   id: string;
+}
+
+export interface Call {
+  plug: Endpoint;
+  priority: number;
+}
+
+export function callsAt(plan: Plan, name: string, role: string): Call[] {
+  return plan.connections
+    .filter(({ slot }) => slot.instance === name && slot.id === role)
+    .map(({ plug, priority }) => ({ plug: { instance: plug.instance, id: plug.id }, priority }))
+    .sort((a, b) => a.priority - b.priority);
 }
 
 export interface Plan {
   plugins: string[];
   instances: Record<string, Instance>;
-  connections: { plug: Endpoint; priority: number; slot: Endpoint }[];
+  connections: (Call & { slot: Endpoint })[];
   collections: { collection: string; priority: number; slot: Endpoint; status: 'pending' }[];
 }
 
