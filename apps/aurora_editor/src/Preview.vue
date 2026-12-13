@@ -13,25 +13,12 @@ const error = ref('');
 const pending = ref(false);
 
 async function preview() {
-  const file = w.file;
-  const revision = w.snapshot?.revision;
-  const changes = w.changes;
   text.value = '';
   error.value = '';
   pending.value = true;
   dialog.value?.showModal();
   try {
-    const response = await fetch(`/__editor/${file}/preview`, {
-      method: 'POST',
-      headers: { 'X-Aurora-Editor': '1', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ revision, changes }),
-    });
-    if (response.status === 413) throw new Error('草稿超过预览大小限制');
-    const result = await response.json();
-    if (!response.ok || !result.toml) throw new Error(result.error ?? '无法生成装配副本');
-    if (file !== w.file || revision !== w.snapshot?.revision || changes !== w.changes)
-      throw new Error('草稿已变更，请重新预览');
-    text.value = result.toml;
+    text.value = (await w.preview()).toml;
   } catch (error_) {
     error.value = String(error_);
   } finally {

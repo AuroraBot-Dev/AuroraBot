@@ -6,6 +6,7 @@ import { computed, nextTick, ref, watch } from 'vue';
 import { ArrowLeft, ChevronDown, ChevronRight, Cpu, Maximize, Minus, Plus } from '@lucide/vue';
 import { Background, Handle, MarkerType, Position, setupVueFlow, VueFlow } from '@xyflow/vue';
 
+import Rehearsal from './Rehearsal.vue';
 import SlotCalls from './SlotCalls.vue';
 import { useWorkspace } from './workspace';
 
@@ -97,6 +98,7 @@ function selectOwner(event: Event) {
       </select>
       <button v-if="w.source" @click="w.showPorts()"><ArrowLeft />返回生命周期</button>
       <span></span>
+      <Rehearsal v-if="serial" :key="serial.name" :owner="serial.name" :slot-id="serial.slot" />
       <button @click="flow.zoomOut()" aria-label="缩小"><Minus /></button>
       <button @click="flow.zoomIn()" aria-label="放大"><Plus /></button>
       <button @click="flow.fitView(overview)" aria-label="适应画布"><Maximize /></button>

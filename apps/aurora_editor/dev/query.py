@@ -1,20 +1,31 @@
 """仅在当前工作区查询已安装清单与显式选定的装配。"""
 
+import asyncio
 import hashlib
 import json
 import os
 import sys
 import tomllib
 from pathlib import Path
+from uuid import uuid4
 
 import tomlkit
 from aurora_config.templates import checked_path
+from aurora_control import ExecutionPlug, ExecutionRequest, ExecutionSlot, Serial
+from aurora_control import plugin as control_plugin
+from aurora_core import Id, plug
+from aurora_core._meta import CTX_CALL
+from aurora_core.bootstrap import bootstrap
+from aurora_core.ctx import Context
+from aurora_core.discovery import register_plugins
+from aurora_core.hooks import HookConnections
 from aurora_core.lifecycle import CLEAN, CONFIG, PREPARE, START, STOP
+from aurora_core.registry import RegistryEntry
 from aurora_host.assembly import AssemblyPlan
 from aurora_host.catalog import installed_plugins
 from aurora_host.inspection import describe_plan
 from tomlkit.exceptions import TOMLKitError
-from tomlkit.items import AoT
+from tomlkit.items import AoT, Comment, Whitespace
 
 ROOT = Path(__file__).resolve().parents[3]
 PRESETS = "packages/aurora_bot/src/aurora_bot/presets"
@@ -51,7 +62,7 @@ def _calls(document, change):
         if isinstance(rows, AoT):
             previous = rows[i - 1] if i else document
             for key, item in rows[i].value.body:
-                if key is None:
+                if key is None and isinstance(item, (Comment, Whitespace)):
                     previous.add(item)
         del rows[i]
     positions = [i for i, row in enumerate(rows) if row["slot"] == slot]
@@ -85,7 +96,7 @@ def _calls(document, change):
             row["priority"] = call["priority"]
 
 
-def preview(source: str, changes: list[dict]) -> str:
+def preview(source: str, changes: list[dict]) -> tuple[str, dict]:
     """只修改草稿涉及的实例和连接，保留具名地址和未编辑的声明。"""
     document = tomlkit.parse(source)
     instances = document["instances"]
@@ -124,7 +135,65 @@ def preview(source: str, changes: list[dict]) -> str:
             plug = call["plug"]
             if plug["id"] not in plan["instances"][plug["instance"]]["plugs"]:
                 raise ValueError("实例未声明该插头")
-    return result
+    return result, plan
+
+
+class SimulatedFailure(Exception):
+    """用户指定的直接子调用故障。"""
+
+
+async def rehearse(plan: dict, owner: str, fail: str | None) -> list[dict]:
+    """只运行选中的 Serial。所有直接子插头都使用本地替身，观察实际 ctx 终态。"""
+    spec = plan["instances"][owner]
+    if (spec["plugin"], spec["component"]) != ("aurora_control", "serial"):
+        raise ValueError("请选择串行实例")
+    registry = bootstrap()
+    register_plugins(registry, (control_plugin(),))
+    ctx = Context(registry)
+    hooks = HookConnections(registry)
+    children = ExecutionSlot(Serial.definition_id, hooks, instance_id=owner)
+    frames = []
+
+    def observe(change):
+        if change.action == "delete":
+            frames.append({**dict(change.address.location), **change.previous})
+
+    def substitute(name, identity):
+        @plug(identity)
+        def step():
+            if name == fail:
+                raise SimulatedFailure(name)
+
+        return step
+
+    try:
+        ctx.subscribe(observe, key=CTX_CALL)
+        for wire in plan["connections"]:
+            if wire["slot"] != {"instance": owner, "id": str(Serial.children_id)}:
+                continue
+            name, port = wire["plug"]["instance"], wire["plug"]["id"]
+            if port not in plan["instances"][name]["plugs"]:
+                raise ValueError(f"{name} 未声明插头 {port}")
+            identity = Id(port)
+            target = substitute(name, identity)
+            try:
+                entry = registry.get(identity)
+            except KeyError:
+                entry = RegistryEntry(identity, "hook_handler", target, "editor")
+                registry.register(entry)
+            definition = entry.interface if isinstance(entry.interface, Id) else identity
+            child = ExecutionPlug.from_function(definition, target, ctx=ctx, instance_id=name)
+            children.connect(child, priority=wire["priority"])
+        if fail is not None and not any(link.plug.instance_id == fail for link in children.links()):
+            raise ValueError("故障目标未接入当前序列")
+        try:
+            await Serial(ctx, children).plug(ExecutionRequest(f"editor-{uuid4().hex}"))
+        except SimulatedFailure:
+            pass
+        return frames
+    finally:
+        hooks.close()
+        ctx.close()
 
 
 def query(selection: str, request: dict | None = None) -> dict:
@@ -163,7 +232,11 @@ def query(selection: str, request: dict | None = None) -> dict:
         if request is not None:
             if request["revision"] != revision:
                 raise ValueError("装配文件已变更，请先核对草稿并刷新工作区")
-            return {"toml": preview(text, request["changes"])}
+            result, plan = preview(text, request["changes"])
+            if "rehearsal" in request:
+                options = request["rehearsal"]
+                return {"frames": asyncio.run(rehearse(plan, options["owner"], options.get("fail")))}
+            return {"toml": result}
         # 保留解析器提供的行列信息，装配校验与具名地址展开交给宿主。
         data = tomllib.loads(text)
         plan = describe_plan(AssemblyPlan.parse(data))

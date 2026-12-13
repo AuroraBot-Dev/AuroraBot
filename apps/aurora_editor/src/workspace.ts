@@ -184,6 +184,24 @@ export const useWorkspace = defineStore('workspace', () => {
     );
   }
 
+  async function preview(rehearsal?: { fail: null | string; owner: string }) {
+    const key = file.value;
+    const revision = snapshot.value?.revision;
+    const changes = draft.changes.value;
+    const response = await fetch(`/__editor/${key}/preview`, {
+      method: 'POST',
+      headers: { 'X-Aurora-Editor': '1', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ revision, changes, rehearsal }),
+    });
+    if (response.status === 413) throw new Error('草稿超过预览大小限制');
+    const result = await response.json();
+    if (!response.ok || result.error || !(rehearsal ? result.frames : result.toml))
+      throw new Error(result.error ?? '无法生成装配副本');
+    if (key !== file.value || revision !== snapshot.value?.revision || changes !== draft.changes.value)
+      throw new Error('草稿已变更，请重新预览');
+    return result;
+  }
+
   let generation = 0;
   async function load(key = file.value) {
     draft.clear();
@@ -271,6 +289,7 @@ export const useWorkspace = defineStore('workspace', () => {
   return {
     canvas,
     callsFor,
+    preview,
     wire,
     focus,
     all,
