@@ -1,6 +1,6 @@
 # 从调用链看代码可读性
 
-2026-12-13，审阅基线为 `db4c2bbc`。规模统计、原始代码片段和问题复现均以该版本为准。前两节已补充实施结果，后续章节仍是建议。
+2026-12-13，审阅基线为 `db4c2bbc`。规模统计、原始代码片段和问题复现均以该版本为准。前四节已补充实施结果，末尾的跨包建议供后续评审参考。
 
 两处容易误读的约定都和省略名字有关。Panel 通过删字段来构造回执查询，新增附件后查询就会失败。集成测试用八个位置传递一套环境，读者得翻回定义才能知道第五项是模型客户端。
 
@@ -75,36 +75,33 @@ await host.start(configure=lambda: seed(host, credential=True))
 
 沿用[配置、插件自描述与装配接线](../architecture/configuration-and-wiring.md)的分工。装配写连接，插件清单说明可用定义，配置模板提供值和展示信息。Python 保留到实际使用时解析动态组合的空间。
 
-[宿主装配](../../packages/aurora_host/src/aurora_host/assembly.py#L186)在同一个推导式里区分普通资源和资源映射，两条路径都要读到这里。
+审阅时，把 [simple 预设](../../packages/aurora_bot/src/aurora_bot/presets/simple.toml)的 `instances.model_call.resources.chat.export` 改成 `missing_chat`，只得到 `KeyError: 'missing_chat'`。在有多个模型调用实例的装配里，很难找出哪个实例请求了这个导出。
 
-```python
-instances[item["instance"]].exports.resources[item["export"]]
-```
+[宿主](../../packages/aurora_host/src/aurora_host/assembly.py#L145)先创建所有实例，再[解析资源](../../packages/aurora_host/src/aurora_host/assembly.py#L204)并调用组件的 `bind`。普通资源和具名映射共用查找逻辑。缺失提供方或导出时，报错会带上接线两端。
 
-把 [simple 预设](../../packages/aurora_bot/src/aurora_bot/presets/simple.toml)的 `instances.model_call.resources.chat.export` 在内存里改成 `missing_chat`，执行 `AssemblyPlan.parse` 和 `Host.create`，得到 `KeyError: 'missing_chat'`。报错没有指出是哪一个实例请求了这个导出。
+| 故障 | 错误中的接线路径 |
+| --- | --- |
+| 普通资源缺失导出 | `model_call.resources.chat → chat.missing_chat` |
+| 映射成员找不到提供方 | `collection.resources.tools['clients'] → missing_mcp.clients` |
 
-建议在实际绑定时用一个局部函数查询资源，让两条路径共用。只给查找失败补上消费方、角色和提供方，例如 `model_call.resources.chat → chat.missing_chat`，映射资源再带上成员名。保留原异常链，让组件自己的 `bind` 异常原样传播。接线循环中的 `source`、`destination` 也可直接叫 `plug_ref`、`slot_ref`，与文件字段一致。
-
-**验收**　缺失导出时能定位两端。保留先建实例、再绑定资源的次序，允许引用后声明的实例和准备阶段才发布的[工具集合成员](../../packages/aurora_tools/src/aurora_tools/collection.py#L55)。无需预扫描所有可能的插件组合。
+原始缺失键保留在异常链中，组件自身的绑定异常原样传播。仍可引用后声明的实例和准备阶段才发布的[工具集合成员](../../packages/aurora_tools/src/aurora_tools/collection.py#L55)。详见[接线验收](../../CHANGELOG/entries/20261213-Churk_Ben-assembly-resources.md)。
 
 ### 同一份配置分组只解释一次
 
-[配置文件枚举](../../packages/aurora_config/src/aurora_config/files.py#L41)从状态地址提取 `config`，生成文件 ID 和路径。[表单标题](../../packages/aurora_config/src/aurora_config/files.py#L28)又把位置转回字典取分组。建议把「这个地址是否代表独立配置，组名是什么」收进一个局部规则，文件定位和标题共用。文件 ID 用于读写接口，状态地址用于注入 ctx，两种身份继续分开。
+[配置文件枚举](../../packages/aurora_config/src/aurora_config/files.py#L65)和[表单标题](../../packages/aurora_config/src/aurora_config/files.py#L28)使用[同一条规则](../../packages/aurora_config/src/aurora_config/files.py#L42)。只有单独使用 `config` 定位的固定地址才生成独立配置文件。文件 ID 用于读写接口，状态地址用于注入 ctx。
 
-保留[关联校验](../../packages/aurora_config/src/aurora_config/files.py#L86)按状态键覆盖全局配置的语义，组内同名配置整体替换。也保留[保存前复读](../../packages/aurora_config/src/aurora_config/files.py#L154)，校验期间外部编辑可能改变文件。整理时用全局配置、两个独立分组和一次过期版本保存核对行为。
+[关联校验](../../packages/aurora_config/src/aurora_config/files.py#L101)按状态键覆盖全局配置，组内同名配置整体替换。[保存前复读](../../packages/aurora_config/src/aurora_config/files.py#L169)可发现校验期间的外部编辑。详见[分组与修订冲突验收](../../CHANGELOG/entries/20261213-Churk_Ben-config-locations.md)。
 
 ## 4. 把数据构造移出调度流程
 
-[主动决策 `_evaluate`](../../packages/aurora_bot/src/aurora_bot/cadence/forwarder.py#L322)约 160 行。要回答「暂停后还会不会提交」和「进程退出后如何识别待处理决定」，需要从事件筛选、模型请求、引导内容和证据引用中找出几次关键操作。
-
-先提取只根据输入构造请求、引导内容和引用的函数。让主函数从上到下仍能读到以下顺序。
+[主动决策 `_evaluate`](../../packages/aurora_bot/src/aurora_bot/cadence/forwarder.py#L339)原先把模型请求、引导内容和证据引用穿插在调度逻辑中。[数据构造函数](../../packages/aurora_bot/src/aurora_bot/cadence/inputs.py#L13)现在只依赖输入。沿主流程可以直接看到每次等待和状态写入的顺序。
 
 1. 收集事件并等待决策返回。
-2. 再看停止和暂停状态，记录已观察范围。
-3. 需要行动时先保存 pending，再向运行时提交，单独处理忙碌情形。
-4. 成功后写回执并清除 pending。
+2. 复查停止和暂停状态，仍在运行才记录已观察范围。
+3. 需要行动时先保存 pending，再向运行时提交引导。若运行时明确拒绝，清除 pending，保留材料供下次决策。
+4. 接纳成功后写回执并清除 pending。业务是否完成由运行所有者确认。
 
-用[已有决策用例](../../tests/e2e/test_cadence_decision.py)核对这些分支。不要把保存和提交藏在同一个构造函数里。已观察、已接纳、已执行完成有各自的时间点。
+[决策用例](../../tests/e2e/test_cadence_decision.py)覆盖暂停、忙碌、重启和投递结果不明等路径。六种场景的请求及写入顺序对照见[主动决策验收](../../CHANGELOG/entries/20261213-Churk_Ben-cadence-decisions.md)。
 
 ## 其他包中值得保留的写法和局部改进
 
