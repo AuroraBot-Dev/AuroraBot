@@ -1,1 +1,7 @@
 system_prompt = ""
+[__ui__]
+title = "系统提示"
+group = "context"
+
+[__ui__.fields]
+system_prompt = { title = "系统提示词", widget = "textarea" }

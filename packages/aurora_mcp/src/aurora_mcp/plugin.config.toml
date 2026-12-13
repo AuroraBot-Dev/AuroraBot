@@ -28,3 +28,7 @@ schema_version = 2
 # APP_TOKEN = "{env:APP_TOKEN}"
 # [servers.files.tools]
 # include = []
+[__ui__]
+title = "MCP 服务"
+group = "tools"
+fields = {}

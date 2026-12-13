@@ -47,6 +47,7 @@ def test_configuration_http_save_conflict_and_restart(tmp_path):
 
                 files = await request("List", {})
                 selected = next(item for item in files if item["state"] == str(CONFIG))
+                assert selected["ui"]["fields"]["system_prompt"]["widget"] == "textarea"
                 assert not any(item["path"] == "host.toml" for item in files)
                 document = await request("Get", {"id": selected["id"]})
                 second = await request("Get", {"id": next(item["id"] for item in files if item != selected)})
