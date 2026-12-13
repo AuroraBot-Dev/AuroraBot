@@ -21,7 +21,7 @@ features:
     link: /guide/getting-started
     linkText: 首次启动
   - title: 按需连接能力
-    details: 根据任务选择模型、MCP 工具和长期记忆，先使用完整预设，再调整需要的参数。
+    details: 从基础对话或标准 Bot 开始，按任务接入 MCP 工具、事件来源和长期记忆。
     link: /guide/configuration
     linkText: 配置指南
   - title: 管理持续运行的任务

@@ -7,6 +7,7 @@
 ## 行为变化
 
 - Bot 发行包只提供 default 和 simple。default 保留正式启动的 MCP、世界来源、主动调度和 API，脚本启用的 aurora_control 也由文件显式列出。simple 提供基础对话和空工具集合。
+- 版本 2 装配用点号键与行内表并列实例的状态及资源，连接从槽读到插头，保留公共 ID 和优先级。
 - 初始化直接复制装配原文，按文件中列出的插件补缺失模板。已有装配不同时保留原选择，输出差异并生成独立候选。集成夹具继续验证记忆、压缩、决策和资源收尾。
 
 ## 兼容性与迁移
@@ -17,3 +18,8 @@
 ## 验证
 
 - `uv run --locked pytest packages/aurora_bot/tests/unit/test_preset.py tests/e2e/test_product_presets.py tests/e2e/test_mcp_tools_bridge.py tests/e2e/test_mcp_product.py tests/e2e/test_mcp_shared.py tests/e2e/test_bot_entry.py tests/e2e/test_cli_inspection.py -q -x --tb=short` 通过 32 项。复用已有测试验证发行清单、原文复制及独立启用 MCP，未新增用例。
+- `uv run --locked pytest tests/e2e/test_default_assembly.py tests/e2e/test_input_budget_integration.py -q -x --tb=short` 通过 60 项。共享夹具按需创建空资源表。临时目录依次初始化 simple、default、simple，返回码 0、2、0，原选择和文件内容保持不变。
+- `uv run --locked aurora-meta generate --check` 通过。用 `AssemblyPlan.parse` 对照原启动组合和基础对话，插件、实例顺序、状态、资源、依赖及连接一致。
+- `uv run --locked aurora check` 通过，墙钟 10.13 秒。完整命令 `uv run --locked aurora check --full` 通过，墙钟 51.32 秒，Python 1221 项、前端 134 项。仅使用模拟模型及本机服务。
+- `uv build tooling/aurora_meta_build --wheel --out-dir build/meta`、`uv build --all-packages --wheel --find-links build/meta --out-dir build/wheels` 与 `uv run --locked python scripts/verify_wheels.py --wheels build/wheels --python 3.12` 通过。Bot wheel 仅含两份产品预设，内容与源码一致。
+- `pnpm --filter @aurorabot/docsite build` 通过，核对修改文档的 34 处相对链接。

@@ -32,11 +32,16 @@
 
 首轮实现见[配置模板与表单](../reference/configuration-forms.md)。Panel 按模板映射已有标量和具名表，按原文局部修改，保留未知字段和注释，继续使用全配置集修订检查和重启生效的约定。模板中的展示信息不注入 ctx，也不交给用户维护。后续再处理未填写的可选项、数组和重复表的增删、选择项与更多客户端控件。例如 ReAct 未设置迭代上限有独立语义，表单不能自行补一个数字。
 
+## 两份产品预设
+
+[`simple`](../../packages/aurora_bot/src/aurora_bot/presets/simple.toml) 提供基础对话和空工具集合。[`default`](../../packages/aurora_bot/src/aurora_bot/presets/default.toml) 是 `aurora bot` 首次启动的完整装配，接入 MCP 工具、世界事件、视图、主动引导和 API。安装助手使用自己的独立装配。长期记忆、压缩与决策等组合见[集成夹具](../../tests/fixtures/full.toml)。
+
+两份文件各自完整可读。实例下用 TOML 点号键列出状态和资源，连接按槽、插头、优先级排列。初始化复制原文，启动时只读取用户选定的一份文件。增加可选能力时，可以对照[接入 MCP 工具的步骤](../reference/assembly-file.md#只接入-mcp-工具)组合所需部分。宿主没有新增预设继承、插件推断或静态门槛。
+
 ## 后续设计题
 
 1. [清单](../reference/plugin-manifest.md)已提供端口说明和具名角色说明。可用 `plugin show` 查看单个插件，再用 `assembly plan` 对照具体调用。后续考虑如何在装配编辑器里双向查找端点。
 2. 用同一实例的多条连接、多个实例共享状态和多个预设复用能力验证接线简写。局部符号、具名地址、片段组合和 Python 参与装配都只是候选。任何简写都应能追溯到明确的实例、完整 ID 和原始声明。尚未决定升级装配版本或引入新的表达语言。
 3. 用两个 Agent 共享模型但独立设置提示词的例子研究实例级配置绑定。先明确配置归属、共享与隔离，再决定是否需要新增语法。
-4. 评估将产品入口收敛到 `default` 与 `simple`。当前发行目录按能力组合提供七份装配，`aurora bot` 首次初始化使用 `bot`，现有 `default` 提供基础对话。需要明确两份预设分别启用哪些能力、其他组合如何复用与回归，以及怎样保留已有用户装配。
 
 相关依据见 [ADR-002](../decisions/002-metadata-source.md)、[ADR-003](../decisions/003-explicit-assembly.md) 和 [ADR-004](../decisions/004-configuration-state.md)。

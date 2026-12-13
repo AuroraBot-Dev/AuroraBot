@@ -26,7 +26,7 @@ uv build --all-packages --wheel --find-links build/meta --out-dir build/wheels
 uv run --locked python scripts/verify_wheels.py --wheels build/wheels --python 3.12
 ```
 
-依赖或分发内容变化时，在干净环境安装 wheel，确认 control 无需 agent / 模型，agent 无需 bot / CLI / API；工作区导入不能替代验收。verify_wheels 在临时目录安装指定 wheel，复用现有夹具验证 control/tools/model/agent/host、MCP 三种安装组合、memory、无 API 的 CLI、最小 Bot、onboarding 和完整预设；不会调用真实供应商。此分发验收单独执行，不计入源码检查的 60 秒预算。
+依赖或分发内容变化时，在干净环境安装 wheel，确认 control 无需 agent / 模型，agent 无需 bot / CLI / API；工作区导入不能替代验收。verify_wheels 在临时目录安装指定 wheel，复用现有夹具验证 control/tools/model/agent/host、MCP 三种安装组合、memory、无 API 的 CLI、最小 Bot、onboarding、两份产品预设和记忆集成夹具；不会调用真实供应商。此分发验收单独执行，不计入源码检查的 60 秒预算。
 
 ## 测试与夹具
 

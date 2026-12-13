@@ -19,35 +19,33 @@
 
 初始化只补齐缺失文件，已有文件继续保留。更改配置后正常重启后端。备份时先停止后端，再保存整个数据目录；环境文件单独妥善保存。
 
-## 选择完整预设
+## 选择产品预设
 
-| 预设 | 适合的用途 |
-| --- | --- |
-| default | 基础交流，工具集合为空 |
-| mcp | 交流与 MCP 工具 |
-| world | 交流与世界事件视图 |
-| mcp-world | MCP 工具与事件来源 |
-| bot | MCP、世界事件、主动引导与界面连接 |
-| memory | 基础交流、记忆、输入预算与历史压缩 |
-| full | Bot 加笔记、动作证据、计划唤醒、记忆与压缩 |
+| 预设 | 已接入的能力 | 启动方式 |
+| --- | --- | --- |
+| `default` | 基础对话、MCP 工具与事件来源、世界视图、主动引导和本机 API | `aurora bot`，可连接 Panel 和 TUI |
+| `simple` | 基础对话、ReAct 和空工具集合 | 通用 CLI，适合从最小接线开始 |
 
-首次使用可让安装助手根据目标生成配置。正式 `aurora bot` 在数据目录尚未初始化时生成 bot 预设；外部服务仍需填写。memory 需要向量模型，full 还需配置决策模型。
+`aurora bot` 在数据目录缺少 `config/host.toml` 时初始化 `default`。两份预设都使用 `primary` 聊天模型。MCP 服务与世界来源按需配置。长期记忆、压缩和模型决策需要另外装配。
 
-需要直接初始化 MCP 组合时，在根目录执行：
+也可以在项目根目录先生成文件，这一步不会启动模型或外部服务。
 
 ```sh
-uv run --locked python -m aurora_bot.mcp_preset data --api
+uv run --locked python -m aurora_bot.preset data --preset default
+uv run --locked python -m aurora_bot.preset build/simple --preset simple
 ```
 
-需要 MCP 事件来源时加 `--world`。已有装配不同时，命令返回退出码 2 并提供候选文件。审阅后在 `host.toml` 中选择需要的文件：
+使用 `simple` 时，在 `build/simple/config/org.aurora.model/profiles.toml` 填写[模型配置](./models.md)。将凭证放入进程环境后，下面的命令会调用模型。
 
-```toml
-assembly_file = "assembly.toml"
+```sh
+uv run --locked aurora --data-dir build/simple org.aurora.bot:commands/run/submit "你好" --instance-id main
 ```
+
+已有装配与预设不同时，初始化命令返回退出码 2，显示差异并在 `config/` 下保存 `assembly.default.toml` 或 `assembly.simple.toml`。现有选择保持不变。切换能力组合时建议用独立数据目录，避免用缺少相应插件的装配读取旧快照。
 
 ## 调整配置
 
-日常修改集中在[模型](./models.md)、[工具](./tools.md)、[上下文](./context.md)和[记忆](./memory.md)。增加一项能力需要选择包含它的组合；仅新增参数文件不会启用能力。
+日常修改集中在[模型](./models.md)、[工具](./tools.md)、[上下文](./context.md)和[记忆](./memory.md)。增加一项能力时，在装配文件里启用插件、声明实例并接好状态、资源与端口。仅新增参数文件不会启用能力。
 
 TUI 可编辑后端明确开放的业务 TOML，详见[界面指南](./clients.md#编辑配置)。完整装配、环境文件和数据目录仍在本机管理。跨基线升级前保留备份，并按对应版本说明建立配置。
 
