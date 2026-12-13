@@ -25,40 +25,13 @@ from aurora_world.records import plugin as records_plugin
 from aurora_world.sources import plugin as world_plugin
 
 from tests.fixtures.bot import seed, setup
-
-LOCATION = {"instance_id": "main"}
-
-
-def configured(root):
-    path = root / "config/org.aurora.bot/cadence.toml"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    if not path.exists():
-        path.write_text(tomli_w.dumps({}), encoding="utf-8")
-    return setup(root, extra_plugins=(records_plugin(), world_plugin(), cadence_plugin()))
-
-
-def state(ctx):
-    return cast(dict, ctx.get(CHECKPOINT, location=LOCATION))
-
-
-async def until(predicate):
-    async with asyncio.timeout(3):
-        while not predicate():
-            await asyncio.sleep(0)
-
-
-def append(assembly, identity="one", *, source="selected", payload=None):
-    assert assembly.world_records is not None
-    assembly.world_records.open()
-    return assembly.world_records.append(
-        source_id=source, message_id=identity, payload=identity if payload is None else payload
-    )
+from tests.fixtures.cadence import LOCATION, append, forwarding, state, until
 
 
 def test_forwarding_preserves_payload_and_accepts_during_same_run(tmp_path):
     async def scenario():
-        host = configured(tmp_path)
-        await host.start(configure=lambda: seed(host.ctx, tools=False))
+        host = forwarding(tmp_path)
+        await host.start(configure=lambda: seed(host, tools=False))
         entered, release = asyncio.Event(), asyncio.Event()
         original = host.bot.runtime._activate
 
@@ -104,10 +77,10 @@ def test_forwarding_preserves_payload_and_accepts_during_same_run(tmp_path):
 @pytest.mark.parametrize("presentation", ["time", "events"])
 def test_context_time_refresh_does_not_loop_in_raw_forwarding(tmp_path, presentation):
     async def scenario():
-        host = configured(tmp_path)
+        host = forwarding(tmp_path)
         assert host.bot.world_records is not None
         host.bot.world_records.select("clock", presentation)
-        await host.start(configure=lambda: seed(host.ctx, tools=False))
+        await host.start(configure=lambda: seed(host, tools=False))
         try:
             for index, trigger in enumerate(("startup", "context", "rhythm")):
                 append(host.bot, str(index), source="clock", payload={"kind": "time", "trigger": trigger})
@@ -132,12 +105,12 @@ def test_context_time_refresh_does_not_loop_in_raw_forwarding(tmp_path, presenta
 def test_start_reads_backlog_and_restart_does_not_replay_receipts(tmp_path):
     async def scenario():
         for restart in (False, True):
-            host = configured(tmp_path)
+            host = forwarding(tmp_path)
 
-            def configure(ctx=host.ctx, restart=restart, assembly=host.bot):
-                seed(ctx, tools=False)
+            def configure(host=host, restart=restart):
+                seed(host, tools=False)
                 if not restart:
-                    append(assembly)
+                    append(host.bot)
 
             await host.start(configure=configure)
             try:
@@ -167,8 +140,8 @@ def test_start_reads_backlog_and_restart_does_not_replay_receipts(tmp_path):
 @pytest.mark.parametrize("fault", ["before_submit", "after_submit", "commit"])
 def test_uncertain_transfer_pauses_without_replay_even_after_restart(tmp_path, monkeypatch, fault):
     async def scenario():
-        host = configured(tmp_path)
-        await host.start(configure=lambda: seed(host.ctx, tools=False))
+        host = forwarding(tmp_path)
+        await host.start(configure=lambda: seed(host, tools=False))
         submit, write = host.bot.runtime.submit, host.ctx.set
         submissions = []
 
@@ -197,7 +170,7 @@ def test_uncertain_transfer_pauses_without_replay_even_after_restart(tmp_path, m
         finally:
             await host.stop()
         assert "不可保存的异常详情" not in (tmp_path / "framework/ctx.json").read_text(encoding="utf-8")
-        restored = configured(tmp_path)
+        restored = forwarding(tmp_path)
         await restored.start()
         try:
             append(restored.bot, "three")
@@ -214,13 +187,13 @@ def test_uncertain_transfer_pauses_without_replay_even_after_restart(tmp_path, m
 @pytest.mark.parametrize("fault", ["anchor", "journal", "pending"])
 def test_recovery_requires_matching_cursor_and_resolved_intent(tmp_path, fault):
     async def scenario():
-        host = configured(tmp_path)
-        await host.start(configure=lambda: seed(host.ctx, tools=False))
+        host = forwarding(tmp_path)
+        await host.start(configure=lambda: seed(host, tools=False))
         append(host.bot)
         await until(lambda: len(state(host.ctx)["receipts"]) == 1)
         await until(lambda: host.bot.runtime.current is None)
         await host.stop()
-        restored = configured(tmp_path)
+        restored = forwarding(tmp_path)
 
         def configure():
             if fault == "anchor":
@@ -272,15 +245,15 @@ def test_recovery_requires_matching_cursor_and_resolved_intent(tmp_path, fault):
 
 def test_default_configuration_forwards_all_sources_and_shutdown_does_not_leave_tasks(tmp_path):
     async def scenario():
-        host = configured(tmp_path)
-        await host.start(configure=lambda: seed(host.ctx, tools=False))
+        host = forwarding(tmp_path)
+        await host.start(configure=lambda: seed(host, tools=False))
         append(host.bot)
         await until(lambda: len(state(host.ctx)["receipts"]) == 1)
         await until(lambda: host.bot.runtime.current is None)
         assert host.clients[0].requests and state(host.ctx)["error"] is None
         await host.stop()
         (tmp_path / "config/org.aurora.bot/cadence.toml").write_text("", encoding="utf-8")
-        restored = configured(tmp_path)
+        restored = forwarding(tmp_path)
         await restored.start()
         await restored.stop()
         assert not [task for task in asyncio.all_tasks() if task.get_name().startswith("cadence-")]
@@ -290,8 +263,8 @@ def test_default_configuration_forwards_all_sources_and_shutdown_does_not_leave_
 
 def test_cancel_waits_for_cleanup_then_accepts_next_world_message(tmp_path):
     async def scenario():
-        host = configured(tmp_path)
-        await host.start(configure=lambda: seed(host.ctx, tools=False))
+        host = forwarding(tmp_path)
+        await host.start(configure=lambda: seed(host, tools=False))
         entered, cleaning, release = asyncio.Event(), asyncio.Event(), asyncio.Event()
         original = host.bot.runtime._activate
         calls = 0
@@ -377,9 +350,9 @@ def test_source_lifecycle_and_partial_start_cleanup(tmp_path, fail_start):
         )
         if fail_start:
             with pytest.raises(RuntimeError, match="来源启动失败"):
-                await host.start(configure=lambda: seed(host.ctx, tools=False))
+                await host.start(configure=lambda: seed(host, tools=False))
         else:
-            await host.start(configure=lambda: seed(host.ctx, tools=False))
+            await host.start(configure=lambda: seed(host, tools=False))
             await until(lambda: len(state(host.ctx)["receipts"]) == 1)
             await until(lambda: host.bot.runtime.current is None)
         await host.stop()
@@ -396,14 +369,14 @@ def test_source_lifecycle_and_partial_start_cleanup(tmp_path, fail_start):
 
 def test_forwarding_reads_durable_backlog_outside_recent_view(tmp_path):
     async def scenario():
-        host = configured(tmp_path)
+        host = forwarding(tmp_path)
         assert host.bot.world_records is not None
         records = host.bot.world_records
         clock = [10000.0]
         records.now = lambda: clock[0]
 
         def configure():
-            seed(host.ctx, tools=False)
+            seed(host, tools=False)
             for index in range(5):
                 append(host.bot, str(index))
             clock[0] += 3600
@@ -449,7 +422,7 @@ def test_environment_sources_wake_without_changing_world_presentation(tmp_path, 
                 cadence_plugin(),
             ),
         )
-        await host.start(configure=lambda: seed(host.ctx, tools=False))
+        await host.start(configure=lambda: seed(host, tools=False))
         try:
             assert host.bot.world_records is not None
             if archive:
@@ -476,11 +449,11 @@ def test_environment_sources_wake_without_changing_world_presentation(tmp_path, 
 def test_environment_progress_survives_restart_without_replaying_retained_observations(tmp_path):
     async def scenario():
         for restart in (False, True):
-            host = configured(tmp_path)
+            host = forwarding(tmp_path)
             records = host.bot.world_records
             assert records is not None
             records.select("time", "time")
-            await host.start(configure=(None if restart else lambda ctx=host.ctx: seed(ctx, tools=False)))
+            await host.start(configure=(None if restart else lambda host=host: seed(host, tools=False)))
             try:
                 if not restart:
                     records.append(source_id="time", message_id="first", payload="时间一")

@@ -3,7 +3,6 @@
 import asyncio
 import json
 import sqlite3
-from typing import cast
 
 import pytest
 from aurora_bot.runtime import WORK
@@ -12,20 +11,17 @@ from aurora_control import ExecutionRequest
 from aurora_model.testing import FakeReply
 
 from tests.fixtures.bot import seed, setup
-from tests.fixtures.bot_graph import bot_options, configure_bot
 
 
-def configure(ctx, **options):
-    seed(ctx)
-    configure_bot(
-        ctx,
+def configure(host, **options):
+    seed(host)
+    host.bot_options.update(
         {
-            **cast(dict, bot_options(ctx)),
             "actions": {"enabled": True, "max_chars": 1024},
             "notes": {"enabled": True},
             "max_iterations": 32,
             **options,
-        },
+        }
     )
 
 
@@ -43,7 +39,7 @@ def read_all(evidence, run, call):
 def test_tool_note_reference_and_query_after_restart(tmp_path, streaming):
     async def scenario():
         host = setup(tmp_path)
-        await host.start(configure=lambda: configure(host.ctx, streaming=streaming))
+        await host.start(configure=lambda: configure(host, streaming=streaming))
         reference = {}
 
         def respond(request):
@@ -129,7 +125,7 @@ def test_tool_note_reference_and_query_after_restart(tmp_path, streaming):
 def test_cancel_keeps_unknown_despite_completed_note_and_does_not_replay(tmp_path):
     async def scenario():
         host = setup(tmp_path, behavior="wait")
-        await host.start(configure=lambda: configure(host.ctx))
+        await host.start(configure=lambda: configure(host))
         host.clients[0].respond = lambda request: FakeReply(
             tool_calls=(
                 {"id": "first", "name": "echo", "arguments": {"text": "发送"}},
@@ -171,7 +167,7 @@ def test_cancel_keeps_unknown_despite_completed_note_and_does_not_replay(tmp_pat
 def test_result_storage_failure_stops_batch_and_preserves_unknown(tmp_path, monkeypatch):
     async def scenario():
         host = setup(tmp_path)
-        await host.start(configure=lambda: configure(host.ctx))
+        await host.start(configure=lambda: configure(host))
         host.clients[0].respond = lambda request: FakeReply(
             tool_calls=(
                 {"id": "first", "name": "echo", "arguments": {"text": "发送"}},
@@ -199,7 +195,7 @@ def test_result_storage_failure_stops_batch_and_preserves_unknown(tmp_path, monk
 def test_disabled_does_not_create_database_or_advertise_tool(tmp_path):
     async def scenario():
         host = setup(tmp_path)
-        await host.start(configure=lambda: seed(host.ctx))
+        await host.start(configure=lambda: seed(host))
         try:
             assert host.bot.action_evidence is None
             assert host.bot.defaults is not None
@@ -218,9 +214,7 @@ def test_all_view_sections_fit_minimum_budget_and_query_errors_are_explicit(tmp_
 
     async def scenario():
         host = setup(tmp_path, extra_plugins=(records_plugin(), world_plugin(), configuration_plugin()))
-        await host.start(
-            configure=lambda: configure(host.ctx, archive={"enabled": True}, context_view={"max_chars": 1024})
-        )
+        await host.start(configure=lambda: configure(host, archive={"enabled": True}, context_view={"max_chars": 1024}))
 
         def respond(request):
             text = next(m["content"] for m in request["messages"] if m["role"] == "user")

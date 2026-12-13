@@ -22,7 +22,7 @@ def test_configuration_http_save_conflict_and_restart(tmp_path):
         endpoint = host.registry.get(CONFIGURATION).target
         assert isinstance(endpoint, ConfigurationEndpoint)
         assert (await endpoint.handle("configurationList", {}))[0] == 503
-        await host.start(configure=lambda: seed(host.ctx))
+        await host.start(configure=lambda: seed(host))
         try:
             async with (
                 serve(host.registry, keys=[], port=0) as url,
@@ -99,7 +99,7 @@ def test_configuration_http_save_conflict_and_restart(tmp_path):
 def test_configuration_validation_and_failed_replace_keep_original(tmp_path, monkeypatch):
     async def scenario():
         host = setup(tmp_path)
-        await host.start(configure=lambda: seed(host.ctx))
+        await host.start(configure=lambda: seed(host))
         endpoint = host.registry.get(CONFIGURATION).target
         assert isinstance(endpoint, ConfigurationEndpoint)
         try:

@@ -15,7 +15,6 @@ from aurora_world.records import plugin as records_plugin
 from aurora_world.sources import plugin as world_plugin
 
 from tests.fixtures.bot import COMPONENT, TOOL, seed, setup
-from tests.fixtures.bot_graph import bot_options, configure_bot
 
 
 def view(request):
@@ -50,11 +49,8 @@ def test_tool_changes_refresh_view_without_persisting_snapshots_and_restore(tmp_
         host.registry.replace(replace(entry, target=ToolSpec(spec.component, spec.definition, factory=factory)))
 
         def configure():
-            seed(host.ctx)
-            configure_bot(
-                host.ctx,
-                {**cast(dict, bot_options(host.ctx)), "streaming": streaming, "system_prompt": "保持稳定的规则"},
-            )
+            seed(host)
+            host.bot_options.update({"streaming": streaming, "system_prompt": "保持稳定的规则"})
 
         await host.start(configure=configure)
         try:
@@ -116,8 +112,8 @@ def test_direct_input_works_without_world_or_with_view_disabled(tmp_path, with_w
         host = setup(tmp_path, extra_plugins=plugins)
 
         def configure():
-            seed(host.ctx, tools=False)
-            configure_bot(host.ctx, {**cast(dict, bot_options(host.ctx)), "context_view": {"enabled": enabled}})
+            seed(host, tools=False)
+            host.bot_options["context_view"] = {"enabled": enabled}
 
         await host.start(configure=configure)
         try:

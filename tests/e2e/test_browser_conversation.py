@@ -17,7 +17,7 @@ from tests.fixtures.bot import seed, setup
 def test_browser_file_larger_than_default_body_limit_reaches_model(tmp_path):
     async def scenario():
         host = setup(tmp_path)
-        await host.start(configure=lambda: seed(host.ctx))
+        await host.start(configure=lambda: seed(host))
         host.clients[0].respond = lambda _: FakeReply(("已读取",), reasoning=("分析附件",))
         try:
             async with serve(host.registry, keys=[], endpoints=[CONVERSATION], port=0) as url, ClientSession() as http:
@@ -64,7 +64,7 @@ def test_browser_file_larger_than_default_body_limit_reaches_model(tmp_path):
 def test_authenticated_browser_conversation_and_configuration(tmp_path):
     async def scenario():
         host = setup(tmp_path, behavior="wait")
-        await host.start(configure=lambda: seed(host.ctx))
+        await host.start(configure=lambda: seed(host))
         token = "test-browser-product-token-1234567890"
         origin = "http://localhost:5173"
         access = AccessPolicy(token=token, allowed_origins=(origin,))

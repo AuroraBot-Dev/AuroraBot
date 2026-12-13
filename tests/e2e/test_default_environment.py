@@ -79,7 +79,7 @@ def test_default_assembly_exposes_environment_without_activating_model_and_resto
                 ),
             ):
                 host.registry.replace(replace(host.registry.get(identity), target=SourceSpec(factory)))
-            await host.start(configure=partial(seed, host.ctx, tools=False))
+            await host.start(configure=partial(seed, host, tools=False))
             try:
                 assert await clocks[0].waiting.get() == (2100 if restart else 1800)
                 assert await clocks[1].waiting.get() == 900

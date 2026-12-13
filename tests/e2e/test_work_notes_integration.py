@@ -16,7 +16,6 @@ from aurora_world.records import plugin as records_plugin
 from aurora_world.sources import plugin as world_plugin
 
 from tests.fixtures.bot import json_content, seed, setup
-from tests.fixtures.bot_graph import bot_options, configure_bot
 
 
 def observation(request):
@@ -51,8 +50,8 @@ def test_integer_valued_float_arguments_work_through_tool_executor(tmp_path):
         host = setup(tmp_path)
 
         def configure():
-            seed(host.ctx, tools=False)
-            configure_bot(host.ctx, {**cast(dict, bot_options(host.ctx)), "notes": {"enabled": True}})
+            seed(host, tools=False)
+            host.bot_options["notes"] = {"enabled": True}
 
         await host.start(configure=configure)
         other = write_call("other", 0.0, "另一条笔记", [])
@@ -96,8 +95,8 @@ def test_invalid_integer_arguments_are_rejected_without_changing_notes(tmp_path)
         host = setup(tmp_path)
 
         def configure():
-            seed(host.ctx, tools=False)
-            configure_bot(host.ctx, {**cast(dict, bot_options(host.ctx)), "notes": {"enabled": True}})
+            seed(host, tools=False)
+            host.bot_options["notes"] = {"enabled": True}
 
         await host.start(configure=configure)
         try:
@@ -131,8 +130,8 @@ def test_notes_refresh_conflict_and_restore_without_automatic_work(tmp_path, wit
         host = setup(tmp_path, extra_plugins=plugins)
 
         def configure():
-            seed(host.ctx, tools=False)
-            configure_bot(host.ctx, {**cast(dict, bot_options(host.ctx)), "notes": {"enabled": True}})
+            seed(host, tools=False)
+            host.bot_options["notes"] = {"enabled": True}
 
         await host.start(configure=configure)
         references = []
@@ -205,8 +204,8 @@ def test_tools_are_explicit_and_note_state_survives_disabling(tmp_path):
         host = setup(tmp_path)
 
         def configure():
-            seed(host.ctx, tools=False)
-            configure_bot(host.ctx, {**cast(dict, bot_options(host.ctx)), "notes": {"enabled": True}})
+            seed(host, tools=False)
+            host.bot_options["notes"] = {"enabled": True}
 
         await host.start(configure=configure)
         host.clients[0].respond = lambda request: (
@@ -220,7 +219,7 @@ def test_tools_are_explicit_and_note_state_survives_disabling(tmp_path):
         finally:
             await host.stop()
         host = setup(tmp_path)
-        await host.start(configure=lambda: seed(host.ctx, tools=False))
+        await host.start(configure=lambda: seed(host, tools=False))
         try:
             assert (await host.bot.runtime.submit("直接交流").run.wait()).status == "completed"
             assert "tools" not in host.clients[0].requests[0]
@@ -267,8 +266,8 @@ def test_cancel_after_note_write_restores_result_without_repeating_write(tmp_pat
         host = setup(tmp_path)
 
         def configure():
-            seed(host.ctx, tools=False)
-            configure_bot(host.ctx, {**cast(dict, bot_options(host.ctx)), "notes": {"enabled": True}})
+            seed(host, tools=False)
+            host.bot_options["notes"] = {"enabled": True}
 
         await host.start(configure=configure)
         entered = asyncio.Event()

@@ -111,7 +111,7 @@ def api(registry, port=0):
 def test_two_workbenches_reconcile_without_replaying_after_disconnect_and_restart(tmp_path):
     async def scenario():
         host, active = make_host(tmp_path, behavior="wait")
-        await host.start(configure=lambda: seed(host.ctx))
+        await host.start(configure=lambda: seed(host))
         host.ctx.set(EPHEMERAL, "只属于第一个宿主")
         server = api(host.registry)
         url = await server.__aenter__()

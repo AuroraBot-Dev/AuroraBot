@@ -20,7 +20,7 @@ from aurora_model.testing import FakeModel, FakeReply
 from aurora_tools.contract import ToolDefinition
 from aurora_tools.execution import TOOLS, ToolInstance, ToolSpec
 
-from tests.fixtures.bot_graph import FixtureHost, configure_bot
+from tests.fixtures.bot_graph import FixtureHost
 
 ADAPTER = Id("dev.assembly:adapters/fake")
 TOOL = Id("dev.assembly:tools/echo")
@@ -42,13 +42,13 @@ def settings(*, tools=True):
     }
 
 
-def seed(ctx, *, tools=True, credential=False, model="first"):
-    configure_bot(ctx, settings(tools=tools))
+def seed(host: FixtureHost, *, tools=True, credential=False, model="first"):
+    host.bot_options = settings(tools=tools)
     profile = {"adapter": str(ADAPTER), "model": model}
     if credential:
         profile["credential"] = "MODEL_TEST_KEY"
-    ctx.set(MODEL_CONFIG, {"primary": profile, "secondary": {"adapter": str(ADAPTER), "model": "second"}})
-    ctx.set(BINDINGS, {"reasoning": "primary"})
+    host.ctx.set(MODEL_CONFIG, {"primary": profile, "secondary": {"adapter": str(ADAPTER), "model": "second"}})
+    host.ctx.set(BINDINGS, {"reasoning": "primary"})
 
 
 def setup(
@@ -158,6 +158,8 @@ def setup(
         RegistryEntry(TOOL, "tool", ToolSpec(COMPONENT, definition, factory=tool_factory), "test", register_to=TOOLS)
     )
     host.initialize_fixture(selected, secret=secret, options=assembly_options, components=extra_components)
-    if "aurora_world.records" not in [p.name for p in extra_plugins]:
-        host.bot.world_records = None
+    if any(plugin.name == "aurora_world.records" for plugin in extra_plugins):
+        from aurora_world import WorldRecords
+
+        host.bot.world_records = WorldRecords(host.ctx, host.storage)
     return host

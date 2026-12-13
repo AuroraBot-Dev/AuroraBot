@@ -14,18 +14,15 @@ from aurora_model import ModelError
 from aurora_model.testing import FakeReply
 
 from tests.fixtures.bot import json_content, seed, setup
-from tests.fixtures.bot_graph import bot_options, configure_bot
 
 
-def configure(ctx, *, streaming=True, enabled=True, budget=2000):
-    seed(ctx)
-    configure_bot(
-        ctx,
+def configure(host, *, streaming=True, enabled=True, budget=2000):
+    seed(host)
+    host.bot_options.update(
         {
-            **cast(dict, bot_options(ctx)),
             "streaming": streaming,
             "input_budget": {"enabled": enabled, "max_chars": budget},
-        },
+        }
     )
 
 
@@ -33,7 +30,7 @@ def configure(ctx, *, streaming=True, enabled=True, budget=2000):
 def test_long_history_selected_without_deletion_and_restored_after_restart(tmp_path, streaming):
     async def scenario():
         host = setup(tmp_path)
-        await host.start(configure=lambda: configure(host.ctx, streaming=streaming))
+        await host.start(configure=lambda: configure(host, streaming=streaming))
         old = [
             {"role": "user", "content": "旧输入" * 2000},
             {
@@ -88,10 +85,8 @@ def test_oversized_tool_result_blocks_next_model_call_and_retry_does_not_repeat_
         host = setup(tmp_path)
 
         def options():
-            configure(host.ctx)
-            config = cast(dict, bot_options(host.ctx))
-            config["tools"][0]["config"]["prefix"] = "完整回执" * 1000
-            configure_bot(host.ctx, config)
+            configure(host)
+            host.bot_options["tools"][0]["config"]["prefix"] = "完整回执" * 1000
 
         await host.start(configure=options)
         host.clients[0].respond = lambda request: (
@@ -119,7 +114,7 @@ def test_oversized_tool_result_blocks_next_model_call_and_retry_does_not_repeat_
 def test_disabled_preserves_request_and_oversized_guidance_retry_is_not_duplicated(tmp_path):
     async def scenario():
         host = setup(tmp_path)
-        await host.start(configure=lambda: configure(host.ctx, enabled=False))
+        await host.start(configure=lambda: configure(host, enabled=False))
         host.clients[0].respond = lambda request: FakeReply(("已收到",))
         try:
             assert (await host.bot.runtime.submit("历史" * 2000).run.wait()).status == "completed"
@@ -157,15 +152,13 @@ def test_long_tool_task_compacts_and_restores_with_full_action_evidence(tmp_path
         host = setup(tmp_path)
 
         def options():
-            configure(host.ctx, budget=8000)
-            config = cast(dict, bot_options(host.ctx))
-            config.update(
+            configure(host, budget=8000)
+            host.bot_options.update(
                 context_management={"enabled": True, "tool_result_chars": 2048, "summary_chars": 500},
                 actions={"enabled": True, "max_chars": 2048},
                 context_view={"enabled": False},
             )
-            config["tools"][0]["config"]["prefix"] = "完整原始结果" * 700
-            configure_bot(host.ctx, config)
+            host.bot_options["tools"][0]["config"]["prefix"] = "完整原始结果" * 700
 
         await host.start(configure=options)
         count = 0
@@ -233,8 +226,8 @@ def test_silent_completed_exchanges_remain_prunable(tmp_path, streaming, restart
         host = setup(tmp_path)
 
         def options():
-            configure(host.ctx, streaming=streaming, budget=1024, enabled=initially_enabled)
-            configure_bot(host.ctx, {**cast(dict, bot_options(host.ctx)), "tools": []})
+            configure(host, streaming=streaming, budget=1024, enabled=initially_enabled)
+            host.bot_options["tools"] = []
 
         await host.start(configure=options)
         host.clients[0].respond = lambda request: FakeReply()

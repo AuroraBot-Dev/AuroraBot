@@ -45,7 +45,6 @@ from aurora_tools.execution import plugin as tools_plugin
 from jsonschema import Draft202012Validator
 
 from tests.fixtures.bot import COMPONENT, json_content, seed, settings, setup
-from tests.fixtures.bot_graph import bot_options, configure_bot
 
 
 @pytest.mark.parametrize("streaming,provider", [(False, "openai"), (True, "compatible")])
@@ -100,7 +99,7 @@ def test_litellm_default_assembly_tool_roundtrip_and_restore(tmp_path, monkeypat
         host = setup(tmp_path)
 
         def configure():
-            configure_bot(host.ctx, {**settings(), "streaming": streaming})
+            host.bot_options = {**settings(), "streaming": streaming}
             profile: dict[str, object] = {
                 "adapter": "org.aurora.model:adapters/litellm/chat",
                 "model": "openai/gpt-4o-mini",
@@ -175,7 +174,7 @@ def test_factory_creation_follows_restore_and_configure_and_start_does_not_activ
     async def scenario():
         host = setup(tmp_path)
         assert host.events == [] and host.bot.agent is None
-        await host.start(configure=lambda: seed(host.ctx, credential=True))
+        await host.start(configure=lambda: seed(host, credential=True))
         assert host.events == ["model.created", "tool.created"] and host.clients[0].requests == []
         assert host.model_calls[0][1] == "runtime-secret"
         assert host.bot.agent is not None and host.bot.defaults is not None
@@ -214,8 +213,8 @@ def test_overlapping_instance_names_preserve_model_cleanup(tmp_path, identity, b
         host = setup(tmp_path, behavior=behavior)
 
         def configure():
-            seed(host.ctx)
-            configure_bot(host.ctx, {**cast(dict, bot_options(host.ctx)), "instance_id": identity})
+            seed(host)
+            host.bot_options["instance_id"] = identity
 
         store = host.bot.storage.snapshot_store()
         original_save = type(store).save
@@ -245,7 +244,7 @@ def test_overlapping_instance_names_preserve_model_cleanup(tmp_path, identity, b
 def test_shutdown_cancels_inflight_tool_before_closing_resources(tmp_path):
     async def scenario():
         host = setup(tmp_path, behavior="wait")
-        await host.start(configure=lambda: seed(host.ctx))
+        await host.start(configure=lambda: seed(host))
         task = asyncio.create_task(host.run(host.bot.activate, ExecutionRequest("cancel")))
         await host.tool_entered.wait()
         await host.stop()
@@ -303,10 +302,8 @@ def test_partial_tool_creation_failure_closes_owned_resources(tmp_path):
         )
 
         def configure():
-            seed(host.ctx)
-            value = settings()
-            value["tools"].append({"tool": str(other_id), "instance_id": "broken", "config": {}})
-            configure_bot(host.ctx, value)
+            seed(host)
+            host.bot_options["tools"].append({"tool": str(other_id), "instance_id": "broken", "config": {}})
 
         with pytest.raises(RuntimeError, match="创建失败"):
             await host.start(configure=configure)
@@ -319,11 +316,11 @@ def test_partial_tool_creation_failure_closes_owned_resources(tmp_path):
 def test_failed_model_close_can_retry_without_reclosing_tools(tmp_path):
     async def scenario():
         host = setup(tmp_path, behavior="close_failure")
-        await host.start(configure=lambda: seed(host.ctx))
+        await host.start(configure=lambda: seed(host))
         with pytest.raises(RuntimeError, match="模型关闭失败"):
             await host.stop()
         assert not host.clients[0].closed and host.bot.client is host.clients[0]
-        assert bot_options(host.ctx) and host.state == "failed"
+        assert host.bot_options and host.state == "failed"
         await host.stop()
         assert host.clients[0].closed and host.events.count("tool.closed") == 1 and host.state == "stopped"
 
@@ -334,7 +331,7 @@ def test_capability_rejection_closes_created_model_before_tools(tmp_path):
     async def scenario():
         host = setup(tmp_path, capabilities=ChatCapabilities(streaming=False))
         with pytest.raises(UnsupportedCapability):
-            await host.start(configure=lambda: seed(host.ctx))
+            await host.start(configure=lambda: seed(host))
         assert host.events == ["model.created", "model.closed"] and host.clients[0].closed
 
     asyncio.run(scenario())
@@ -345,7 +342,7 @@ def test_restore_marks_abandoned_run_without_automatic_activation(tmp_path):
         host = setup(tmp_path)
 
         def configure():
-            seed(host.ctx, tools=False)
+            seed(host, tools=False)
 
         await host.start(configure=configure)
 
@@ -380,7 +377,7 @@ def test_restore_marks_abandoned_run_without_automatic_activation(tmp_path):
 def test_registered_assembly_runs_through_cli_host_without_bot_cli_dependency(tmp_path):
     async def scenario():
         host = setup(tmp_path)
-        await host.start(configure=lambda: seed(host.ctx))
+        await host.start(configure=lambda: seed(host))
         await host.stop()
         providers = Plugin(
             "testfactories", tuple(entry for entry in host.registry.entries() if entry.id.namespace == "dev.assembly")
@@ -435,7 +432,7 @@ def gate_model(client, monkeypatch, *, cleanup=None):
 def test_runtime_submission_receipts_sequences_and_repeated_activation(tmp_path):
     async def scenario():
         host = setup(tmp_path)
-        await host.start(configure=lambda: seed(host.ctx, tools=False))
+        await host.start(configure=lambda: seed(host, tools=False))
         try:
             assert host.clients[0].requests == [] and host.bot.runtime.current is None
             payload: dict[str, JsonValue] = {"text": "第一条"}
@@ -475,7 +472,7 @@ def test_runtime_submission_receipts_sequences_and_repeated_activation(tmp_path)
 def test_runtime_live_guidance_and_cancelled_waiter_keep_current_run(tmp_path, monkeypatch):
     async def scenario():
         host = setup(tmp_path)
-        await host.start(configure=lambda: seed(host.ctx, tools=False))
+        await host.start(configure=lambda: seed(host, tools=False))
         entered, release = gate_model(host.clients[0], monkeypatch)
         try:
             first = host.bot.runtime.submit("先做这件事")
@@ -504,7 +501,7 @@ def test_runtime_live_guidance_and_cancelled_waiter_keep_current_run(tmp_path, m
 def test_runtime_submission_at_finish_boundary_gets_followup_run(tmp_path, boundary):
     async def scenario():
         host = setup(tmp_path)
-        await host.start(configure=lambda: seed(host.ctx, tools=False))
+        await host.start(configure=lambda: seed(host, tools=False))
         followups, terminals = [], []
 
         def observe(change):
@@ -535,7 +532,7 @@ def test_runtime_submission_at_finish_boundary_gets_followup_run(tmp_path, bound
 def test_runtime_cancel_waits_for_cleanup_and_repeated_cancel_does_not_interrupt_it(tmp_path, monkeypatch):
     async def scenario():
         host = setup(tmp_path)
-        await host.start(configure=lambda: seed(host.ctx, tools=False))
+        await host.start(configure=lambda: seed(host, tools=False))
         cleaning, released = asyncio.Event(), asyncio.Event()
         entered, _ = gate_model(host.clients[0], monkeypatch, cleanup=(cleaning, released))
         try:
@@ -574,7 +571,7 @@ def test_runtime_cancel_waits_for_cleanup_and_repeated_cancel_does_not_interrupt
 def test_runtime_cancel_before_task_start_preserves_input_for_explicit_activation(tmp_path):
     async def scenario():
         host = setup(tmp_path)
-        await host.start(configure=lambda: seed(host.ctx, tools=False))
+        await host.start(configure=lambda: seed(host, tools=False))
         try:
             submission = host.bot.runtime.submit("等待显式恢复")
             assert await host.bot.runtime.cancel(submission.run.run_id) is True
@@ -592,7 +589,7 @@ def test_runtime_cancel_before_task_start_preserves_input_for_explicit_activatio
 def test_runtime_failure_retains_new_input_without_automatic_retry(tmp_path, monkeypatch):
     async def scenario():
         host = setup(tmp_path)
-        await host.start(configure=lambda: seed(host.ctx, tools=False))
+        await host.start(configure=lambda: seed(host, tools=False))
         entered, release = gate_model(host.clients[0], monkeypatch)
 
         def fail(request):
@@ -621,7 +618,7 @@ def test_runtime_failure_retains_new_input_without_automatic_retry(tmp_path, mon
 def test_runtime_host_shutdown_cancels_tool_then_closes_resources_and_restores_pending(tmp_path):
     async def scenario():
         host = setup(tmp_path, behavior="wait")
-        await host.start(configure=lambda: seed(host.ctx))
+        await host.start(configure=lambda: seed(host))
         first = host.bot.runtime.submit("调用工具")
         await host.tool_entered.wait()
         queued = host.bot.runtime.submit("重启后处理")
@@ -650,7 +647,7 @@ def test_runtime_host_shutdown_cancels_tool_then_closes_resources_and_restores_p
 def test_runtime_prevents_mixing_manual_and_managed_owners(tmp_path, monkeypatch):
     async def scenario():
         host = setup(tmp_path)
-        await host.start(configure=lambda: seed(host.ctx, tools=False))
+        await host.start(configure=lambda: seed(host, tools=False))
         entered, release = gate_model(host.clients[0], monkeypatch)
         try:
             manual = asyncio.create_task(host.run(host.bot.activate, ExecutionRequest("manual")))
@@ -674,7 +671,7 @@ def test_runtime_prevents_mixing_manual_and_managed_owners(tmp_path, monkeypatch
 def test_runtime_queued_cancellation_or_preceding_failure_keeps_input(tmp_path, finish_error):
     async def scenario():
         host = setup(tmp_path)
-        await host.start(configure=lambda: seed(host.ctx, tools=False))
+        await host.start(configure=lambda: seed(host, tools=False))
         entered, release = asyncio.Event(), asyncio.Event()
         first_finish = True
 
@@ -720,7 +717,7 @@ def test_runtime_queued_cancellation_or_preceding_failure_keeps_input(tmp_path, 
 def test_runtime_late_cancel_does_not_change_completed_run(tmp_path):
     async def scenario():
         host = setup(tmp_path)
-        await host.start(configure=lambda: seed(host.ctx, tools=False))
+        await host.start(configure=lambda: seed(host, tools=False))
         cancellations = []
 
         def observe(change):
@@ -743,7 +740,7 @@ def test_runtime_late_cancel_does_not_change_completed_run(tmp_path):
 def test_runtime_rejects_reentrant_submission_without_losing_outer_input(tmp_path):
     async def scenario():
         host = setup(tmp_path)
-        await host.start(configure=lambda: seed(host.ctx, tools=False))
+        await host.start(configure=lambda: seed(host, tools=False))
         checked = []
 
         def observe(change):
@@ -770,7 +767,7 @@ def test_runtime_rejects_reentrant_submission_without_losing_outer_input(tmp_pat
 def test_runtime_cancelled_close_waiter_keeps_resource_cleanup_alive(tmp_path, monkeypatch):
     async def scenario():
         host = setup(tmp_path)
-        await host.start(configure=lambda: seed(host.ctx, tools=False))
+        await host.start(configure=lambda: seed(host, tools=False))
         cleaning, release = asyncio.Event(), asyncio.Event()
         entered, _ = gate_model(host.clients[0], monkeypatch, cleanup=(cleaning, release))
         run = host.bot.runtime.submit("等待取消").run
@@ -800,7 +797,7 @@ def test_public_run_operations_bind_to_started_bot_and_unbind_on_stop(tmp_path, 
         with pytest.raises(LookupError, match="未绑定"):
             await invoke_operation(host.registry, RUN_SUBMIT, "尚未启动", instance_id="main")
         assert host.clients == []
-        await host.start(configure=lambda: seed(host.ctx, tools=False))
+        await host.start(configure=lambda: seed(host, tools=False))
         entered, release = gate_model(host.clients[0], monkeypatch)
         try:
             with pytest.raises(TypeError):
@@ -842,11 +839,10 @@ def test_public_run_operations_route_instances_without_overwriting_owner(tmp_pat
             second.registry.replace(first.registry.get(identity))
 
         def configure_b():
-            seed(second.ctx, tools=False)
-            config = cast(dict, bot_options(second.ctx))
-            configure_bot(second.ctx, {**config, "instance_id": other_identity})
+            seed(second, tools=False)
+            second.bot_options["instance_id"] = other_identity
 
-        await first.start(configure=lambda: seed(first.ctx, tools=False))
+        await first.start(configure=lambda: seed(first, tools=False))
         try:
             if other_identity == "main":
                 with pytest.raises(ValueError, match="已经绑定"):
@@ -919,9 +915,9 @@ async def cli_setup(root, *, behavior="normal"):
     host = setup(root, behavior=behavior)
 
     def configure():
-        seed(host.ctx)
+        seed(host)
         if behavior == "tool_timeout":
-            configure_bot(host.ctx, {**settings(), "tool_timeout": 0.01})
+            host.bot_options["tool_timeout"] = 0.01
 
     await host.start(configure=configure)
     await host.stop()
@@ -1130,7 +1126,7 @@ def test_bot_cli_output_failure_releases_subscription_and_run(tmp_path):
             def write(self, text):
                 raise BrokenPipeError("输出已关闭")
 
-        await host.start(configure=lambda: seed(host.ctx))
+        await host.start(configure=lambda: seed(host))
         try:
             with pytest.raises(BrokenPipeError):
                 await submit(CommandContext(tmp_path, BrokenOutput(), host.registry, ()), "测试", instance_id="main")
@@ -1244,7 +1240,7 @@ def test_bot_cli_tool_errors_are_observed_and_survive_restart(tmp_path, behavior
 def test_conversation_http_receipts_validation_disconnect_and_restart(tmp_path):
     async def scenario():
         host = setup(tmp_path, behavior="wait")
-        await host.start(configure=lambda: seed(host.ctx))
+        await host.start(configure=lambda: seed(host))
         contract = describe_contract(extensions=[describe_conversation()])
         Draft202012Validator.check_schema(contract)
 
@@ -1330,7 +1326,7 @@ def test_conversation_http_receipts_validation_disconnect_and_restart(tmp_path):
 def test_typescript_direct_conversation_uses_real_bot_runtime(tmp_path):
     async def scenario():
         host = setup(tmp_path, behavior="wait")
-        await host.start(configure=lambda: seed(host.ctx))
+        await host.start(configure=lambda: seed(host))
         process = None
         try:
             async with serve(host.registry, keys=[], endpoints=[CONVERSATION], port=0) as url:
@@ -1359,7 +1355,7 @@ def test_typescript_direct_conversation_uses_real_bot_runtime(tmp_path):
 def test_compaction_failure_preserves_execution_failure_and_releases_ownership(tmp_path, monkeypatch, outcome):
     async def scenario():
         host = setup(tmp_path)
-        await host.start(configure=lambda: seed(host.ctx, tools=False))
+        await host.start(configure=lambda: seed(host, tools=False))
         original = asyncio.CancelledError() if outcome == "cancelled" else ValueError("执行失败")
         cleanup = RuntimeError("清理失败")
 

@@ -15,7 +15,6 @@ from aurora_world.records import plugin as records_plugin
 from aurora_world.sources import plugin as world_plugin
 
 from tests.fixtures.bot import seed, setup
-from tests.fixtures.bot_graph import bot_options, configure_bot
 
 
 def observation(request):
@@ -39,15 +38,13 @@ def test_note_reference_reads_expired_event_in_pages_and_survives_restart(tmp_pa
         host.bot.world_records.now = lambda: clock[0]
 
         def configure():
-            seed(host.ctx, tools=False)
-            configure_bot(
-                host.ctx,
+            seed(host, tools=False)
+            host.bot_options.update(
                 {
-                    **cast(dict, bot_options(host.ctx)),
                     "notes": {"enabled": True},
                     "archive": {"enabled": True, "max_chars": 1600},
                     "max_iterations": 32,
-                },
+                }
             )
 
         await host.start(configure=configure)
@@ -151,8 +148,8 @@ def test_wrong_references_return_tool_errors_without_fallback(tmp_path):
         host = setup(tmp_path, extra_plugins=(records_plugin(), world_plugin(), configuration_plugin()))
 
         def configure():
-            seed(host.ctx, tools=False)
-            configure_bot(host.ctx, {**cast(dict, bot_options(host.ctx)), "archive": {"enabled": True}})
+            seed(host, tools=False)
+            host.bot_options["archive"] = {"enabled": True}
 
         await host.start(configure=configure)
         assert host.bot.world_records is not None
@@ -197,9 +194,8 @@ def test_archive_requires_explicit_world_resource(tmp_path):
         host = setup(tmp_path)
 
         def configure():
-            seed(host.ctx, tools=False)
-            config = {**cast(dict, bot_options(host.ctx)), "archive": {"enabled": True}}
-            configure_bot(host.ctx, config)
+            seed(host, tools=False)
+            host.bot_options["archive"] = {"enabled": True}
 
         with pytest.raises(KeyError, match="records"):
             await host.start(configure=configure)
@@ -212,7 +208,7 @@ def test_archive_requires_explicit_world_resource(tmp_path):
 def test_archive_disabled_does_not_advertise_tool(tmp_path):
     async def scenario():
         host = setup(tmp_path, extra_plugins=(records_plugin(), world_plugin(), configuration_plugin()))
-        await host.start(configure=lambda: seed(host.ctx, tools=False))
+        await host.start(configure=lambda: seed(host, tools=False))
         try:
             assert (await host.bot.runtime.submit("查看当前观察").run.wait()).status == "completed"
             request = host.clients[0].requests[0]

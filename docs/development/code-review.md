@@ -1,8 +1,8 @@
 # 从调用链看代码可读性
 
-2026-12-13，基于 `db4c2bbc`。下文中的源码位置和实验结果以这次审阅为准，建议尚未实施。
+2026-12-13，审阅基线为 `db4c2bbc`。规模统计、原始代码片段和问题复现均以该版本为准。前两节已补充实施结果，后续章节仍是建议。
 
-最值得先改的是两处要靠记忆才能读懂的约定。Panel 通过删字段来构造回执查询，新增附件后查询就会失败。集成测试用八个位置传递一套环境，读者得翻回定义才能知道第五项是模型客户端。两处都可以直接写出需要的名字。
+两处容易误读的约定都和省略名字有关。Panel 通过删字段来构造回执查询，新增附件后查询就会失败。集成测试用八个位置传递一套环境，读者得翻回定义才能知道第五项是模型客户端。
 
 ## 审阅范围
 
@@ -20,7 +20,7 @@
 
 ## 1. 先修附件回执查询
 
-[Panel 提交](../../apps/aurora_panel/src/services/workbench.ts#L184)会保存原始请求用于重试。[刷新回执](../../apps/aurora_panel/src/services/workbench.ts#L314)时只去掉了正文。
+[Panel 提交](../../apps/aurora_panel/src/services/workbench.ts#L184)会保存原始请求用于重试。原先[刷新回执](../../apps/aurora_panel/src/services/workbench.ts#L314)时只去掉了正文。
 
 ```ts
 const { text: _text, ...query } = message.request;
@@ -31,27 +31,24 @@ const result = await client.conversation.query(query);
 
 用真实 `PanelWorkbench` 捕获提交和查询参数，查询经过 `encodeRequest`，再将两次请求依次交给同一 Python `ConversationEndpoint.handle`。传输和业务提交使用替身，回执保持 pending。下表是处理函数返回的状态码，未启动浏览器或 HTTP 服务。
 
-| 输入 | 提交 | 现有查询 | 仅传三个身份字段 |
+| 输入 | 提交 | 修复前查询 | 仅传三个身份字段 |
 | --- | ---: | ---: | ---: |
 | 文字 | 200 | 200 | 200 |
 | 文字和一个模拟附件 `sample.pdf` | 200 | 400 | 200 |
 
-建议在[共享客户端的查询入口](../../packages/aurora_client/src/conversation.ts#L25)明确构造出站对象。两个界面可以直接传入保留的请求，由客户端选取查询字段。
+[共享客户端](../../packages/aurora_client/src/conversation.ts#L25)现在只选取三个身份字段。[TUI](../../apps/aurora_tui/src/state/workbench.ts#L191)和 Panel 都把原始请求交给客户端，重试仍能使用完整正文和附件。
 
 ```ts
-query(request: ConversationQueryRequest, signal?: AbortSignal) {
-  const { session_id, instance_id, request_id } = request;
+query({ session_id, instance_id, request_id }: ConversationQueryRequest, signal?: AbortSignal) {
   return this.transport.request('conversationQuery', { session_id, instance_id, request_id }, signal);
 }
 ```
 
-[TUI](../../apps/aurora_tui/src/state/workbench.ts#L191)也采用去掉正文的写法，可一同复用。仅在 Panel 复现了附件问题。保留完整的提交对象供重试，服务端契约不变。
-
-**验收**　在[现有工作台测试](../../apps/aurora_panel/tests/workbench.test.ts#L22)中检查带附件提交后的查询字段和重试内容。当前 8 项都能通过，[假客户端](../../apps/aurora_panel/tests/fake-client.ts#L36)只按 `request_id` 查找，无法发现多传的字段。共享客户端的字段断言应落到编码后的请求上。
+[工作台测试](../../apps/aurora_panel/tests/workbench.test.ts#L22)继续验证重试内容。[假客户端](../../apps/aurora_panel/tests/fake-client.ts#L36)只按 `request_id` 查找，无法发现多传字段，因此在[共享客户端用例](../../packages/aurora_client/src/__tests__/client.test.ts#L204)核对编码后的提交和查询请求。结果见[附件回执验收](../../CHANGELOG/entries/20261213-Churk_Ben-conversation-query.md)。
 
 ## 2. 让测试直接说出用到了什么
 
-[定义](../../tests/e2e/test_default_assembly.py#L314)和[用法](../../tests/e2e/test_default_assembly.py#L109)隔了两百多行，更多调用来自其他文件。
+原先 `test_default_assembly.py` 中的定义和用法隔了两百多行，更多调用来自其他文件。
 
 ```python
 return host, assembly, ctx, registry, clients, model_calls, events, entered
@@ -63,11 +60,16 @@ host, assembly, ctx, _, _, _, _, _ = setup(tmp_path)
 
 16 个测试文件中有 81 处直接把 `setup(...)` 拆成八项。每处至少丢弃两项，45 处丢弃四项以上。测试作者想看一次模型调用，也得先数清它的位置。
 
-建议把共用的 `setup` 和配套数据移到 `tests/fixtures`，用普通 `dataclass` 返回命名字段。调用处写 `case = setup(tmp_path)`，直接读取 `case.ctx`、`case.model_calls`。一次迁完所有调用点，删除旧元组约定。保留每个用例自己安排启动、取消和退出的自由。
+[共用夹具](../../tests/fixtures/bot.py)现在直接返回已有的 `FixtureHost`。在[恢复用例](../../tests/e2e/test_default_assembly.py#L174)中，两次启动各自持有自己的调用记录。
 
-第二步再整理 [FixtureHost.declaration](../../tests/fixtures/bot_graph.py#L106)。它在构造声明的末尾还写入 ctx，读者难以从名字推断副作用。把初始状态写入移到夹具初始化流程，保留它与恢复、配置的先后次序。对照[双 Agent 用例](../../tests/e2e/test_product_presets.py#L206)，构造函数约 30 行，直接展示了哪些实例复制、哪些资源共享，当前没有必要再发明一套装配语法。
+```python
+host = setup(tmp_path)
+await host.start(configure=lambda: seed(host, credential=True))
+```
 
-**验收**　原有用例仍观测同一组对象，模型调用记录在运行后依然可见。检查跨测试文件的导入，确认没有为迁移留下第二套返回接口。
+读取 `host.clients` 和 `restored.clients` 就能区分重启前后的客户端。配置直接写入 `host.bot_options`。[FixtureHost](../../tests/fixtures/bot_graph.py) 的 `declaration()` 返回装配声明与待预置配置，`start()` 在恢复后写入 ctx，再构建运行图。结果见[夹具验收](../../CHANGELOG/entries/20261213-Churk_Ben-bot-fixtures.md)。
+
+[双 Agent 用例](../../tests/e2e/test_product_presets.py#L206)的构造函数约 30 行，直接展示了哪些实例复制、哪些资源共享，当前没有必要再发明一套装配语法。
 
 ## 3. 让接线失败时能沿原路找到 TOML
 

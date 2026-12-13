@@ -20,7 +20,7 @@ def test_panel_observes_tool_results_and_confirms_completion(tmp_path):
         host = setup(tmp_path)
         process = None
         token = "test-panel-runtime-token-1234567890"
-        await host.start(configure=lambda: seed(host.ctx))
+        await host.start(configure=lambda: seed(host))
         try:
             async with serve(
                 host.registry,

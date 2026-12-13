@@ -22,7 +22,7 @@ def test_native_tui_submit_append_detach_and_cancel(tmp_path, authenticated):
     async def scenario():
         host = setup(tmp_path, behavior="wait")
         process = None
-        await host.start(configure=lambda: seed(host.ctx))
+        await host.start(configure=lambda: seed(host))
         token = "test-tui-access-token-123456789012" if authenticated else None
         try:
             async with serve(

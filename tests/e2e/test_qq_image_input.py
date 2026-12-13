@@ -8,12 +8,9 @@ import pytest
 from aurora_control import ExecutionRequest
 from aurora_core.json_data import decode_json
 from aurora_world import WorldView
-from test_cadence import append, state, until
-from test_cadence import configured as forwarding
-from test_cadence_decision import configured as deciding
-from test_cadence_decision import tick
 
 from tests.fixtures.bot import seed
+from tests.fixtures.cadence import append, deciding, forwarding, state, tick, until
 
 
 def qq_payload():
@@ -55,8 +52,8 @@ def test_qq_image_reaches_model_and_restores_without_replay(tmp_path, mode):
             else:
                 host = forwarding(tmp_path)
 
-                def configure_forwarding(ctx=host.ctx):
-                    seed(ctx, tools=False)
+                def configure_forwarding(host=host):
+                    seed(host, tools=False)
 
                 configure = configure_forwarding
             records = host.bot.world_records

@@ -10,12 +10,9 @@ from aurora_bot.cadence.timing import CadenceTiming
 from aurora_bot.self_control_state import SELF_CONTROL
 from aurora_control import ExecutionRequest
 from aurora_model.testing import FakeReply
-from test_cadence import append, state, until
-from test_cadence import configured as forwarding
-from test_cadence_decision import configured as deciding
 
 from tests.fixtures.bot import seed, setup
-from tests.fixtures.bot_graph import bot_options, configure_bot
+from tests.fixtures.cadence import append, deciding, forwarding, state, until
 
 
 class Clock:
@@ -48,11 +45,8 @@ def configured(root, *, clock=None):
     )
 
     def configure():
-        seed(host.ctx, tools=False)
-        configure_bot(
-            host.ctx,
-            {**cast(dict, bot_options(host.ctx)), "self_control": {"enabled": True}, "actions": {"enabled": True}},
-        )
+        seed(host, tools=False)
+        host.bot_options.update({"self_control": {"enabled": True}, "actions": {"enabled": True}})
 
     return host, clock, configure
 
@@ -326,7 +320,7 @@ def test_pause_stops_inflight_decision_and_resume_preserves_event(tmp_path):
 
         def config():
             configure()
-            configure_bot(host.ctx, {**cast(dict, bot_options(host.ctx)), "self_control": {"enabled": True}})
+            host.bot_options["self_control"] = {"enabled": True}
 
         await host.start(configure=config)
         try:
@@ -355,8 +349,8 @@ def test_pause_forwarding_resumes_without_another_world_event(tmp_path):
         host = forwarding(tmp_path)
 
         def configure():
-            seed(host.ctx, tools=False)
-            configure_bot(host.ctx, {**cast(dict, bot_options(host.ctx)), "self_control": {"enabled": True}})
+            seed(host, tools=False)
+            host.bot_options["self_control"] = {"enabled": True}
 
         await host.start(configure=configure)
         try:
@@ -386,8 +380,8 @@ def test_due_wakeup_joins_existing_run_without_another_owner(tmp_path):
         )
 
         def configure():
-            seed(host.ctx)
-            configure_bot(host.ctx, {**cast(dict, bot_options(host.ctx)), "self_control": {"enabled": True}})
+            seed(host)
+            host.bot_options["self_control"] = {"enabled": True}
 
         await host.start(configure=configure)
         try:

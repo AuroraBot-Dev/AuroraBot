@@ -26,7 +26,6 @@ from aurora_model.litellm import LiteLLMClient
 from aurora_model.testing import FakeReply
 
 from tests.fixtures.bot import ADAPTER, settings, setup
-from tests.fixtures.bot_graph import configure_bot
 
 
 def test_memory_plugin_roundtrip_restore_and_resource_ownership(tmp_path, monkeypatch):
@@ -78,7 +77,7 @@ def test_memory_plugin_roundtrip_restore_and_resource_ownership(tmp_path, monkey
                     },
                     "org.aurora.model/bindings.toml": {"reasoning": "primary"},
                 }
-                configure_bot(host.ctx, files.pop("org.aurora.bot/plugin.config.toml"))
+                host.bot_options = files.pop("org.aurora.bot/plugin.config.toml")
                 for relative, value in files.items():
                     path = tmp_path / "config" / relative
                     path.parent.mkdir(parents=True, exist_ok=True)
@@ -218,7 +217,7 @@ def test_unbounded_task_archives_during_index_outage_and_recovers_queue_on_resta
             path = tmp_path / "config/org.aurora.memory/plugin.config.toml"
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text('embedding_id = "fake-vector"\n', encoding="utf-8")
-            configure_bot(host.ctx, config)
+            host.bot_options = config
             for value, relative in (
                 (profiles, "org.aurora.model/profiles.toml"),
                 (bindings, "org.aurora.model/bindings.toml"),
