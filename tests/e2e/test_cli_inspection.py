@@ -13,7 +13,7 @@ from aurora_host import Host, read_assembly
 
 
 def test_static_cli_reads_installed_metadata_without_plugin_imports(tmp_path):
-    path = files("aurora_bot").joinpath("presets/full.toml")
+    path = files("aurora_bot").joinpath("presets/default.toml")
     script = r"""
 import importlib.abc
 import sys

@@ -146,7 +146,7 @@ def test_default_configuration_keeps_budget_opt_in():
     import tomllib
     from importlib.resources import files
 
-    plan = tomllib.loads(files("aurora_bot").joinpath("presets/default.toml").read_text())
+    plan = tomllib.loads(files("aurora_bot").joinpath("presets/simple.toml").read_text())
     assert all(item["component"] != "input_budget" for item in plan["instances"].values())
 
 

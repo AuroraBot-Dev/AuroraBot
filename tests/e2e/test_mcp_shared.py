@@ -14,8 +14,8 @@ from typing import cast
 
 import pytest
 import tomli_w
-from aurora_bot.mcp_preset import initialize
 from aurora_bot.operations import RUN_CONTROL, RunOperations
+from aurora_bot.preset import initialize
 from aurora_core import Id
 from aurora_core.bootstrap import bootstrap
 from aurora_core.discovery import load_plugins, register_plugins
@@ -91,10 +91,14 @@ async def services(root, transport):
 
 
 def setup(root, declarations, mode, monkeypatch, events):
-    assert initialize(root, world=True, output=StringIO()) == 0
+    assert initialize(root, output=StringIO()) == 0
     host_path = root / "config/assembly.toml"
     host_config = tomllib.loads(host_path.read_text(encoding="utf-8"))
-    host_config["plugins"].append("aurora_world.environment")
+    # 只观察来源和工具共享客户端的行为，事件不触发第二轮对话。
+    host_config["plugins"].remove("aurora_bot.cadence")
+    del host_config["instances"]["cadence"]
+    host_config["instances"]["sources"]["depends_on"].remove("cadence")
+    host_config["connections"] = [edge for edge in host_config["connections"] if edge["plug"]["instance"] != "cadence"]
     host_config["instances"]["chat"]["options"]["profile"] = "test"
     registry = bootstrap()
     install_lifecycle_slots(registry)

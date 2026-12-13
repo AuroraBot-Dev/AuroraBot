@@ -107,7 +107,7 @@ class FixtureHost(Host):
         saved = self.root / "config/assembly.toml"
         if not self.options and saved.exists():
             return tomllib.loads(saved.read_text())
-        d = tomllib.loads(files("aurora_bot").joinpath("presets/default.toml").read_text())
+        d = tomllib.loads(files("aurora_bot").joinpath("presets/simple.toml").read_text())
         options = self.options
         owner = options.get("instance_id", "main")
         ins = d["instances"]

@@ -1,4 +1,4 @@
-"""通过发行预设验证世界、记忆、运行所有者与资源收尾的真实组合。"""
+"""验证两份发行预设，以及集成夹具中的世界、记忆和资源收尾。"""
 
 import asyncio
 import json
@@ -20,6 +20,7 @@ from aurora_world import SOURCES, SourceInstance, SourceSpec
 
 def test_packaged_presets_and_onboarding_assemble_without_starting_resources(tmp_path):
     paths = sorted(files("aurora_bot").joinpath("presets").iterdir(), key=lambda path: path.name)
+    assert [path.name for path in paths] == ["default.toml", "simple.toml"]
     paths.append(Path(__file__).parents[2] / "examples/onboarding/plugin.config.tomls/assembly.toml")
     for index, path in enumerate(paths):
         host = Host.create(read_assembly(Path(str(path))), (), tmp_path / str(index), workspace_root=tmp_path)
@@ -30,7 +31,7 @@ def test_packaged_presets_and_onboarding_assemble_without_starting_resources(tmp
             host.close()
 
 
-def test_full_preset_source_tool_memory_restore_and_owner_shutdown(tmp_path):
+def test_source_tool_memory_restore_and_owner_shutdown(tmp_path):
     async def run(restart):
         events, models, vectors, decisions = [], [], [], []
         replied = asyncio.Event()
@@ -148,7 +149,7 @@ def test_full_preset_source_tool_memory_restore_and_owner_shutdown(tmp_path):
                 ),
             ),
         )
-        document = tomllib.loads(files("aurora_bot").joinpath("presets/full.toml").read_text())
+        document = tomllib.loads((Path(__file__).parents[1] / "fixtures/full.toml").read_text(encoding="utf-8"))
         document["plugins"].append(plugin.name)
         root = tmp_path / "config"
         root.mkdir(exist_ok=True)

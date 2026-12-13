@@ -282,11 +282,9 @@ litellm = [
 ]
 mcp = [
     { name = "aurora-mcp", extra = ["tools"] },
-    { name = "tomli-w" },
 ]
 mcp-world = [
     { name = "aurora-mcp", extra = ["tools", "world"] },
-    { name = "tomli-w" },
 ]
 memory = [
     { name = "aurora-memory" },
@@ -309,8 +307,6 @@ requires-dist = [
     { name = "aurora-model", extras = ["litellm"], marker = "extra == 'litellm'", editable = "packages/aurora_model" },
     { name = "aurora-tools", editable = "packages/aurora_tools" },
     { name = "aurora-world", extras = ["config"], marker = "extra == 'world'", editable = "packages/aurora_world" },
-    { name = "tomli-w", marker = "extra == 'mcp'", specifier = ">=1.2,<2" },
-    { name = "tomli-w", marker = "extra == 'mcp-world'", specifier = ">=1.2,<2" },
 ]
 provides-extras = ["world", "litellm", "memory", "mcp", "mcp-world"]
 
