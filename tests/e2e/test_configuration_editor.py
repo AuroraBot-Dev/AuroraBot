@@ -12,25 +12,29 @@ from aurora_config import CONFIGURATION
 from aurora_config.editor import ConfigurationEndpoint
 from aurora_config.editor_contract import describe_configuration
 from jsonschema import Draft202012Validator
-from test_default_assembly import seed, setup
+
+from tests.fixtures.bot import seed, setup
 
 
 def test_configuration_http_save_conflict_and_restart(tmp_path):
     async def scenario():
-        host, assembly, ctx, registry, _, _, events, _ = setup(tmp_path)
-        endpoint = registry.get(CONFIGURATION).target
+        host = setup(tmp_path)
+        endpoint = host.registry.get(CONFIGURATION).target
         assert isinstance(endpoint, ConfigurationEndpoint)
         assert (await endpoint.handle("configurationList", {}))[0] == 503
-        await host.start(configure=lambda: seed(ctx))
+        await host.start(configure=lambda: seed(host.ctx))
         try:
             async with (
-                serve(registry, keys=[], port=0) as url,
+                serve(host.registry, keys=[], port=0) as url,
                 ClientSession() as client,
                 client.post(url + "/configuration/list", json={}) as response,
             ):
                 assert response.status == 404
                 assert (await response.json())["error"]["code"] == "not_found"
-            async with serve(registry, keys=[], endpoints=[CONFIGURATION], port=0) as url, ClientSession() as client:
+            async with (
+                serve(host.registry, keys=[], endpoints=[CONFIGURATION], port=0) as url,
+                ClientSession() as client,
+            ):
                 contract = describe_contract(extensions=[describe_configuration()])
 
                 async def request(action, data, status=200):
@@ -51,16 +55,16 @@ def test_configuration_http_save_conflict_and_restart(tmp_path):
                 assert not any(item["path"] == "host.toml" for item in files)
                 document = await request("Get", {"id": selected["id"]})
                 second = await request("Get", {"id": next(item["id"] for item in files if item != selected)})
-                before = ctx.get(CONFIG)
-                assert assembly.defaults is not None
-                assembled = assembly.defaults.system_prompt
+                before = host.ctx.get(CONFIG)
+                assert host.bot.defaults is not None
+                assembled = host.bot.defaults.system_prompt
                 config = tomllib.loads(document["content"])
                 config["system_prompt"] = "保存后重启生效"
                 content = "# 用户注释保留\n" + tomli_w.dumps(config)
                 result = await request("Save", {**document, "content": content})
                 assert result == {"id": selected["id"], "restart_required": True}
-                assert ctx.get(CONFIG) == before and assembly.defaults.system_prompt == assembled
-                assert events == ["model.created", "tool.created"]
+                assert host.ctx.get(CONFIG) == before and host.bot.defaults.system_prompt == assembled
+                assert host.events == ["model.created", "tool.created"]
                 assert (tmp_path / "config" / selected["path"]).read_text(encoding="utf-8") == content
                 assert (await request("Save", document, 409))["code"] == "configuration_conflict"
                 assert (await request("Save", second, 409))["code"] == "configuration_conflict"
@@ -79,12 +83,12 @@ def test_configuration_http_save_conflict_and_restart(tmp_path):
         finally:
             await host.stop()
         assert (await endpoint.handle("configurationList", {}))[0] == 503
-        restored, assembly, ctx, *_ = setup(tmp_path)
+        restored = setup(tmp_path)
         await restored.start()
         try:
-            assert assembly.defaults is not None
-            assert assembly.defaults.system_prompt == "保存后重启生效"
-            restored_config = ctx.get(CONFIG)
+            assert restored.bot.defaults is not None
+            assert restored.bot.defaults.system_prompt == "保存后重启生效"
+            restored_config = restored.ctx.get(CONFIG)
             assert isinstance(restored_config, dict) and restored_config["system_prompt"] == "保存后重启生效"
         finally:
             await restored.stop()
@@ -94,9 +98,9 @@ def test_configuration_http_save_conflict_and_restart(tmp_path):
 
 def test_configuration_validation_and_failed_replace_keep_original(tmp_path, monkeypatch):
     async def scenario():
-        host, _, ctx, registry, *_ = setup(tmp_path)
-        await host.start(configure=lambda: seed(ctx))
-        endpoint = registry.get(CONFIGURATION).target
+        host = setup(tmp_path)
+        await host.start(configure=lambda: seed(host.ctx))
+        endpoint = host.registry.get(CONFIGURATION).target
         assert isinstance(endpoint, ConfigurationEndpoint)
         try:
             _, body = await endpoint.handle("configurationList", {})

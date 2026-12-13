@@ -13,8 +13,8 @@ from aurora_tools.contract import ToolCall
 from aurora_world.configuration import plugin as configuration_plugin
 from aurora_world.records import plugin as records_plugin
 from aurora_world.sources import plugin as world_plugin
-from test_default_assembly import seed, setup
 
+from tests.fixtures.bot import seed, setup
 from tests.fixtures.bot_graph import bot_options, configure_bot
 
 
@@ -34,18 +34,16 @@ def read_call(identity, reference, offset: JsonValue = 0) -> ToolCall:
 def test_note_reference_reads_expired_event_in_pages_and_survives_restart(tmp_path, float_offset):
     async def scenario():
         clock = [10000.0]
-        host, assembly, ctx, _, clients, _, _, _ = setup(
-            tmp_path, extra_plugins=(records_plugin(), world_plugin(), configuration_plugin())
-        )
-        assert assembly.world_records is not None
-        assembly.world_records.now = lambda: clock[0]
+        host = setup(tmp_path, extra_plugins=(records_plugin(), world_plugin(), configuration_plugin()))
+        assert host.bot.world_records is not None
+        host.bot.world_records.now = lambda: clock[0]
 
         def configure():
-            seed(ctx, tools=False)
+            seed(host.ctx, tools=False)
             configure_bot(
-                ctx,
+                host.ctx,
                 {
-                    **cast(dict, bot_options(ctx)),
+                    **cast(dict, bot_options(host.ctx)),
                     "notes": {"enabled": True},
                     "archive": {"enabled": True, "max_chars": 1600},
                     "max_iterations": 32,
@@ -54,7 +52,7 @@ def test_note_reference_reads_expired_event_in_pages_and_survives_restart(tmp_pa
 
         await host.start(configure=configure)
         payload = {"text": '原始事件😀\n"\\' * 250, "status": "待核对"}
-        record = assembly.world_records.append(source_id="sensor", message_id="alarm", payload=payload).record
+        record = host.bot.world_records.append(source_id="sensor", message_id="alarm", payload=payload).record
         reference: dict[str, JsonValue] = {
             "kind": "world_event",
             "journal_id": record.position.journal_id,
@@ -84,10 +82,10 @@ def test_note_reference_reads_expired_event_in_pages_and_survives_restart(tmp_pa
                 )
             )
 
-        clients[0].respond = remember
+        host.clients[0].respond = remember
         try:
-            assert (await assembly.runtime.submit("记住事件").run.wait()).status == "completed"
-            stored = ctx.get(NOTES, location={"instance_id": "main"})
+            assert (await host.bot.runtime.submit("记住事件").run.wait()).status == "completed"
+            stored = host.ctx.get(NOTES, location={"instance_id": "main"})
             clock[0] += 7200
             pages = []
 
@@ -118,32 +116,30 @@ def test_note_reference_reads_expired_event_in_pages_and_survives_restart(tmp_pa
                 offset = float(page["next_offset"]) if float_offset else page["next_offset"]
                 return FakeReply(tool_calls=(read_call(f"page-{len(pages)}", reference, offset),))
 
-            clients[0].respond = retrieve
-            assert (await assembly.runtime.submit("核对旧事件").run.wait()).status == "completed"
+            host.clients[0].respond = retrieve
+            assert (await host.bot.runtime.submit("核对旧事件").run.wait()).status == "completed"
             assert len(pages) > 1 and json.loads("".join(page["text"] for page in pages)) == payload
-            assert ctx.get(NOTES, location={"instance_id": "main"}) == stored
-            assert assembly.world_records.append(source_id="sensor", message_id="alarm", payload=payload).duplicate
-            history = cast(dict, ctx.get(MESSAGES, location={"instance_id": "main"}))["messages"]
+            assert host.ctx.get(NOTES, location={"instance_id": "main"}) == stored
+            assert host.bot.world_records.append(source_id="sensor", message_id="alarm", payload=payload).duplicate
+            history = cast(dict, host.ctx.get(MESSAGES, location={"instance_id": "main"}))["messages"]
             calls = [call["id"] for message in history for call in message.get("tool_calls", [])]
             results = [message["tool_call_id"] for message in history if message["role"] == "tool"]
             assert calls == results
         finally:
             await host.stop()
 
-        host, assembly, ctx, _, clients, _, _, _ = setup(
-            tmp_path, extra_plugins=(records_plugin(), world_plugin(), configuration_plugin())
-        )
-        assert assembly.world_records is not None
-        assembly.world_records.now = lambda: clock[0]
+        host = setup(tmp_path, extra_plugins=(records_plugin(), world_plugin(), configuration_plugin()))
+        assert host.bot.world_records is not None
+        host.bot.world_records.now = lambda: clock[0]
         await host.start()
         pages.clear()
         try:
-            assert clients[0].requests == [] and assembly.runtime.current is None
-            assert ctx.get(NOTES, location={"instance_id": "main"}) == stored
-            clients[0].respond = retrieve
-            assert (await assembly.runtime.submit("重启后核对").run.wait()).status == "completed"
+            assert host.clients[0].requests == [] and host.bot.runtime.current is None
+            assert host.ctx.get(NOTES, location={"instance_id": "main"}) == stored
+            host.clients[0].respond = retrieve
+            assert (await host.bot.runtime.submit("重启后核对").run.wait()).status == "completed"
             assert json.loads("".join(page["text"] for page in pages)) == payload
-            assert ctx.get(NOTES, location={"instance_id": "main"}) == stored
+            assert host.ctx.get(NOTES, location={"instance_id": "main"}) == stored
         finally:
             await host.stop()
 
@@ -152,17 +148,15 @@ def test_note_reference_reads_expired_event_in_pages_and_survives_restart(tmp_pa
 
 def test_wrong_references_return_tool_errors_without_fallback(tmp_path):
     async def scenario():
-        host, assembly, ctx, _, clients, _, _, _ = setup(
-            tmp_path, extra_plugins=(records_plugin(), world_plugin(), configuration_plugin())
-        )
+        host = setup(tmp_path, extra_plugins=(records_plugin(), world_plugin(), configuration_plugin()))
 
         def configure():
-            seed(ctx, tools=False)
-            configure_bot(ctx, {**cast(dict, bot_options(ctx)), "archive": {"enabled": True}})
+            seed(host.ctx, tools=False)
+            configure_bot(host.ctx, {**cast(dict, bot_options(host.ctx)), "archive": {"enabled": True}})
 
         await host.start(configure=configure)
-        assert assembly.world_records is not None
-        record = assembly.world_records.append(source_id="sensor", message_id="alarm", payload="原文").record
+        assert host.bot.world_records is not None
+        record = host.bot.world_records.append(source_id="sensor", message_id="alarm", payload="原文").record
         reference = {"journal_id": record.position.journal_id, "record_id": record.record_id}
 
         def respond(request):
@@ -188,10 +182,10 @@ def test_wrong_references_return_tool_errors_without_fallback(tmp_path):
             ] + ["invalid_arguments"] * 5
             return FakeReply(("引用需核对",))
 
-        clients[0].respond = respond
+        host.clients[0].respond = respond
         try:
-            assert (await assembly.runtime.submit("读取引用").run.wait()).status == "completed"
-            assert assembly.world_records.get_by_id(record.record_id).payload == "原文"
+            assert (await host.bot.runtime.submit("读取引用").run.wait()).status == "completed"
+            assert host.bot.world_records.get_by_id(record.record_id).payload == "原文"
         finally:
             await host.stop()
 
@@ -200,16 +194,16 @@ def test_wrong_references_return_tool_errors_without_fallback(tmp_path):
 
 def test_archive_requires_explicit_world_resource(tmp_path):
     async def scenario():
-        host, assembly, ctx, _, clients, _, _, _ = setup(tmp_path)
+        host = setup(tmp_path)
 
         def configure():
-            seed(ctx, tools=False)
-            config = {**cast(dict, bot_options(ctx)), "archive": {"enabled": True}}
-            configure_bot(ctx, config)
+            seed(host.ctx, tools=False)
+            config = {**cast(dict, bot_options(host.ctx)), "archive": {"enabled": True}}
+            configure_bot(host.ctx, config)
 
         with pytest.raises(KeyError, match="records"):
             await host.start(configure=configure)
-        assert clients == [] and assembly.world_records is None
+        assert host.clients == [] and host.bot.world_records is None
         assert not (tmp_path / "namespaces/ns-org.aurora.world/events.sqlite3").exists()
 
     asyncio.run(scenario())
@@ -217,13 +211,11 @@ def test_archive_requires_explicit_world_resource(tmp_path):
 
 def test_archive_disabled_does_not_advertise_tool(tmp_path):
     async def scenario():
-        host, assembly, ctx, _, clients, _, _, _ = setup(
-            tmp_path, extra_plugins=(records_plugin(), world_plugin(), configuration_plugin())
-        )
-        await host.start(configure=lambda: seed(ctx, tools=False))
+        host = setup(tmp_path, extra_plugins=(records_plugin(), world_plugin(), configuration_plugin()))
+        await host.start(configure=lambda: seed(host.ctx, tools=False))
         try:
-            assert (await assembly.runtime.submit("查看当前观察").run.wait()).status == "completed"
-            request = clients[0].requests[0]
+            assert (await host.bot.runtime.submit("查看当前观察").run.wait()).status == "completed"
+            request = host.clients[0].requests[0]
             assert "tools" not in request and "world_read_event" not in observation(request)["notice"]
         finally:
             await host.stop()

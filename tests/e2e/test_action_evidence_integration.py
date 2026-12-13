@@ -10,8 +10,8 @@ from aurora_bot.runtime import WORK
 from aurora_bot.work_notes import WorkNotes
 from aurora_control import ExecutionRequest
 from aurora_model.testing import FakeReply
-from test_default_assembly import seed, setup
 
+from tests.fixtures.bot import seed, setup
 from tests.fixtures.bot_graph import bot_options, configure_bot
 
 
@@ -42,8 +42,8 @@ def read_all(evidence, run, call):
 @pytest.mark.parametrize("streaming", [False, True])
 def test_tool_note_reference_and_query_after_restart(tmp_path, streaming):
     async def scenario():
-        host, assembly, ctx, _, clients, _, events, _ = setup(tmp_path)
-        await host.start(configure=lambda: configure(ctx, streaming=streaming))
+        host = setup(tmp_path)
+        await host.start(configure=lambda: configure(host.ctx, streaming=streaming))
         reference = {}
 
         def respond(request):
@@ -72,16 +72,16 @@ def test_tool_note_reference_and_query_after_restart(tmp_path, streaming):
                 )
             return FakeReply(("已记录",))
 
-        clients[0].respond = respond
+        host.clients[0].respond = respond
         try:
-            assert (await assembly.runtime.submit("执行并记录").run.wait()).status == "completed"
-            assert events.count("tool.executed") == 1
-            assert not any(dict(a.location).get("part") == "tool_results" for a in ctx.list(key=WORK))
+            assert (await host.bot.runtime.submit("执行并记录").run.wait()).status == "completed"
+            assert host.events.count("tool.executed") == 1
+            assert not any(dict(a.location).get("part") == "tool_results" for a in host.ctx.list(key=WORK))
         finally:
             await host.stop()
-        assert assembly.action_evidence is not None and assembly.action_evidence._connection is None
+        assert host.bot.action_evidence is not None and host.bot.action_evidence._connection is None
 
-        host, assembly, ctx, _, clients, _, events, _ = setup(tmp_path)
+        host = setup(tmp_path)
         await host.start()
         pages = []
 
@@ -113,13 +113,13 @@ def test_tool_note_reference_and_query_after_restart(tmp_path, streaming):
             )
 
         try:
-            assert clients[0].requests == [] and "tool.executed" not in events
-            clients[0].respond = retrieve
-            assert (await assembly.runtime.submit("核对原调用").run.wait()).status == "completed"
+            assert host.clients[0].requests == [] and "tool.executed" not in host.events
+            host.clients[0].respond = retrieve
+            assert (await host.bot.runtime.submit("核对原调用").run.wait()).status == "completed"
             record = json.loads("".join(pages))
             assert len(pages) > 1 and record["outcome"] == "completed"
             assert record["result"]["value"] == "工具:" + '消息😀\n"' * 500
-            assert "tool.executed" not in events
+            assert "tool.executed" not in host.events
         finally:
             await host.stop()
 
@@ -128,22 +128,22 @@ def test_tool_note_reference_and_query_after_restart(tmp_path, streaming):
 
 def test_cancel_keeps_unknown_despite_completed_note_and_does_not_replay(tmp_path):
     async def scenario():
-        host, assembly, ctx, _, clients, _, events, entered = setup(tmp_path, behavior="wait")
-        await host.start(configure=lambda: configure(ctx))
-        clients[0].respond = lambda request: FakeReply(
+        host = setup(tmp_path, behavior="wait")
+        await host.start(configure=lambda: configure(host.ctx))
+        host.clients[0].respond = lambda request: FakeReply(
             tool_calls=(
                 {"id": "first", "name": "echo", "arguments": {"text": "发送"}},
                 {"id": "later", "name": "echo", "arguments": {"text": "稍后"}},
             )
         )
-        submission = assembly.runtime.submit("执行")
-        await entered.wait()
+        submission = host.bot.runtime.submit("执行")
+        await host.tool_entered.wait()
         run = submission.run.run_id
-        await assembly.runtime.cancel(run)
-        assert assembly.action_evidence is not None
-        assert read_all(assembly.action_evidence, run, "first")["outcome"] == "unknown"
-        assert read_all(assembly.action_evidence, run, "later")["outcome"] == "not_executed"
-        WorkNotes(ctx, "main").write(
+        await host.bot.runtime.cancel(run)
+        assert host.bot.action_evidence is not None
+        assert read_all(host.bot.action_evidence, run, "first")["outcome"] == "unknown"
+        assert read_all(host.bot.action_evidence, run, "later")["outcome"] == "not_executed"
+        WorkNotes(host.ctx, "main").write(
             {
                 "note_id": "claim",
                 "expected_revision": 0,
@@ -155,13 +155,13 @@ def test_cancel_keeps_unknown_despite_completed_note_and_does_not_replay(tmp_pat
             "write",
         )
         await host.stop()
-        host, assembly, ctx, _, clients, _, events, _ = setup(tmp_path)
+        host = setup(tmp_path)
         await host.start()
         try:
-            assert assembly.action_evidence is not None
-            assert read_all(assembly.action_evidence, run, "first")["outcome"] == "unknown"
-            assert clients[0].requests == [] and "tool.executed" not in events
-            assert WorkNotes(ctx, "main").read("claim")["text"] == "已完成"
+            assert host.bot.action_evidence is not None
+            assert read_all(host.bot.action_evidence, run, "first")["outcome"] == "unknown"
+            assert host.clients[0].requests == [] and "tool.executed" not in host.events
+            assert WorkNotes(host.ctx, "main").read("claim")["text"] == "已完成"
         finally:
             await host.stop()
 
@@ -170,26 +170,26 @@ def test_cancel_keeps_unknown_despite_completed_note_and_does_not_replay(tmp_pat
 
 def test_result_storage_failure_stops_batch_and_preserves_unknown(tmp_path, monkeypatch):
     async def scenario():
-        host, assembly, ctx, _, clients, _, events, _ = setup(tmp_path)
-        await host.start(configure=lambda: configure(ctx))
-        clients[0].respond = lambda request: FakeReply(
+        host = setup(tmp_path)
+        await host.start(configure=lambda: configure(host.ctx))
+        host.clients[0].respond = lambda request: FakeReply(
             tool_calls=(
                 {"id": "first", "name": "echo", "arguments": {"text": "发送"}},
                 {"id": "later", "name": "echo", "arguments": {"text": "稍后"}},
             )
         )
-        assert assembly.action_evidence is not None
+        assert host.bot.action_evidence is not None
 
         def fail(request, result):
             raise sqlite3.OperationalError("写入失败")
 
-        monkeypatch.setattr(assembly.action_evidence, "finish", fail)
+        monkeypatch.setattr(host.bot.action_evidence, "finish", fail)
         try:
-            submission = assembly.runtime.submit("执行")
+            submission = host.bot.runtime.submit("执行")
             result = await submission.run.wait()
-            assert result.status == "failed" and events.count("tool.executed") == 1
-            assert read_all(assembly.action_evidence, submission.run.run_id, "first")["outcome"] == "unknown"
-            assert read_all(assembly.action_evidence, submission.run.run_id, "later")["outcome"] == "not_executed"
+            assert result.status == "failed" and host.events.count("tool.executed") == 1
+            assert read_all(host.bot.action_evidence, submission.run.run_id, "first")["outcome"] == "unknown"
+            assert read_all(host.bot.action_evidence, submission.run.run_id, "later")["outcome"] == "not_executed"
         finally:
             await host.stop()
 
@@ -198,12 +198,12 @@ def test_result_storage_failure_stops_batch_and_preserves_unknown(tmp_path, monk
 
 def test_disabled_does_not_create_database_or_advertise_tool(tmp_path):
     async def scenario():
-        host, assembly, ctx, _, _, _, _, _ = setup(tmp_path)
-        await host.start(configure=lambda: seed(ctx))
+        host = setup(tmp_path)
+        await host.start(configure=lambda: seed(host.ctx))
         try:
-            assert assembly.action_evidence is None
-            assert assembly.defaults is not None
-            assert "actions_read" not in {item["name"] for item in assembly.defaults.tools.definitions()}
+            assert host.bot.action_evidence is None
+            assert host.bot.defaults is not None
+            assert "actions_read" not in {item["name"] for item in host.bot.defaults.tools.definitions()}
             assert not list(tmp_path.rglob("actions.sqlite3"))
         finally:
             await host.stop()
@@ -217,10 +217,10 @@ def test_all_view_sections_fit_minimum_budget_and_query_errors_are_explicit(tmp_
     from aurora_world.sources import plugin as world_plugin
 
     async def scenario():
-        host, assembly, ctx, _, clients, _, _, _ = setup(
-            tmp_path, extra_plugins=(records_plugin(), world_plugin(), configuration_plugin())
+        host = setup(tmp_path, extra_plugins=(records_plugin(), world_plugin(), configuration_plugin()))
+        await host.start(
+            configure=lambda: configure(host.ctx, archive={"enabled": True}, context_view={"max_chars": 1024})
         )
-        await host.start(configure=lambda: configure(ctx, archive={"enabled": True}, context_view={"max_chars": 1024}))
 
         def respond(request):
             text = next(m["content"] for m in request["messages"] if m["role"] == "user")
@@ -251,9 +251,9 @@ def test_all_view_sections_fit_minimum_budget_and_query_errors_are_explicit(tmp_
                 )
             )
 
-        clients[0].respond = respond
+        host.clients[0].respond = respond
         try:
-            assert (await assembly.runtime.submit("核对").run.wait()).status == "completed"
+            assert (await host.bot.runtime.submit("核对").run.wait()).status == "completed"
         finally:
             await host.stop()
 

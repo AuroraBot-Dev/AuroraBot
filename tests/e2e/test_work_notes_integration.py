@@ -14,8 +14,8 @@ from aurora_tools.contract import ToolCall
 from aurora_world.configuration import plugin as configuration_plugin
 from aurora_world.records import plugin as records_plugin
 from aurora_world.sources import plugin as world_plugin
-from test_default_assembly import seed, setup
 
+from tests.fixtures.bot import json_content, seed, setup
 from tests.fixtures.bot_graph import bot_options, configure_bot
 
 
@@ -48,11 +48,11 @@ async def execute_calls(assembly, ctx, calls):
 
 def test_integer_valued_float_arguments_work_through_tool_executor(tmp_path):
     async def scenario():
-        host, assembly, ctx, _, _, _, _, _ = setup(tmp_path)
+        host = setup(tmp_path)
 
         def configure():
-            seed(ctx, tools=False)
-            configure_bot(ctx, {**cast(dict, bot_options(ctx)), "notes": {"enabled": True}})
+            seed(host.ctx, tools=False)
+            configure_bot(host.ctx, {**cast(dict, bot_options(host.ctx)), "notes": {"enabled": True}})
 
         await host.start(configure=configure)
         other = write_call("other", 0.0, "另一条笔记", [])
@@ -66,7 +66,7 @@ def test_integer_valued_float_arguments_work_through_tool_executor(tmp_path):
             {"id": "next", "name": "notes_list", "arguments": {"limit": 1.0, "after": "inspection"}},
         ]
         try:
-            results = await execute_calls(assembly, ctx, calls)
+            results = await execute_calls(host.bot, host.ctx, calls)
             assert [result["status"] for result in results] == [
                 "completed",
                 "completed",
@@ -81,7 +81,7 @@ def test_integer_valued_float_arguments_work_through_tool_executor(tmp_path):
             assert results[4]["value"]["next_after"] == "inspection"
             assert [note["note_id"] for note in results[5]["value"]["items"]] == ["other"]
             assert results[5]["value"]["next_after"] is None
-            stored = cast(dict, ctx.get(NOTES, location={"instance_id": "main"}))["notes"]
+            stored = cast(dict, host.ctx.get(NOTES, location={"instance_id": "main"}))["notes"]
             assert stored[0]["text"] == "仍待核对" and all(type(note["revision"]) is int for note in stored)
             assert type(calls[0]["arguments"]["expected_revision"]) is float
             assert type(calls[4]["arguments"]["limit"]) is float
@@ -93,18 +93,18 @@ def test_integer_valued_float_arguments_work_through_tool_executor(tmp_path):
 
 def test_invalid_integer_arguments_are_rejected_without_changing_notes(tmp_path):
     async def scenario():
-        host, assembly, ctx, _, _, _, _, _ = setup(tmp_path)
+        host = setup(tmp_path)
 
         def configure():
-            seed(ctx, tools=False)
-            configure_bot(ctx, {**cast(dict, bot_options(ctx)), "notes": {"enabled": True}})
+            seed(host.ctx, tools=False)
+            configure_bot(host.ctx, {**cast(dict, bot_options(host.ctx)), "notes": {"enabled": True}})
 
         await host.start(configure=configure)
         try:
-            assert (await execute_calls(assembly, ctx, [write_call("create", 0, "保留原文", [])]))[0][
+            assert (await execute_calls(host.bot, host.ctx, [write_call("create", 0, "保留原文", [])]))[0][
                 "status"
             ] == "completed"
-            before = ctx.get(NOTES, location={"instance_id": "main"})
+            before = host.ctx.get(NOTES, location={"instance_id": "main"})
             calls = [
                 write_call(f"write-{index}", value, "无效覆盖", [])
                 for index, value in enumerate((True, False, 1.5, -1.0, "1"))
@@ -113,11 +113,11 @@ def test_invalid_integer_arguments_are_rejected_without_changing_notes(tmp_path)
                 {"id": f"list-{index}", "name": "notes_list", "arguments": {"limit": value}}
                 for index, value in enumerate((True, False, 1.5, 0.0, 51.0, "1"))
             )
-            results = await execute_calls(assembly, ctx, calls)
+            results = await execute_calls(host.bot, host.ctx, calls)
             assert all(
                 result["status"] == "failed" and result["error"]["code"] == "invalid_arguments" for result in results
             )
-            assert ctx.get(NOTES, location={"instance_id": "main"}) == before
+            assert host.ctx.get(NOTES, location={"instance_id": "main"}) == before
         finally:
             await host.stop()
 
@@ -128,17 +128,17 @@ def test_invalid_integer_arguments_are_rejected_without_changing_notes(tmp_path)
 def test_notes_refresh_conflict_and_restore_without_automatic_work(tmp_path, with_world):
     async def scenario():
         plugins = (records_plugin(), world_plugin(), configuration_plugin()) if with_world else ()
-        host, assembly, ctx, _, clients, _, _, _ = setup(tmp_path, extra_plugins=plugins)
+        host = setup(tmp_path, extra_plugins=plugins)
 
         def configure():
-            seed(ctx, tools=False)
-            configure_bot(ctx, {**cast(dict, bot_options(ctx)), "notes": {"enabled": True}})
+            seed(host.ctx, tools=False)
+            configure_bot(host.ctx, {**cast(dict, bot_options(host.ctx)), "notes": {"enabled": True}})
 
         await host.start(configure=configure)
         references = []
         if with_world:
-            assert assembly.world_records is not None
-            record = assembly.world_records.append(source_id="sensor", message_id="alarm", payload="等待核对").record
+            assert host.bot.world_records is not None
+            record = host.bot.world_records.append(source_id="sensor", message_id="alarm", payload="等待核对").record
             references = [
                 {"kind": "world_event", "journal_id": record.position.journal_id, "record_id": record.record_id}
             ]
@@ -168,31 +168,31 @@ def test_notes_refresh_conflict_and_restore_without_automatic_work(tmp_path, wit
             assert notes[0]["revision"] == 2 and notes[0]["text"] == "等待核实外部动作结果"
             return FakeReply(("已保留工作记录",))
 
-        clients[0].respond = respond
+        host.clients[0].respond = respond
         try:
-            run = assembly.runtime.submit("保存检查计划").run
+            run = host.bot.runtime.submit("保存检查计划").run
             assert (await run.wait()).status == "completed"
-            stored = cast(dict, ctx.get(NOTES, location={"instance_id": "main"}))
+            stored = cast(dict, host.ctx.get(NOTES, location={"instance_id": "main"}))
             assert stored["notes"][0]["writer"]["run_id"] == run.run_id
             assert stored["notes"][0]["writer"]["call_id"] == "update"
-            history = cast(dict, ctx.get(MESSAGES, location={"instance_id": "main"}))["messages"]
+            history = cast(dict, host.ctx.get(MESSAGES, location={"instance_id": "main"}))["messages"]
             assert [message["content"] for message in history if message["role"] == "user"] == ["保存检查计划"]
             assert len(rounds) == 5
         finally:
             await host.stop()
 
         plugins = (records_plugin(), world_plugin(), configuration_plugin()) if with_world else ()
-        host, assembly, ctx, _, clients, _, _, _ = setup(tmp_path, extra_plugins=plugins)
+        host = setup(tmp_path, extra_plugins=plugins)
         await host.start()
         try:
-            assert clients[0].requests == [] and assembly.runtime.current is None
-            assert ctx.get(NOTES, location={"instance_id": "main"}) == stored
-            clients[0].respond = lambda _: FakeReply(("先核实结果",))
-            assert (await assembly.runtime.submit("继续检查").run.wait()).status == "completed"
-            assert observation(clients[0].requests[0])["notes"]["records"][0]["revision"] == 2
-            assert ctx.get(NOTES, location={"instance_id": "main"}) == stored
+            assert host.clients[0].requests == [] and host.bot.runtime.current is None
+            assert host.ctx.get(NOTES, location={"instance_id": "main"}) == stored
+            host.clients[0].respond = lambda _: FakeReply(("先核实结果",))
+            assert (await host.bot.runtime.submit("继续检查").run.wait()).status == "completed"
+            assert observation(host.clients[0].requests[0])["notes"]["records"][0]["revision"] == 2
+            assert host.ctx.get(NOTES, location={"instance_id": "main"}) == stored
             if not with_world:
-                assert assembly.world_records is None
+                assert host.bot.world_records is None
                 assert not (tmp_path / "namespaces/ns-org.aurora.world/events.sqlite3").exists()
         finally:
             await host.stop()
@@ -202,29 +202,29 @@ def test_notes_refresh_conflict_and_restore_without_automatic_work(tmp_path, wit
 
 def test_tools_are_explicit_and_note_state_survives_disabling(tmp_path):
     async def scenario():
-        host, assembly, ctx, _, clients, _, _, _ = setup(tmp_path)
+        host = setup(tmp_path)
 
         def configure():
-            seed(ctx, tools=False)
-            configure_bot(ctx, {**cast(dict, bot_options(ctx)), "notes": {"enabled": True}})
+            seed(host.ctx, tools=False)
+            configure_bot(host.ctx, {**cast(dict, bot_options(host.ctx)), "notes": {"enabled": True}})
 
         await host.start(configure=configure)
-        clients[0].respond = lambda request: (
+        host.clients[0].respond = lambda request: (
             FakeReply(tool_calls=(write_call("create", 0, "稍后核对", []),))
             if not observation(request)["notes"]["records"]
             else FakeReply()
         )
         try:
-            assert (await assembly.runtime.submit("记录").run.wait()).status == "completed"
-            stored = ctx.get(NOTES, location={"instance_id": "main"})
+            assert (await host.bot.runtime.submit("记录").run.wait()).status == "completed"
+            stored = host.ctx.get(NOTES, location={"instance_id": "main"})
         finally:
             await host.stop()
-        host, assembly, ctx, _, clients, _, _, _ = setup(tmp_path)
-        await host.start(configure=lambda: seed(ctx, tools=False))
+        host = setup(tmp_path)
+        await host.start(configure=lambda: seed(host.ctx, tools=False))
         try:
-            assert (await assembly.runtime.submit("直接交流").run.wait()).status == "completed"
-            assert "tools" not in clients[0].requests[0]
-            assert ctx.get(NOTES, location={"instance_id": "main"}) == stored
+            assert (await host.bot.runtime.submit("直接交流").run.wait()).status == "completed"
+            assert "tools" not in host.clients[0].requests[0]
+            assert host.ctx.get(NOTES, location={"instance_id": "main"}) == stored
         finally:
             await host.stop()
 
@@ -237,15 +237,15 @@ def test_manual_tool_uses_explicit_service_and_arbitrary_state_bindings(tmp_path
     from aurora_control import StateBinding
 
     async def scenario():
-        host, _, ctx, _, _, _, _, _ = setup(tmp_path)
-        notes = WorkNotes(ctx, "selected-owner")
+        host = setup(tmp_path)
+        notes = WorkNotes(host.ctx, "selected-owner")
         source = StateBinding(MESSAGES, (("part", "input"),))
         target = StateBinding(MESSAGES, (("part", "output"),))
         request = ExecutionRequest("explicit")
-        source.set(ctx, request, write_call("manual", 0, "显式服务", []))
+        source.set(host.ctx, request, write_call("manual", 0, "显式服务", []))
         tool = await _factory(
             "write",
-            ctx=ctx,
+            ctx=host.ctx,
             storage=host.storage,
             instance_id="writer",
             input_state=source,
@@ -256,7 +256,7 @@ def test_manual_tool_uses_explicit_service_and_arbitrary_state_bindings(tmp_path
         )
         await tool.plug(request)
         assert notes.read("inspection")["text"] == "显式服务"
-        assert ctx.list(key=NOTES, location={"instance_id": "collection"}) == ()
+        assert host.ctx.list(key=NOTES, location={"instance_id": "collection"}) == ()
         host.close()
 
     asyncio.run(scenario())
@@ -264,11 +264,11 @@ def test_manual_tool_uses_explicit_service_and_arbitrary_state_bindings(tmp_path
 
 def test_cancel_after_note_write_restores_result_without_repeating_write(tmp_path):
     async def scenario():
-        host, assembly, ctx, registry, clients, _, _, _ = setup(tmp_path)
+        host = setup(tmp_path)
 
         def configure():
-            seed(ctx, tools=False)
-            configure_bot(ctx, {**cast(dict, bot_options(ctx)), "notes": {"enabled": True}})
+            seed(host.ctx, tools=False)
+            configure_bot(host.ctx, {**cast(dict, bot_options(host.ctx)), "notes": {"enabled": True}})
 
         await host.start(configure=configure)
         entered = asyncio.Event()
@@ -278,29 +278,29 @@ def test_cancel_after_note_write_restores_result_without_repeating_write(tmp_pat
             await asyncio.Event().wait()
 
         identity = Id("dev.notes:handlers/hold_result")
-        registry.register_many(component_entries(identity, hold, hold, provider="test"))
-        assert assembly.defaults is not None
-        assembly.defaults.tools.after.connect(ExecutionPlug(identity, hold))
-        clients[0].respond = lambda _: FakeReply(tool_calls=(write_call("once", 0, "等待核对", []),))
+        host.registry.register_many(component_entries(identity, hold, hold, provider="test"))
+        assert host.bot.defaults is not None
+        host.bot.defaults.tools.after.connect(ExecutionPlug(identity, hold))
+        host.clients[0].respond = lambda _: FakeReply(tool_calls=(write_call("once", 0, "等待核对", []),))
         try:
-            run = assembly.runtime.submit("记录").run
+            run = host.bot.runtime.submit("记录").run
             await asyncio.wait_for(entered.wait(), timeout=2)
-            assert await assembly.runtime.cancel(run.run_id)
+            assert await host.bot.runtime.cancel(run.run_id)
             assert (await run.wait()).status == "cancelled"
-            stored = ctx.get(NOTES, location={"instance_id": "main"})
+            stored = host.ctx.get(NOTES, location={"instance_id": "main"})
             assert cast(dict, stored)["notes"][0]["revision"] == 1
-            assert cast(dict, ctx.get(MESSAGES, location={"instance_id": "main"}))["pending"] is not None
+            assert cast(dict, host.ctx.get(MESSAGES, location={"instance_id": "main"}))["pending"] is not None
         finally:
             await host.stop()
-        host, assembly, ctx, _, clients, _, _, _ = setup(tmp_path)
+        host = setup(tmp_path)
         await host.start()
         try:
-            assert not clients[0].requests
-            clients[0].respond = lambda _: FakeReply()
-            assert (await assembly.runtime.submit("读取已有记录").run.wait()).status == "completed"
-            assert ctx.get(NOTES, location={"instance_id": "main"}) == stored
-            messages = clients[0].requests[0]["messages"]
-            result = json.loads(next(message["content"] for message in messages if message["role"] == "tool"))
+            assert not host.clients[0].requests
+            host.clients[0].respond = lambda _: FakeReply()
+            assert (await host.bot.runtime.submit("读取已有记录").run.wait()).status == "completed"
+            assert host.ctx.get(NOTES, location={"instance_id": "main"}) == stored
+            messages = host.clients[0].requests[0]["messages"]
+            result = json_content(next(message for message in messages if message["role"] == "tool"))
             assert result["status"] == "completed" and result["call_id"] == "once" and result["value"]["revision"] == 1
         finally:
             await host.stop()

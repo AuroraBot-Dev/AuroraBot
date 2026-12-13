@@ -10,16 +10,17 @@ from aurora_bot.conversation import CONVERSATION
 from aurora_config import CONFIGURATION
 from aurora_control import ExecutionRequest
 from aurora_model.testing import FakeReply
-from test_default_assembly import seed, setup
+
+from tests.fixtures.bot import seed, setup
 
 
 def test_browser_file_larger_than_default_body_limit_reaches_model(tmp_path):
     async def scenario():
-        host, assembly, ctx, registry, clients, _, _, _ = setup(tmp_path)
-        await host.start(configure=lambda: seed(ctx))
-        clients[0].respond = lambda _: FakeReply(("已读取",), reasoning=("分析附件",))
+        host = setup(tmp_path)
+        await host.start(configure=lambda: seed(host.ctx))
+        host.clients[0].respond = lambda _: FakeReply(("已读取",), reasoning=("分析附件",))
         try:
-            async with serve(registry, keys=[], endpoints=[CONVERSATION], port=0) as url, ClientSession() as http:
+            async with serve(host.registry, keys=[], endpoints=[CONVERSATION], port=0) as url, ClientSession() as http:
                 async with http.post(url + "/conversation/info", json={}) as response:
                     info = (await response.json())["result"]
                 data = base64.b64encode(b"x" * (1024 * 1024)).decode()
@@ -32,10 +33,11 @@ def test_browser_file_larger_than_default_body_limit_reaches_model(tmp_path):
                 }
                 async with http.post(url + "/conversation/submit", json=message) as response:
                     assert response.status == 200, await response.text()
-                if assembly.runtime.current:
-                    await assembly.runtime.current.wait()
-                content = clients[0].requests[0]["messages"][-1]["content"]
-                assert content[0]["file"]["file_data"] == f"data:application/pdf;base64,{data}"
+                if host.bot.runtime.current:
+                    await host.bot.runtime.current.wait()
+                content = host.clients[0].requests[0]["messages"][-1]["content"]
+                assert isinstance(content, list) and content[0]["type"] == "file"
+                assert content[0]["file"].get("file_data") == f"data:application/pdf;base64,{data}"
                 async with http.post(
                     url + "/conversation/info", data='"' + data + '"', headers={"Content-Type": "application/json"}
                 ) as response:
@@ -43,16 +45,16 @@ def test_browser_file_larger_than_default_body_limit_reaches_model(tmp_path):
         finally:
             await host.stop()
 
-        restarted, restored, _, _, clients, _, _, _ = setup(tmp_path)
+        restarted = setup(tmp_path)
         await restarted.start()
         try:
-            assert restored.defaults is not None
-            context = restored.defaults._context(ExecutionRequest("inspect"))
+            assert restarted.bot.defaults is not None
+            context = restarted.bot.defaults._context(ExecutionRequest("inspect"))
             content = context["messages"][0]["content"]
             assert isinstance(content, list) and content[0]["type"] == "file"
             assert content[0]["file"].get("file_data", "").endswith(data)
             assert context["messages"][-1].get("reasoning_content") == "分析附件"
-            assert clients[0].requests == []
+            assert restarted.clients[0].requests == []
         finally:
             await restarted.stop()
 
@@ -61,14 +63,14 @@ def test_browser_file_larger_than_default_body_limit_reaches_model(tmp_path):
 
 def test_authenticated_browser_conversation_and_configuration(tmp_path):
     async def scenario():
-        host, assembly, ctx, registry, _, _, events, entered = setup(tmp_path, behavior="wait")
-        await host.start(configure=lambda: seed(ctx))
+        host = setup(tmp_path, behavior="wait")
+        await host.start(configure=lambda: seed(host.ctx))
         token = "test-browser-product-token-1234567890"
         origin = "http://localhost:5173"
         access = AccessPolicy(token=token, allowed_origins=(origin,))
         try:
             async with (
-                serve(registry, keys=[], endpoints=[CONVERSATION, CONFIGURATION], port=0, access=access) as url,
+                serve(host.registry, keys=[], endpoints=[CONVERSATION, CONFIGURATION], port=0, access=access) as url,
                 ClientSession() as client,
             ):
                 headers = {"Origin": origin, "Authorization": f"Bearer {token}"}
@@ -98,22 +100,22 @@ def test_authenticated_browser_conversation_and_configuration(tmp_path):
                         },
                     ) as response:
                         assert response.status == 204
-                assert assembly.runtime.current is None
+                assert host.bot.runtime.current is None
                 assert (await call("/configuration/list", {}))["result"]
                 info = (await call("/conversation/info", {}))["result"]
                 scope = {"session_id": info["session_id"], "instance_id": "main"}
                 message = {**scope, "request_id": "browser-one", "text": "开始"}
                 receipt = (await call("/conversation/submit", message))["result"]
                 assert (await call("/conversation/submit", message))["result"] == receipt
-                await asyncio.wait_for(entered.wait(), 2)
-                assert events.count("tool.executed") == 1
+                await asyncio.wait_for(host.tool_entered.wait(), 2)
+                assert host.events.count("tool.executed") == 1
                 result = await call("/conversation/cancel", {**scope, "run_id": receipt["run_id"]})
                 assert result["result"]["cancelled"] is True
                 assert (await call("/conversation/query", {**scope, "request_id": "browser-one"}))["result"][
                     "run_status"
                 ] == "cancelled"
-                assert events.count("tool.cancelled") == 1
-                assert token not in str(ctx.snapshot())
+                assert host.events.count("tool.cancelled") == 1
+                assert token not in str(host.ctx.snapshot())
         finally:
             await host.stop()
 

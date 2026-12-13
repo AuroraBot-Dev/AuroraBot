@@ -1,5 +1,6 @@
 """产品回归的显式装配夹具；选择仅生成图，不参与生产配置加载。"""
 
+import asyncio
 import tomllib
 from dataclasses import replace
 from importlib.resources import files
@@ -15,14 +16,15 @@ from aurora_core.discovery import Plugin, load_plugins, register_plugins
 from aurora_core.lifecycle import Lifecycle
 from aurora_core.persistence import ContextPersistence
 from aurora_host import AssemblyPlan, Host
+from aurora_model import ModelConfig
+from aurora_model.config import BINDINGS
+from aurora_model.testing import FakeModel
 
 
 class LoadedPersistence(ContextPersistence):
     async def start(self):
         pass
 
-
-from aurora_model.config import BINDINGS
 
 FIXTURES = WeakKeyDictionary()
 
@@ -60,6 +62,10 @@ class FixtureHost(Host):
         return self.lifecycle.state if self.lifecycle is not None else "created"
 
     def initialize_fixture(self, plugins, *, secret, options, components):
+        self.clients: list[FakeModel] = []
+        self.model_calls: list[tuple[ModelConfig, str | None]] = []
+        self.events: list[str] = []
+        self.tool_entered = asyncio.Event()
         self.plugins = plugins
         self.root = self.storage.configuration_directory().parent
         self.options = {}

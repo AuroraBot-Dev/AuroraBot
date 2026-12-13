@@ -13,7 +13,8 @@ from aurora_core.discovery import load_plugins
 from aurora_core.snapshots import JsonSnapshotStore
 from aurora_world import ENVIRONMENT, SOURCE_STATUS, SourceSpec
 from aurora_world.environment import TIME, WEATHER, create_time, create_weather
-from test_default_assembly import seed, setup
+
+from tests.fixtures.bot import seed, setup
 
 LOCATION = {"place": "南京", "latitude": 32.0617, "longitude": 118.7778}
 
@@ -65,9 +66,7 @@ def test_default_assembly_exposes_environment_without_activating_model_and_resto
                     "aurora_config",
                 ]
             )
-            host, assembly, ctx, registry, clients, _, _, _ = setup(
-                tmp_path, extra_plugins=[plugin for plugin in plugins if plugin.name != "aurora_config"]
-            )
+            host = setup(tmp_path, extra_plugins=[plugin for plugin in plugins if plugin.name != "aurora_config"])
             for identity, factory in (
                 (TIME, partial(create_time, sleep=clocks[0].sleep, uniform=lambda a, b: 0.5)),
                 (
@@ -79,21 +78,24 @@ def test_default_assembly_exposes_environment_without_activating_model_and_resto
                     ),
                 ),
             ):
-                registry.replace(replace(registry.get(identity), target=SourceSpec(factory)))
-            await host.start(configure=partial(seed, ctx, tools=False))
+                host.registry.replace(replace(host.registry.get(identity), target=SourceSpec(factory)))
+            await host.start(configure=partial(seed, host.ctx, tools=False))
             try:
                 assert await clocks[0].waiting.get() == (2100 if restart else 1800)
                 assert await clocks[1].waiting.get() == 900
-                assert assembly.world_records is not None
-                records = assembly.world_records.observations()
+                assert host.bot.world_records is not None
+                records = host.bot.world_records.observations()
                 previous_weather = tuple(record for record in previous if record.source_id == "environment/weather")
                 assert records[: len(previous_weather)] == previous_weather
                 assert len(records) == len(previous_weather) + 2
                 if previous:
                     assert records[-1].position.sequence == previous_weather[-1].position.sequence + 1
                 assert len({record.message_id for record in records}) == len(records)
-                assert clients[0].requests == []
-                async with serve(registry, keys=[ENVIRONMENT, SOURCE_STATUS], port=0) as url, CtxClient(url) as client:
+                assert host.clients[0].requests == []
+                async with (
+                    serve(host.registry, keys=[ENVIRONMENT, SOURCE_STATUS], port=0) as url,
+                    CtxClient(url) as client,
+                ):
                     value = cast(
                         dict,
                         await client.request(
@@ -124,10 +126,10 @@ def test_default_assembly_exposes_environment_without_activating_model_and_resto
                         value["records"][-1]["sequence"]
                         == next(item for item in records if item.source_id == "environment/time").position.sequence + 1
                     )
-                assert clients[0].requests == []
-                result = await assembly.runtime.submit("显式交流").run.wait()
-                assert result.status == "completed" and clients[0].requests
-                previous = assembly.world_records.observations()
+                assert host.clients[0].requests == []
+                result = await host.bot.runtime.submit("显式交流").run.wait()
+                assert result.status == "completed" and host.clients[0].requests
+                previous = host.bot.world_records.observations()
             finally:
                 await host.stop()
             snapshot = JsonSnapshotStore(tmp_path / "framework/ctx.json").load()

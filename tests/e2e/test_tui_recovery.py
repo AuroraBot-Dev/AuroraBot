@@ -14,7 +14,8 @@ from aurora_config import CONFIGURATION
 from aurora_core.ctx import StateKey
 from aurora_core.ids import Id
 from aurora_core.registry import RegistryEntry
-from test_default_assembly import seed, setup
+
+from tests.fixtures.bot import seed, setup
 
 ROOT = Path(__file__).resolve().parents[2]
 SHARED = Id("dev.recovery:state/shared")
@@ -79,23 +80,23 @@ class ClientLink:
 
 
 def make_host(root, *, behavior):
-    host, _, ctx, registry, clients, _, events, _ = setup(root, behavior=behavior)
-    registry.register(RegistryEntry(SHARED, "state_key", StateKey(), "test"))
-    registry.register(RegistryEntry(EPHEMERAL, "state_key", StateKey(persistent=False), "test"))
+    host = setup(root, behavior=behavior)
+    host.registry.register(RegistryEntry(SHARED, "state_key", StateKey(), "test"))
+    host.registry.register(RegistryEntry(EPHEMERAL, "state_key", StateKey(persistent=False), "test"))
     active = set()
 
     def subscribe(callback, **filters):
-        handle = ctx.subscribe(callback, **filters)
+        handle = host.ctx.subscribe(callback, **filters)
         active.add(handle)
         return handle
 
     def unsubscribe(handle):
         active.remove(handle)
-        return ctx.unsubscribe(handle)
+        return host.ctx.unsubscribe(handle)
 
-    registry.replace(replace(registry.get(SUBSCRIBE), target=subscribe))
-    registry.replace(replace(registry.get(UNSUBSCRIBE), target=unsubscribe))
-    return host, ctx, registry, clients, events, active
+    host.registry.replace(replace(host.registry.get(SUBSCRIBE), target=subscribe))
+    host.registry.replace(replace(host.registry.get(UNSUBSCRIBE), target=unsubscribe))
+    return host, active
 
 
 def api(registry, port=0):
@@ -109,10 +110,10 @@ def api(registry, port=0):
 
 def test_two_workbenches_reconcile_without_replaying_after_disconnect_and_restart(tmp_path):
     async def scenario():
-        host, ctx, registry, clients, events, active = make_host(tmp_path, behavior="wait")
-        await host.start(configure=lambda: seed(ctx))
-        ctx.set(EPHEMERAL, "只属于第一个宿主")
-        server = api(registry)
+        host, active = make_host(tmp_path, behavior="wait")
+        await host.start(configure=lambda: seed(host.ctx))
+        host.ctx.set(EPHEMERAL, "只属于第一个宿主")
+        server = api(host.registry)
         url = await server.__aenter__()
         process = None
         runner = None
@@ -151,7 +152,7 @@ def test_two_workbenches_reconcile_without_replaying_after_disconnect_and_restar
 
                 await checkpoint("disconnected")
                 assert len(active) == 1 and link.paused
-                assert events.count("tool.executed") == 1 and "tool.cancelled" not in events
+                assert host.events.count("tool.executed") == 1 and "tool.cancelled" not in host.events
                 assert link.submissions == 1
                 link.paused = False
                 await proceed()
@@ -160,31 +161,35 @@ def test_two_workbenches_reconcile_without_replaying_after_disconnect_and_restar
                 await server.__aexit__(None, None, None)
                 assert not active
                 await host.stop()
-                assert events.index("tool.cancelled") < events.index("tool.closed") < events.index("model.closed")
-                assert events.count("tool.executed") == events.count("tool.cancelled") == 1
-                assert all(client.closed for client in clients)
+                assert (
+                    host.events.index("tool.cancelled")
+                    < host.events.index("tool.closed")
+                    < host.events.index("model.closed")
+                )
+                assert host.events.count("tool.executed") == host.events.count("tool.cancelled") == 1
+                assert all(client.closed for client in host.clients)
                 await proceed()
                 await checkpoint("offline")
 
-                host, ctx, registry, clients, events, active = make_host(tmp_path, behavior="quiet")
+                host, active = make_host(tmp_path, behavior="quiet")
                 await host.start()
-                assert ctx.list(key=EPHEMERAL) == ()
-                assert ctx.get(SHARED, location={"part": "current"}) == "断线期间更新"
-                assert ctx.get(AGENTS, location={"instance_id": "main", "part": "last_close"}) == "工具最后写入"
-                server = api(registry, port=int(url.rsplit(":", 1)[1]))
+                assert host.ctx.list(key=EPHEMERAL) == ()
+                assert host.ctx.get(SHARED, location={"part": "current"}) == "断线期间更新"
+                assert host.ctx.get(AGENTS, location={"instance_id": "main", "part": "last_close"}) == "工具最后写入"
+                server = api(host.registry, port=int(url.rsplit(":", 1)[1]))
                 assert await server.__aenter__() == url
                 await proceed()
                 await checkpoint("restored")
                 assert len(active) == 2 and link.submissions == 1
-                assert all(not client.requests for client in clients)
-                assert "tool.executed" not in events
+                assert all(not client.requests for client in host.clients)
+                assert "tool.executed" not in host.events
                 await proceed()
                 await checkpoint("one_closed")
                 async with asyncio.timeout(5):
                     while len(active) != 1:
                         await asyncio.sleep(0.01)
                 assert link.submissions == 1
-                assert sum(len(client.requests) for client in clients) == 1
+                assert sum(len(client.requests) for client in host.clients) == 1
                 await proceed()
                 output, errors = await asyncio.wait_for(process.communicate(), timeout=15)
                 assert process.returncode == 0, errors.decode("utf-8") + output.decode("utf-8")
@@ -192,7 +197,7 @@ def test_two_workbenches_reconcile_without_replaying_after_disconnect_and_restar
                 async with asyncio.timeout(5):
                     while active:
                         await asyncio.sleep(0.01)
-                assert ctx.get(SHARED, location={"part": "current"}) == "另一端退出后仍可编辑"
+                assert host.ctx.get(SHARED, location={"part": "current"}) == "另一端退出后仍可编辑"
         finally:
             if process is not None and process.returncode is None:
                 process.kill()
@@ -201,7 +206,7 @@ def test_two_workbenches_reconcile_without_replaying_after_disconnect_and_restar
                 await runner.cleanup()
             await server.__aexit__(None, None, None)
             await host.stop()
-        assert not active and all(client.closed for client in clients)
-        assert "tool.executed" not in events
+        assert not active and all(client.closed for client in host.clients)
+        assert "tool.executed" not in host.events
 
     asyncio.run(scenario())

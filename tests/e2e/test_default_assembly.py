@@ -2,8 +2,6 @@
 
 import asyncio
 import json
-import tomllib
-from importlib.resources import files
 from io import StringIO
 from pathlib import Path
 from typing import cast
@@ -29,12 +27,10 @@ from aurora_cli.commander import run_cli as execute_cli
 from aurora_cli.parsing import root_parser
 from aurora_config import plugin as configuration_plugin
 from aurora_control import ExecutionPlug, ExecutionRequest, component_entries
-from aurora_core.bootstrap import bootstrap
-from aurora_core.discovery import Plugin, register_plugins
+from aurora_core.discovery import Plugin
 from aurora_core.ids import Id
 from aurora_core.invocation import invoke_operation
 from aurora_core.json_data import JsonValue
-from aurora_core.lifecycle import install_lifecycle_slots
 from aurora_core.registry import RegistryEntry
 from aurora_host import AssemblyPlan, Host
 from aurora_model import ChatCapabilities, UnsupportedCapability
@@ -42,19 +38,14 @@ from aurora_model.config import BINDINGS
 from aurora_model.config import CONFIG as MODEL_CONFIG
 from aurora_model.configuration import plugin as model_configuration_plugin
 from aurora_model.plugin import plugin as adapter_plugin
-from aurora_model.registry import ADAPTERS, ModelAdapter
 from aurora_model.supplier import plugin as litellm_plugin
 from aurora_model.testing import FakeModel, FakeReply
-from aurora_tools.contract import ToolDefinition
-from aurora_tools.execution import TOOLS, ToolInstance, ToolSpec
+from aurora_tools.execution import TOOLS, ToolSpec
 from aurora_tools.execution import plugin as tools_plugin
 from jsonschema import Draft202012Validator
 
+from tests.fixtures.bot import COMPONENT, json_content, seed, settings, setup
 from tests.fixtures.bot_graph import bot_options, configure_bot
-
-ADAPTER = Id("dev.assembly:adapters/fake")
-TOOL = Id("dev.assembly:tools/echo")
-COMPONENT = Id("dev.assembly:handlers/echo")
 
 
 @pytest.mark.parametrize("streaming,provider", [(False, "openai"), (True, "compatible")])
@@ -106,10 +97,10 @@ def test_litellm_default_assembly_tool_roundtrip_and_restore(tmp_path, monkeypat
     monkeypatch.setattr(LiteLLMClient, "__init__", create_transport)
 
     async def scenario():
-        host, assembly, ctx, _, _, _, _, _ = setup(tmp_path)
+        host = setup(tmp_path)
 
         def configure():
-            configure_bot(ctx, {**settings(), "streaming": streaming})
+            configure_bot(host.ctx, {**settings(), "streaming": streaming})
             profile: dict[str, object] = {
                 "adapter": "org.aurora.model:adapters/litellm/chat",
                 "model": "openai/gpt-4o-mini",
@@ -122,34 +113,36 @@ def test_litellm_default_assembly_tool_roundtrip_and_restore(tmp_path, monkeypat
                     base_url="https://profile.test/v1",
                     capabilities={"streaming": True, "tool_calls": True},
                 )
-            ctx.set(
+            host.ctx.set(
                 MODEL_CONFIG,
                 {"real": profile},
             )
-            ctx.set(BINDINGS, {"reasoning": "real"})
+            host.ctx.set(BINDINGS, {"reasoning": "real"})
 
         await host.start(configure=configure)
         try:
-            assert requests == [] and assembly.agent is not None and assembly.defaults is not None
+            assert requests == [] and host.bot.agent is not None and host.bot.defaults is not None
             execution = ExecutionRequest("sdk-roundtrip")
-            assembly.agent.inbox.set(ctx, execution, [{"id": "guide", "sequence": 1, "payload": "回显你好"}])
-            await host.run(assembly.activate, execution)
-            messages = cast(dict, assembly.defaults.context_state.get(ctx, execution))["messages"]
+            host.bot.agent.inbox.set(host.ctx, execution, [{"id": "guide", "sequence": 1, "payload": "回显你好"}])
+            await host.run(host.bot.activate, execution)
+            messages = cast(dict, host.bot.defaults.context_state.get(host.ctx, execution))["messages"]
             observed = next(message for message in messages if message["role"] == "tool")
             assert json.loads(observed["content"])["value"] == "工具:你好"
             assert messages[-1]["content"] == "完成" and len(requests) == 2
-            assert cast(dict, assembly.agent.runtime.get(ctx, execution))["status"] == "completed"
-            saved_profile = ctx.get(MODEL_CONFIG)
+            assert cast(dict, host.bot.agent.runtime.get(host.ctx, execution))["status"] == "completed"
+            saved_profile = host.ctx.get(MODEL_CONFIG)
         finally:
             await host.stop()
         assert transports[0].is_closed
         assert "runtime-secret" not in (tmp_path / "framework" / "ctx.json").read_text(encoding="utf-8")
-        restarted, other, other_ctx, _, _, _, _, _ = setup(tmp_path)
+        restarted = setup(tmp_path)
         await restarted.start()
         try:
-            assert len(requests) == 2 and other.defaults is not None
-            assert other_ctx.get(MODEL_CONFIG) == saved_profile
-            assert cast(dict, other.defaults.context_state.get(other_ctx, execution))["messages"] == messages
+            assert len(requests) == 2 and restarted.bot.defaults is not None
+            assert restarted.ctx.get(MODEL_CONFIG) == saved_profile
+            assert (
+                cast(dict, restarted.bot.defaults.context_state.get(restarted.ctx, execution))["messages"] == messages
+            )
         finally:
             await restarted.stop()
         assert len(transports) == 2 and all(transport.is_closed() for transport in transports)
@@ -178,170 +171,34 @@ async def run_cli(argv, *, plugins=(), output=None):
         await runtime.stop()
 
 
-def settings(*, tools=True):
-    return {
-        "instance_id": "main",
-        "model_role": "reasoning",
-        "tools": [{"tool": str(TOOL), "instance_id": "echo", "config": {"prefix": "工具:"}}] if tools else [],
-    }
-
-
-def seed(ctx, *, tools=True, credential=False, model="first"):
-    configure_bot(ctx, settings(tools=tools))
-    profile = {"adapter": str(ADAPTER), "model": model}
-    if credential:
-        profile["credential"] = "MODEL_TEST_KEY"
-    ctx.set(MODEL_CONFIG, {"primary": profile, "secondary": {"adapter": str(ADAPTER), "model": "second"}})
-    ctx.set(BINDINGS, {"reasoning": "primary"})
-
-
-def setup(
-    root,
-    *,
-    behavior="normal",
-    capabilities=None,
-    secret="runtime-secret",
-    extra_plugins=(),
-    assembly_options=None,
-    extra_components=None,
-):
-    registry = bootstrap()
-    from aurora_core.discovery import load_plugins
-
-    from tests.fixtures.bot_graph import FixtureHost
-
-    base = tomllib.loads(files("aurora_bot").joinpath("presets/simple.toml").read_text(encoding="utf-8"))["plugins"]
-    selected = load_plugins(
-        explicit=extra_plugins,
-        enabled=tuple(
-            dict.fromkeys(
-                [
-                    *base,
-                    "aurora_bot.notes",
-                    "aurora_bot.actions",
-                    "aurora_bot.self_control",
-                    "aurora_bot.world_view",
-                    "aurora_world.records",
-                    *(p.name for p in extra_plugins),
-                ]
-            )
-        ),
-    )
-    register_plugins(registry, selected)
-    install_lifecycle_slots(registry)
-    host = FixtureHost(registry, root, workspace_root=root)
-    ctx = host.ctx
-    events, clients, model_calls = [], [], []
-    entered = asyncio.Event()
-    close_attempts = []
-
-    class Client(FakeModel):
-        async def aclose(self):
-            close_attempts.append("model")
-            if behavior == "close_failure" and len(close_attempts) == 1:
-                raise RuntimeError("模型关闭失败")
-            await super().aclose()
-            events.append("model.closed")
-
-    async def model_factory(config, *, api_key=None):
-        model_calls.append((config, api_key))
-        events.append("model.created")
-
-        def respond(request):
-            if (
-                behavior == "quiet"
-                or not request.get("tools")
-                or any(message["role"] == "tool" for message in request["messages"])
-            ):
-                return FakeReply((config.model,))
-            return FakeReply(tool_calls=({"id": "echo-1", "name": "echo", "arguments": {"text": "你好"}},))
-
-        client = Client(respond, capabilities=capabilities)
-        clients.append(client)
-        return client
-
-    async def tool_factory(*, ctx, storage, instance_id, input_state, output_state, owner, resources, config):
-        events.append("tool.created")
-
-        async def execute(request):
-            call = input_state.get(ctx, request)
-            assert isinstance(call, dict)
-            events.append("tool.executed")
-            if behavior == "tool_failure":
-                raise RuntimeError("验收工具失败")
-            if behavior in ("wait", "tool_timeout"):
-                try:
-                    entered.set()
-                    await asyncio.Event().wait()
-                finally:
-                    events.append("tool.cancelled")
-            output_state.set(ctx, request, config["prefix"] + call["arguments"]["text"])
-
-        async def close():
-            events.append("tool.closed")
-            storage.set("dev.assembly", "last_close", instance_id)
-            ctx.set(AGENTS, "工具最后写入", location={"instance_id": "main", "part": "last_close"})
-
-        return ToolInstance(
-            ExecutionPlug(COMPONENT, execute, {"input": input_state, "output": output_state}, instance_id=instance_id),
-            close,
-        )
-
-    async def placeholder(request):
-        raise AssertionError("应调用工厂创建的实例")
-
-    registry.register(
-        RegistryEntry(ADAPTER, "adapter", ModelAdapter("chat", model_factory), "test", register_to=ADAPTERS)
-    )
-    registry.register_many(component_entries(COMPONENT, placeholder, placeholder, provider="test"))
-    definition: ToolDefinition = {
-        "name": "echo",
-        "description": "回显",
-        "parameters": {
-            "type": "object",
-            "properties": {"text": {"type": "string"}},
-            "required": ["text"],
-            "additionalProperties": False,
-        },
-    }
-    registry.register(
-        RegistryEntry(TOOL, "tool", ToolSpec(COMPONENT, definition, factory=tool_factory), "test", register_to=TOOLS)
-    )
-    host.initialize_fixture(selected, secret=secret, options=assembly_options, components=extra_components)
-    if "aurora_world.records" not in [p.name for p in extra_plugins]:
-        host.bot.world_records = None
-    assembly = host.bot
-    return host, assembly, ctx, registry, clients, model_calls, events, entered
-
-
 def test_factory_creation_follows_restore_and_configure_and_start_does_not_activate(tmp_path):
     async def scenario():
-        host, assembly, ctx, _, clients, model_calls, events, _ = setup(tmp_path)
-        assert events == [] and assembly.agent is None
-        await host.start(configure=lambda: seed(ctx, credential=True))
-        assert events == ["model.created", "tool.created"] and clients[0].requests == []
-        assert model_calls[0][1] == "runtime-secret"
-        assert assembly.agent is not None and assembly.defaults is not None
+        host = setup(tmp_path)
+        assert host.events == [] and host.bot.agent is None
+        await host.start(configure=lambda: seed(host.ctx, credential=True))
+        assert host.events == ["model.created", "tool.created"] and host.clients[0].requests == []
+        assert host.model_calls[0][1] == "runtime-secret"
+        assert host.bot.agent is not None and host.bot.defaults is not None
         request = ExecutionRequest("first")
-        assembly.agent.inbox.set(ctx, request, [{"id": "event", "sequence": 1, "payload": "开始"}])
-        await host.run(assembly.activate, request)
-        messages = cast(dict, assembly.defaults.context_state.get(ctx, request))["messages"]
-        observed = json.loads(next(message["content"] for message in messages if message["role"] == "tool"))
+        host.bot.agent.inbox.set(host.ctx, request, [{"id": "event", "sequence": 1, "payload": "开始"}])
+        await host.run(host.bot.activate, request)
+        messages = cast(dict, host.bot.defaults.context_state.get(host.ctx, request))["messages"]
+        observed = json_content(next(message for message in messages if message["role"] == "tool"))
         assert observed["value"] == "工具:你好"
         await host.stop()
-        assert events[-2:] == ["tool.closed", "model.closed"] and clients[0].closed
+        assert host.events[-2:] == ["tool.closed", "model.closed"] and host.clients[0].closed
         snapshot = (tmp_path / "framework" / "ctx.json").read_text(encoding="utf-8")
         assert "runtime-secret" not in snapshot and "工具最后写入" in snapshot
 
-        restored, other, other_ctx, _, new_clients, new_calls, _, _ = setup(tmp_path)
-        await restored.start(configure=lambda: other_ctx.set(BINDINGS, {"reasoning": "secondary"}))
-        assert new_calls[0][0].model == "second" and new_calls[0][1] is None
-        assert new_clients[0] is not clients[0] and new_clients[0].requests == []
-        assert other.agent is not None and other.defaults is not None
-        assert cast(dict, other.defaults.context_state.get(other_ctx, request))["messages"] == messages
-        assert other.agent.progress.get(other_ctx, request) == 1
-        assert other.storage.get("dev.assembly", "last_close") == "main/tool/echo"
-        assert other.defaults.states["model_output"].get(other_ctx, request)
+        restored = setup(tmp_path)
+        await restored.start(configure=lambda: restored.ctx.set(BINDINGS, {"reasoning": "secondary"}))
+        assert restored.model_calls[0][0].model == "second" and restored.model_calls[0][1] is None
+        assert restored.clients[0] is not host.clients[0] and restored.clients[0].requests == []
+        assert restored.bot.agent is not None and restored.bot.defaults is not None
+        assert cast(dict, restored.bot.defaults.context_state.get(restored.ctx, request))["messages"] == messages
+        assert restored.bot.agent.progress.get(restored.ctx, request) == 1
+        assert restored.bot.storage.get("dev.assembly", "last_close") == "main/tool/echo"
+        assert restored.bot.defaults.states["model_output"].get(restored.ctx, request)
         await restored.stop()
         # 没有新激活的启动/关闭保留最近模型结果。
         saved = json.loads((tmp_path / "framework" / "ctx.json").read_text(encoding="utf-8"))
@@ -354,18 +211,18 @@ def test_factory_creation_follows_restore_and_configure_and_start_does_not_activ
 @pytest.mark.parametrize("behavior", ["normal", "close_failure"])
 def test_overlapping_instance_names_preserve_model_cleanup(tmp_path, identity, behavior, monkeypatch):
     async def scenario():
-        host, assembly, ctx, _, clients, _, events, _ = setup(tmp_path, behavior=behavior)
+        host = setup(tmp_path, behavior=behavior)
 
         def configure():
-            seed(ctx)
-            configure_bot(ctx, {**cast(dict, bot_options(ctx)), "instance_id": identity})
+            seed(host.ctx)
+            configure_bot(host.ctx, {**cast(dict, bot_options(host.ctx)), "instance_id": identity})
 
-        store = assembly.storage.snapshot_store()
+        store = host.bot.storage.snapshot_store()
         original_save = type(store).save
 
         def save(store, snapshot):
-            assert clients[0].closed
-            events.append("snapshot.saved")
+            assert host.clients[0].closed
+            host.events.append("snapshot.saved")
             original_save(store, snapshot)
 
         monkeypatch.setattr(type(store), "save", save)
@@ -373,43 +230,45 @@ def test_overlapping_instance_names_preserve_model_cleanup(tmp_path, identity, b
         if behavior == "close_failure":
             with pytest.raises(RuntimeError, match="模型关闭失败"):
                 await host.stop()
-            assert host.state == "failed" and not clients[0].closed
-            assert "snapshot.saved" not in events
+            assert host.state == "failed" and not host.clients[0].closed
+            assert "snapshot.saved" not in host.events
         await host.stop()
-        assert host.state == "stopped" and clients[0].closed and assembly.client is None
-        assert events[-3:] == ["tool.closed", "model.closed", "snapshot.saved"]
-        assert events.count("tool.closed") == 1
+        assert host.state == "stopped" and host.clients[0].closed and host.bot.client is None
+        assert host.events[-3:] == ["tool.closed", "model.closed", "snapshot.saved"]
+        assert host.events.count("tool.closed") == 1
         with pytest.raises(RuntimeError, match="关闭"):
-            ctx.get(MODEL_CONFIG)
+            host.ctx.get(MODEL_CONFIG)
 
     asyncio.run(scenario())
 
 
 def test_shutdown_cancels_inflight_tool_before_closing_resources(tmp_path):
     async def scenario():
-        host, assembly, ctx, _, clients, _, events, entered = setup(tmp_path, behavior="wait")
-        await host.start(configure=lambda: seed(ctx))
-        task = asyncio.create_task(host.run(assembly.activate, ExecutionRequest("cancel")))
-        await entered.wait()
+        host = setup(tmp_path, behavior="wait")
+        await host.start(configure=lambda: seed(host.ctx))
+        task = asyncio.create_task(host.run(host.bot.activate, ExecutionRequest("cancel")))
+        await host.tool_entered.wait()
         await host.stop()
         with pytest.raises(asyncio.CancelledError):
             await task
-        assert events[-3:] == ["tool.cancelled", "tool.closed", "model.closed"]
-        assert clients[0].active_streams == 0
+        assert host.events[-3:] == ["tool.cancelled", "tool.closed", "model.closed"]
+        assert host.clients[0].active_streams == 0
         with pytest.raises(RuntimeError, match="关闭"):
-            await assembly.activate(ExecutionRequest("late"))
+            await host.bot.activate(ExecutionRequest("late"))
         saved = json.loads((tmp_path / "framework" / "ctx.json").read_text(encoding="utf-8"))
         states = {entry["location"].get("part", entry["id"]): entry["value"] for entry in saved["entries"]}
         assert states[str(RUN)]["status"] == "cancelled"
         assert states["tool_results"]["status"] == "cancelled"
 
-        restarted, restored, restored_ctx, _, restored_clients, _, _, _ = setup(tmp_path, behavior="quiet")
+        restarted = setup(tmp_path, behavior="quiet")
         await restarted.start()
-        assert restored_clients[0].requests == []
-        await restarted.run(restored.activate, ExecutionRequest("next"))
-        assert restored.defaults is not None
-        messages = cast(dict, restored.defaults.context_state.get(restored_ctx, ExecutionRequest("next")))["messages"]
-        observation = json.loads(next(message["content"] for message in messages if message["role"] == "tool"))
+        assert restarted.clients[0].requests == []
+        await restarted.run(restarted.bot.activate, ExecutionRequest("next"))
+        assert restarted.bot.defaults is not None
+        messages = cast(dict, restarted.bot.defaults.context_state.get(restarted.ctx, ExecutionRequest("next")))[
+            "messages"
+        ]
+        observation = json_content(next(message for message in messages if message["role"] == "tool"))
         assert observation["status"] == "cancelled"
         await restarted.stop()
 
@@ -418,14 +277,14 @@ def test_shutdown_cancels_inflight_tool_before_closing_resources(tmp_path):
 
 def test_partial_tool_creation_failure_closes_owned_resources(tmp_path):
     async def scenario():
-        host, _, ctx, registry, clients, _, events, _ = setup(tmp_path)
+        host = setup(tmp_path)
 
         async def broken_factory(**kwargs):
-            events.append("tool.failed")
+            host.events.append("tool.failed")
             raise RuntimeError("工具创建失败")
 
         other_id = Id("dev.assembly:tools/broken")
-        registry.register(
+        host.registry.register(
             RegistryEntry(
                 other_id,
                 "tool",
@@ -444,75 +303,75 @@ def test_partial_tool_creation_failure_closes_owned_resources(tmp_path):
         )
 
         def configure():
-            seed(ctx)
+            seed(host.ctx)
             value = settings()
             value["tools"].append({"tool": str(other_id), "instance_id": "broken", "config": {}})
-            configure_bot(ctx, value)
+            configure_bot(host.ctx, value)
 
         with pytest.raises(RuntimeError, match="创建失败"):
             await host.start(configure=configure)
-        assert events == ["model.created", "tool.created", "tool.failed", "tool.closed", "model.closed"]
-        assert clients[0].closed and host.state == "stopped"
+        assert host.events == ["model.created", "tool.created", "tool.failed", "tool.closed", "model.closed"]
+        assert host.clients[0].closed and host.state == "stopped"
 
     asyncio.run(scenario())
 
 
 def test_failed_model_close_can_retry_without_reclosing_tools(tmp_path):
     async def scenario():
-        host, assembly, ctx, _, clients, _, events, _ = setup(tmp_path, behavior="close_failure")
-        await host.start(configure=lambda: seed(ctx))
+        host = setup(tmp_path, behavior="close_failure")
+        await host.start(configure=lambda: seed(host.ctx))
         with pytest.raises(RuntimeError, match="模型关闭失败"):
             await host.stop()
-        assert not clients[0].closed and assembly.client is clients[0]
-        assert bot_options(ctx) and host.state == "failed"
+        assert not host.clients[0].closed and host.bot.client is host.clients[0]
+        assert bot_options(host.ctx) and host.state == "failed"
         await host.stop()
-        assert clients[0].closed and events.count("tool.closed") == 1 and host.state == "stopped"
+        assert host.clients[0].closed and host.events.count("tool.closed") == 1 and host.state == "stopped"
 
     asyncio.run(scenario())
 
 
 def test_capability_rejection_closes_created_model_before_tools(tmp_path):
     async def scenario():
-        host, _, ctx, _, clients, _, events, _ = setup(tmp_path, capabilities=ChatCapabilities(streaming=False))
+        host = setup(tmp_path, capabilities=ChatCapabilities(streaming=False))
         with pytest.raises(UnsupportedCapability):
-            await host.start(configure=lambda: seed(ctx))
-        assert events == ["model.created", "model.closed"] and clients[0].closed
+            await host.start(configure=lambda: seed(host.ctx))
+        assert host.events == ["model.created", "model.closed"] and host.clients[0].closed
 
     asyncio.run(scenario())
 
 
 def test_restore_marks_abandoned_run_without_automatic_activation(tmp_path):
     async def scenario():
-        host, _, ctx, _, _, _, _, _ = setup(tmp_path)
+        host = setup(tmp_path)
 
         def configure():
-            seed(ctx, tools=False)
+            seed(host.ctx, tools=False)
 
         await host.start(configure=configure)
 
         # 模拟进程遗留运行；下一次恢复须识别它没有对应任务。
         def leave_abandoned_state():
-            ctx.set(
+            host.ctx.set(
                 RUN,
                 {"status": "running", "run_id": "abandoned", "execution_id": "old"},
                 location={"instance_id": "main"},
             )
-            ctx.set(
+            host.ctx.set(
                 WORK,
                 {"status": "running", "text": "部分输出"},
                 location={"instance_id": "main", "part": "model_output", "run_id": "abandoned"},
             )
-            ctx.set(WORK, {"keep": True}, location={"instance_id": "other", "part": "owned"})
+            host.ctx.set(WORK, {"keep": True}, location={"instance_id": "other", "part": "owned"})
 
         leave_abandoned_state()
         await host.stop()
-        restored, _, other_ctx, _, clients, _, _, _ = setup(tmp_path)
+        restored = setup(tmp_path)
         await restored.start()
-        state = other_ctx.get(RUN, location={"instance_id": "main"})
+        state = restored.ctx.get(RUN, location={"instance_id": "main"})
         assert isinstance(state, dict)
         assert state["status"] == "failed" and state["error"] == "InterruptedRun"
-        assert clients[0].requests == []
-        assert other_ctx.get(WORK, location={"instance_id": "other", "part": "owned"}) == {"keep": True}
+        assert restored.clients[0].requests == []
+        assert restored.ctx.get(WORK, location={"instance_id": "other", "part": "owned"}) == {"keep": True}
         await restored.stop()
 
     asyncio.run(scenario())
@@ -520,11 +379,11 @@ def test_restore_marks_abandoned_run_without_automatic_activation(tmp_path):
 
 def test_registered_assembly_runs_through_cli_host_without_bot_cli_dependency(tmp_path):
     async def scenario():
-        host, _, ctx, registry, clients, _, _, _ = setup(tmp_path)
-        await host.start(configure=lambda: seed(ctx))
+        host = setup(tmp_path)
+        await host.start(configure=lambda: seed(host.ctx))
         await host.stop()
         providers = Plugin(
-            "testfactories", tuple(entry for entry in registry.entries() if entry.id.namespace == "dev.assembly")
+            "testfactories", tuple(entry for entry in host.registry.entries() if entry.id.namespace == "dev.assembly")
         )
         output = StringIO()
         status = await run_cli(
@@ -545,7 +404,7 @@ def test_registered_assembly_runs_through_cli_host_without_bot_cli_dependency(tm
             output=output,
         )
         assert status == 0 and json.loads(output.getvalue())["primary"]["model"] == "first"
-        assert len(clients) == 2 and all(client.closed and not client.requests for client in clients)
+        assert len(host.clients) == 2 and all(client.closed and not client.requests for client in host.clients)
 
     asyncio.run(scenario())
 
@@ -575,65 +434,65 @@ def gate_model(client, monkeypatch, *, cleanup=None):
 
 def test_runtime_submission_receipts_sequences_and_repeated_activation(tmp_path):
     async def scenario():
-        host, assembly, ctx, _, clients, _, _, _ = setup(tmp_path)
-        await host.start(configure=lambda: seed(ctx, tools=False))
+        host = setup(tmp_path)
+        await host.start(configure=lambda: seed(host.ctx, tools=False))
         try:
-            assert clients[0].requests == [] and assembly.runtime.current is None
+            assert host.clients[0].requests == [] and host.bot.runtime.current is None
             payload: dict[str, JsonValue] = {"text": "第一条"}
-            first = assembly.runtime.submit(payload, sequence=3)
+            first = host.bot.runtime.submit(payload, sequence=3)
             payload["text"] = "外部修改"
-            second = assembly.runtime.submit("第二条")
+            second = host.bot.runtime.submit("第二条")
             assert first.sequence == 3 and second.sequence == 4
             assert first.guidance_id != second.guidance_id
-            assert first.run is second.run is assembly.runtime.activate()
-            before = ctx.snapshot()
+            assert first.run is second.run is host.bot.runtime.activate()
+            before = host.ctx.snapshot()
             for sequence in (0, 3, 4, True):
                 with pytest.raises(ValueError, match="序号"):
-                    assembly.runtime.submit("重复", sequence=sequence)
+                    host.bot.runtime.submit("重复", sequence=sequence)
             with pytest.raises(ValueError):
-                assembly.runtime.submit(float("nan"))
-            assert ctx.snapshot() == before
+                host.bot.runtime.submit(float("nan"))
+            assert host.ctx.snapshot() == before
             result = await first.run.wait()
             assert result.status == "completed" and result.run_id == first.run.run_id
-            assert assembly.agent is not None and assembly.defaults is not None
-            messages = cast(dict, assembly.defaults.context_state.get(ctx, ExecutionRequest("read")))["messages"]
+            assert host.bot.agent is not None and host.bot.defaults is not None
+            messages = cast(dict, host.bot.defaults.context_state.get(host.ctx, ExecutionRequest("read")))["messages"]
             assert json.loads(messages[0]["content"]) == {"text": "第一条"}
-            assert messages[1]["content"] == "第二条" and len(clients[0].requests) == 1
-            assert await assembly.runtime.cancel(first.run.run_id) is False
-            third = assembly.runtime.submit("下一次")
+            assert messages[1]["content"] == "第二条" and len(host.clients[0].requests) == 1
+            assert await host.bot.runtime.cancel(first.run.run_id) is False
+            third = host.bot.runtime.submit("下一次")
             assert third.sequence == 5 and third.run.run_id != first.run.run_id
             assert (await third.run.wait()).status == "completed"
             with pytest.raises(ValueError):
-                assembly.runtime.submit("已消费", sequence=5)
+                host.bot.runtime.submit("已消费", sequence=5)
         finally:
             await host.stop()
         with pytest.raises(RuntimeError, match="关闭"):
-            assembly.runtime.activate()
+            host.bot.runtime.activate()
 
     asyncio.run(scenario())
 
 
 def test_runtime_live_guidance_and_cancelled_waiter_keep_current_run(tmp_path, monkeypatch):
     async def scenario():
-        host, assembly, ctx, _, clients, _, _, _ = setup(tmp_path)
-        await host.start(configure=lambda: seed(ctx, tools=False))
-        entered, release = gate_model(clients[0], monkeypatch)
+        host = setup(tmp_path)
+        await host.start(configure=lambda: seed(host.ctx, tools=False))
+        entered, release = gate_model(host.clients[0], monkeypatch)
         try:
-            first = assembly.runtime.submit("先做这件事")
+            first = host.bot.runtime.submit("先做这件事")
             await entered.wait()
             waiter = asyncio.create_task(first.run.wait())
             await asyncio.sleep(0)
             waiter.cancel()
             with pytest.raises(asyncio.CancelledError):
                 await waiter
-            second = assembly.runtime.submit("补充信息")
+            second = host.bot.runtime.submit("补充信息")
             assert second.run is first.run and not first.run.done
             release.set()
             assert (await second.run.wait()).status == "completed"
-            assert len(clients[0].requests) == 2
-            assert clients[0].requests[-1]["messages"][-1]["content"] == "补充信息"
-            assert assembly.agent is not None
-            assert assembly.agent.progress.get(ctx, ExecutionRequest("read")) == 2
+            assert len(host.clients[0].requests) == 2
+            assert host.clients[0].requests[-1]["messages"][-1]["content"] == "补充信息"
+            assert host.bot.agent is not None
+            assert host.bot.agent.progress.get(host.ctx, ExecutionRequest("read")) == 2
         finally:
             release.set()
             await host.stop()
@@ -644,8 +503,8 @@ def test_runtime_live_guidance_and_cancelled_waiter_keep_current_run(tmp_path, m
 @pytest.mark.parametrize("boundary", ["finish", "completed"])
 def test_runtime_submission_at_finish_boundary_gets_followup_run(tmp_path, boundary):
     async def scenario():
-        host, assembly, ctx, _, clients, _, _, _ = setup(tmp_path)
-        await host.start(configure=lambda: seed(ctx, tools=False))
+        host = setup(tmp_path)
+        await host.start(configure=lambda: seed(host.ctx, tools=False))
         followups, terminals = [], []
 
         def observe(change):
@@ -656,18 +515,18 @@ def test_runtime_submission_at_finish_boundary_gets_followup_run(tmp_path, bound
                 terminals.append((state["run_id"], state["status"]))
             match = state["status"] == "completed" if boundary == "completed" else state["phase"] == "finish"
             if match and not followups:
-                followups.append(assembly.runtime.submit("收尾期间的输入"))
+                followups.append(host.bot.runtime.submit("收尾期间的输入"))
 
-        subscription = ctx.subscribe(observe, key=RUN)
+        subscription = host.ctx.subscribe(observe, key=RUN)
         try:
-            first = assembly.runtime.submit("首次输入")
+            first = host.bot.runtime.submit("首次输入")
             assert (await first.run.wait()).status == "completed"
             assert len(followups) == 1 and followups[0].run.run_id != first.run.run_id
             assert (await followups[0].run.wait()).status == "completed"
             assert terminals == [(first.run.run_id, "completed"), (followups[0].run.run_id, "completed")]
-            assert len(clients[0].requests) == 2
+            assert len(host.clients[0].requests) == 2
         finally:
-            ctx.unsubscribe(subscription)
+            host.ctx.unsubscribe(subscription)
             await host.stop()
 
     asyncio.run(scenario())
@@ -675,20 +534,20 @@ def test_runtime_submission_at_finish_boundary_gets_followup_run(tmp_path, bound
 
 def test_runtime_cancel_waits_for_cleanup_and_repeated_cancel_does_not_interrupt_it(tmp_path, monkeypatch):
     async def scenario():
-        host, assembly, ctx, _, clients, _, _, _ = setup(tmp_path)
-        await host.start(configure=lambda: seed(ctx, tools=False))
+        host = setup(tmp_path)
+        await host.start(configure=lambda: seed(host.ctx, tools=False))
         cleaning, released = asyncio.Event(), asyncio.Event()
-        entered, _ = gate_model(clients[0], monkeypatch, cleanup=(cleaning, released))
+        entered, _ = gate_model(host.clients[0], monkeypatch, cleanup=(cleaning, released))
         try:
-            submission = assembly.runtime.submit("阻塞调用")
+            submission = host.bot.runtime.submit("阻塞调用")
             await entered.wait()
-            extra = assembly.runtime.submit("取消时仍未消费的输入")
-            first = asyncio.create_task(assembly.runtime.cancel(submission.run.run_id))
+            extra = host.bot.runtime.submit("取消时仍未消费的输入")
+            first = asyncio.create_task(host.bot.runtime.cancel(submission.run.run_id))
             await cleaning.wait()
             assert not first.done() and not submission.run.done
             with pytest.raises(AgentBusyError, match="取消"):
-                assembly.runtime.submit("等待清理")
-            second = asyncio.create_task(assembly.runtime.cancel(submission.run.run_id))
+                host.bot.runtime.submit("等待清理")
+            second = asyncio.create_task(host.bot.runtime.cancel(submission.run.run_id))
             await asyncio.sleep(0)
             first.cancel()
             with pytest.raises(asyncio.CancelledError):
@@ -697,14 +556,14 @@ def test_runtime_cancel_waits_for_cleanup_and_repeated_cancel_does_not_interrupt
             released.set()
             assert await second is True
             assert (await submission.run.wait()).status == "cancelled"
-            assert clients[0].active_streams == 0
-            assert assembly.agent is not None
-            assert [item["sequence"] for item in assembly.agent.pending(ExecutionRequest("read"))] == [extra.sequence]
-            assert assembly.runtime.current is None
-            resumed = assembly.runtime.activate()
+            assert host.clients[0].active_streams == 0
+            assert host.bot.agent is not None
+            assert [item["sequence"] for item in host.bot.agent.pending(ExecutionRequest("read"))] == [extra.sequence]
+            assert host.bot.runtime.current is None
+            resumed = host.bot.runtime.activate()
             assert resumed.run_id != submission.run.run_id
             assert (await resumed.wait()).status == "completed"
-            assert await assembly.runtime.cancel(submission.run.run_id) is False
+            assert await host.bot.runtime.cancel(submission.run.run_id) is False
         finally:
             released.set()
             await host.stop()
@@ -714,16 +573,16 @@ def test_runtime_cancel_waits_for_cleanup_and_repeated_cancel_does_not_interrupt
 
 def test_runtime_cancel_before_task_start_preserves_input_for_explicit_activation(tmp_path):
     async def scenario():
-        host, assembly, ctx, _, clients, _, _, _ = setup(tmp_path)
-        await host.start(configure=lambda: seed(ctx, tools=False))
+        host = setup(tmp_path)
+        await host.start(configure=lambda: seed(host.ctx, tools=False))
         try:
-            submission = assembly.runtime.submit("等待显式恢复")
-            assert await assembly.runtime.cancel(submission.run.run_id) is True
+            submission = host.bot.runtime.submit("等待显式恢复")
+            assert await host.bot.runtime.cancel(submission.run.run_id) is True
             assert (await submission.run.wait()).status == "cancelled"
-            assert clients[0].requests == []
-            assert assembly.runtime.current is None
-            assert (await assembly.runtime.activate().wait()).status == "completed"
-            assert len(clients[0].requests) == 1
+            assert host.clients[0].requests == []
+            assert host.bot.runtime.current is None
+            assert (await host.bot.runtime.activate().wait()).status == "completed"
+            assert len(host.clients[0].requests) == 1
         finally:
             await host.stop()
 
@@ -732,26 +591,26 @@ def test_runtime_cancel_before_task_start_preserves_input_for_explicit_activatio
 
 def test_runtime_failure_retains_new_input_without_automatic_retry(tmp_path, monkeypatch):
     async def scenario():
-        host, assembly, ctx, _, clients, _, _, _ = setup(tmp_path)
-        await host.start(configure=lambda: seed(ctx, tools=False))
-        entered, release = gate_model(clients[0], monkeypatch)
+        host = setup(tmp_path)
+        await host.start(configure=lambda: seed(host.ctx, tools=False))
+        entered, release = gate_model(host.clients[0], monkeypatch)
 
         def fail(request):
             raise ValueError("故障夹具")
 
-        clients[0].respond = fail
+        host.clients[0].respond = fail
         try:
-            first = assembly.runtime.submit("失败输入")
+            first = host.bot.runtime.submit("失败输入")
             await entered.wait()
-            second = assembly.runtime.submit("稍后处理")
+            second = host.bot.runtime.submit("稍后处理")
             release.set()
             result = await first.run.wait()
             assert result.status == "failed" and result.error == "ValueError"
-            assert first.run is second.run and assembly.runtime.current is None
-            assert len(clients[0].requests) == 1
-            clients[0].respond = lambda request: FakeReply(("已恢复",))
-            assert (await assembly.runtime.activate().wait()).status == "completed"
-            assert clients[0].requests[-1]["messages"][-1]["content"] == "稍后处理"
+            assert first.run is second.run and host.bot.runtime.current is None
+            assert len(host.clients[0].requests) == 1
+            host.clients[0].respond = lambda request: FakeReply(("已恢复",))
+            assert (await host.bot.runtime.activate().wait()).status == "completed"
+            assert host.clients[0].requests[-1]["messages"][-1]["content"] == "稍后处理"
         finally:
             release.set()
             await host.stop()
@@ -761,26 +620,26 @@ def test_runtime_failure_retains_new_input_without_automatic_retry(tmp_path, mon
 
 def test_runtime_host_shutdown_cancels_tool_then_closes_resources_and_restores_pending(tmp_path):
     async def scenario():
-        host, assembly, ctx, _, clients, _, events, entered = setup(tmp_path, behavior="wait")
-        await host.start(configure=lambda: seed(ctx))
-        first = assembly.runtime.submit("调用工具")
-        await entered.wait()
-        queued = assembly.runtime.submit("重启后处理")
+        host = setup(tmp_path, behavior="wait")
+        await host.start(configure=lambda: seed(host.ctx))
+        first = host.bot.runtime.submit("调用工具")
+        await host.tool_entered.wait()
+        queued = host.bot.runtime.submit("重启后处理")
         await host.stop()
         assert (await first.run.wait()).status == "cancelled"
-        assert events[-3:] == ["tool.cancelled", "tool.closed", "model.closed"]
-        assert clients[0].closed
-        restored, other, other_ctx, _, new_clients, _, _, _ = setup(tmp_path, behavior="quiet")
+        assert host.events[-3:] == ["tool.cancelled", "tool.closed", "model.closed"]
+        assert host.clients[0].closed
+        restored = setup(tmp_path, behavior="quiet")
         await restored.start()
         try:
-            assert new_clients[0].requests == [] and other.runtime.current is None
+            assert restored.clients[0].requests == [] and restored.bot.runtime.current is None
             with pytest.raises(ValueError):
-                other.runtime.submit("重放", sequence=queued.sequence)
-            assert (await other.runtime.activate().wait()).status == "completed"
-            assert other.agent is not None
-            assert other.agent.progress.get(other_ctx, ExecutionRequest("read")) == queued.sequence
-            messages = new_clients[0].requests[0]["messages"]
-            observation = json.loads(next(message["content"] for message in messages if message["role"] == "tool"))
+                restored.bot.runtime.submit("重放", sequence=queued.sequence)
+            assert (await restored.bot.runtime.activate().wait()).status == "completed"
+            assert restored.bot.agent is not None
+            assert restored.bot.agent.progress.get(restored.ctx, ExecutionRequest("read")) == queued.sequence
+            messages = restored.clients[0].requests[0]["messages"]
+            observation = json_content(next(message for message in messages if message["role"] == "tool"))
             assert observation["status"] == "cancelled"
         finally:
             await restored.stop()
@@ -790,19 +649,19 @@ def test_runtime_host_shutdown_cancels_tool_then_closes_resources_and_restores_p
 
 def test_runtime_prevents_mixing_manual_and_managed_owners(tmp_path, monkeypatch):
     async def scenario():
-        host, assembly, ctx, _, clients, _, _, _ = setup(tmp_path)
-        await host.start(configure=lambda: seed(ctx, tools=False))
-        entered, release = gate_model(clients[0], monkeypatch)
+        host = setup(tmp_path)
+        await host.start(configure=lambda: seed(host.ctx, tools=False))
+        entered, release = gate_model(host.clients[0], monkeypatch)
         try:
-            manual = asyncio.create_task(host.run(assembly.activate, ExecutionRequest("manual")))
+            manual = asyncio.create_task(host.run(host.bot.activate, ExecutionRequest("manual")))
             await entered.wait()
             with pytest.raises(AgentBusyError, match="混用"):
-                assembly.runtime.submit("不能并行")
+                host.bot.runtime.submit("不能并行")
             release.set()
             await manual
-            managed = assembly.runtime.submit("正式入口")
+            managed = host.bot.runtime.submit("正式入口")
             with pytest.raises(AgentBusyError, match="混用"):
-                await assembly.activate(ExecutionRequest("other"))
+                await host.bot.activate(ExecutionRequest("other"))
             assert (await managed.run.wait()).status == "completed"
         finally:
             release.set()
@@ -814,8 +673,8 @@ def test_runtime_prevents_mixing_manual_and_managed_owners(tmp_path, monkeypatch
 @pytest.mark.parametrize("finish_error", [False, True])
 def test_runtime_queued_cancellation_or_preceding_failure_keeps_input(tmp_path, finish_error):
     async def scenario():
-        host, assembly, ctx, registry, clients, _, _, _ = setup(tmp_path)
-        await host.start(configure=lambda: seed(ctx, tools=False))
+        host = setup(tmp_path)
+        await host.start(configure=lambda: seed(host.ctx, tools=False))
         entered, release = asyncio.Event(), asyncio.Event()
         first_finish = True
 
@@ -829,16 +688,16 @@ def test_runtime_queued_cancellation_or_preceding_failure_keeps_input(tmp_path, 
                     raise ValueError("收尾失败")
 
         identity = Id("dev.assembly:handlers/finish_gate")
-        registry.register_many(component_entries(identity, finish, finish, provider="test"))
-        assert assembly.agent is not None
-        assembly.agent.slots["finish"].connect(ExecutionPlug(identity, finish))
+        host.registry.register_many(component_entries(identity, finish, finish, provider="test"))
+        assert host.bot.agent is not None
+        host.bot.agent.slots["finish"].connect(ExecutionPlug(identity, finish))
         try:
-            first = assembly.runtime.submit("第一条")
+            first = host.bot.runtime.submit("第一条")
             await entered.wait()
-            followup = assembly.runtime.submit("收尾后的输入")
+            followup = host.bot.runtime.submit("收尾后的输入")
             assert followup.run.run_id != first.run.run_id
             if not finish_error:
-                assert await assembly.runtime.cancel(followup.run.run_id) is True
+                assert await host.bot.runtime.cancel(followup.run.run_id) is True
                 assert not first.run.done
             release.set()
             result = await first.run.wait()
@@ -847,10 +706,10 @@ def test_runtime_queued_cancellation_or_preceding_failure_keeps_input(tmp_path, 
                 assert result.status == "failed" and next_result.error == "PreviousRunFailed"
             else:
                 assert result.status == "completed" and next_result.status == "cancelled"
-            assert len(clients[0].requests) == 1 and assembly.runtime.current is None
-            assert assembly.agent.pending(ExecutionRequest("read"))[0]["sequence"] == followup.sequence
-            assert (await assembly.runtime.activate().wait()).status == "completed"
-            assert len(clients[0].requests) == 2
+            assert len(host.clients[0].requests) == 1 and host.bot.runtime.current is None
+            assert host.bot.agent.pending(ExecutionRequest("read"))[0]["sequence"] == followup.sequence
+            assert (await host.bot.runtime.activate().wait()).status == "completed"
+            assert len(host.clients[0].requests) == 2
         finally:
             release.set()
             await host.stop()
@@ -860,22 +719,22 @@ def test_runtime_queued_cancellation_or_preceding_failure_keeps_input(tmp_path, 
 
 def test_runtime_late_cancel_does_not_change_completed_run(tmp_path):
     async def scenario():
-        host, assembly, ctx, _, _, _, _, _ = setup(tmp_path)
-        await host.start(configure=lambda: seed(ctx, tools=False))
+        host = setup(tmp_path)
+        await host.start(configure=lambda: seed(host.ctx, tools=False))
         cancellations = []
 
         def observe(change):
             if isinstance(change.value, dict) and change.value.get("status") == "completed":
-                cancellations.append(asyncio.create_task(assembly.runtime.cancel(change.value["run_id"])))
+                cancellations.append(asyncio.create_task(host.bot.runtime.cancel(change.value["run_id"])))
 
-        subscription = ctx.subscribe(observe, key=RUN)
+        subscription = host.ctx.subscribe(observe, key=RUN)
         try:
-            run = assembly.runtime.submit("完成边界").run
+            run = host.bot.runtime.submit("完成边界").run
             assert (await run.wait()).status == "completed"
             assert len(cancellations) == 1 and await cancellations[0] is False
             assert (await run.wait()).status == "completed"
         finally:
-            ctx.unsubscribe(subscription)
+            host.ctx.unsubscribe(subscription)
             await host.stop()
 
     asyncio.run(scenario())
@@ -883,24 +742,26 @@ def test_runtime_late_cancel_does_not_change_completed_run(tmp_path):
 
 def test_runtime_rejects_reentrant_submission_without_losing_outer_input(tmp_path):
     async def scenario():
-        host, assembly, ctx, _, clients, _, _, _ = setup(tmp_path)
-        await host.start(configure=lambda: seed(ctx, tools=False))
+        host = setup(tmp_path)
+        await host.start(configure=lambda: seed(host.ctx, tools=False))
         checked = []
 
         def observe(change):
             if not checked:
                 checked.append(True)
                 with pytest.raises(RuntimeError, match="重入"):
-                    assembly.runtime.submit("重入")
+                    host.bot.runtime.submit("重入")
 
-        subscription = ctx.subscribe(observe, key=AGENTS, location={"instance_id": "main", "part": "inbox"})
+        subscription = host.ctx.subscribe(observe, key=AGENTS, location={"instance_id": "main", "part": "inbox"})
         try:
-            submitted = assembly.runtime.submit("外层输入")
+            submitted = host.bot.runtime.submit("外层输入")
             assert (await submitted.run.wait()).status == "completed"
             assert checked == [True]
-            assert [m["content"] for m in clients[0].requests[0]["messages"] if m["role"] == "user"] == ["外层输入"]
+            assert [m["content"] for m in host.clients[0].requests[0]["messages"] if m["role"] == "user"] == [
+                "外层输入"
+            ]
         finally:
-            ctx.unsubscribe(subscription)
+            host.ctx.unsubscribe(subscription)
             await host.stop()
 
     asyncio.run(scenario())
@@ -908,65 +769,65 @@ def test_runtime_rejects_reentrant_submission_without_losing_outer_input(tmp_pat
 
 def test_runtime_cancelled_close_waiter_keeps_resource_cleanup_alive(tmp_path, monkeypatch):
     async def scenario():
-        host, assembly, ctx, _, clients, _, events, _ = setup(tmp_path)
-        await host.start(configure=lambda: seed(ctx, tools=False))
+        host = setup(tmp_path)
+        await host.start(configure=lambda: seed(host.ctx, tools=False))
         cleaning, release = asyncio.Event(), asyncio.Event()
-        entered, _ = gate_model(clients[0], monkeypatch, cleanup=(cleaning, release))
-        run = assembly.runtime.submit("等待取消").run
+        entered, _ = gate_model(host.clients[0], monkeypatch, cleanup=(cleaning, release))
+        run = host.bot.runtime.submit("等待取消").run
         await entered.wait()
-        closing = asyncio.create_task(assembly.runtime.close())
+        closing = asyncio.create_task(host.bot.runtime.close())
         await cleaning.wait()
         closing.cancel()
         with pytest.raises(asyncio.CancelledError):
             await closing
-        assert not run.done and not clients[0].closed
+        assert not run.done and not host.clients[0].closed
         release.set()
-        await assembly.runtime.close()
+        await host.bot.runtime.close()
         assert (await run.wait()).status == "cancelled"
         await host.stop()
-        assert events[-1] == "model.closed" and clients[0].closed
+        assert host.events[-1] == "model.closed" and host.clients[0].closed
 
     asyncio.run(scenario())
 
 
 def test_public_run_operations_bind_to_started_bot_and_unbind_on_stop(tmp_path, monkeypatch):
     async def scenario():
-        host, assembly, ctx, registry, clients, _, _, _ = setup(tmp_path)
+        host = setup(tmp_path)
         for identity in (RUN_SUBMIT, RUN_ACTIVATE, RUN_CANCEL):
-            entry = registry.get(identity)
+            entry = host.registry.get(identity)
             assert entry.kind == "operation" and callable(entry.target)
             assert entry.register_to == Id("org.aurora.core:registries/operations")
         with pytest.raises(LookupError, match="未绑定"):
-            await invoke_operation(registry, RUN_SUBMIT, "尚未启动", instance_id="main")
-        assert clients == []
-        await host.start(configure=lambda: seed(ctx, tools=False))
-        entered, release = gate_model(clients[0], monkeypatch)
+            await invoke_operation(host.registry, RUN_SUBMIT, "尚未启动", instance_id="main")
+        assert host.clients == []
+        await host.start(configure=lambda: seed(host.ctx, tools=False))
+        entered, release = gate_model(host.clients[0], monkeypatch)
         try:
             with pytest.raises(TypeError):
-                await invoke_operation(registry, RUN_ACTIVATE)
+                await invoke_operation(host.registry, RUN_ACTIVATE)
             with pytest.raises(LookupError, match="未绑定"):
-                await invoke_operation(registry, RUN_ACTIVATE, instance_id="missing")
-            receipt = await invoke_operation(registry, RUN_SUBMIT, "公共入口", instance_id="main", sequence=1)
+                await invoke_operation(host.registry, RUN_ACTIVATE, instance_id="missing")
+            receipt = await invoke_operation(host.registry, RUN_SUBMIT, "公共入口", instance_id="main", sequence=1)
             assert isinstance(receipt, Submission)
-            assert receipt.run is await invoke_operation(registry, RUN_ACTIVATE, instance_id="main")
+            assert receipt.run is await invoke_operation(host.registry, RUN_ACTIVATE, instance_id="main")
             with pytest.raises(ValueError, match="序号"):
-                await invoke_operation(registry, RUN_SUBMIT, "重复", instance_id="main", sequence=1)
+                await invoke_operation(host.registry, RUN_SUBMIT, "重复", instance_id="main", sequence=1)
             await entered.wait()
-            assert await invoke_operation(registry, RUN_CANCEL, "unknown", instance_id="main") is False
+            assert await invoke_operation(host.registry, RUN_CANCEL, "unknown", instance_id="main") is False
             assert not receipt.run.done
-            assert await invoke_operation(registry, RUN_CANCEL, receipt.run.run_id, instance_id="main") is True
+            assert await invoke_operation(host.registry, RUN_CANCEL, receipt.run.run_id, instance_id="main") is True
             assert (await receipt.run.wait()).status == "cancelled"
             release.set()
-            run = await invoke_operation(registry, RUN_ACTIVATE, instance_id="main")
+            run = await invoke_operation(host.registry, RUN_ACTIVATE, instance_id="main")
             assert isinstance(run, RunHandle) and (await run.wait()).status == "completed"
-            assembly.owner.stop_accepting()
+            host.bot.owner.stop_accepting()
             with pytest.raises(RuntimeError, match="关闭"):
-                await invoke_operation(registry, RUN_SUBMIT, "关闭后拒绝", instance_id="main")
+                await invoke_operation(host.registry, RUN_SUBMIT, "关闭后拒绝", instance_id="main")
         finally:
             release.set()
             await host.stop()
         with pytest.raises(LookupError, match="未绑定"):
-            await invoke_operation(registry, RUN_CANCEL, "unknown", instance_id="main")
+            await invoke_operation(host.registry, RUN_CANCEL, "unknown", instance_id="main")
 
     asyncio.run(scenario())
 
@@ -974,46 +835,46 @@ def test_public_run_operations_bind_to_started_bot_and_unbind_on_stop(tmp_path, 
 @pytest.mark.parametrize("other_identity", ["main", "other"])
 def test_public_run_operations_route_instances_without_overwriting_owner(tmp_path, monkeypatch, other_identity):
     async def scenario():
-        first, a, ctx_a, registry, clients_a, _, _, _ = setup(tmp_path / "a")
-        second, b, ctx_b, other_registry, clients_b, _, _, _ = setup(tmp_path / "b")
+        first = setup(tmp_path / "a")
+        second = setup(tmp_path / "b")
         # 显式共享分发服务，验证多个装配的选择和重复身份的启动清理。
         for identity in (RUN_CONTROL, RUN_SUBMIT, RUN_ACTIVATE, RUN_CANCEL):
-            other_registry.replace(registry.get(identity))
+            second.registry.replace(first.registry.get(identity))
 
         def configure_b():
-            seed(ctx_b, tools=False)
-            config = cast(dict, bot_options(ctx_b))
-            configure_bot(ctx_b, {**config, "instance_id": other_identity})
+            seed(second.ctx, tools=False)
+            config = cast(dict, bot_options(second.ctx))
+            configure_bot(second.ctx, {**config, "instance_id": other_identity})
 
-        await first.start(configure=lambda: seed(ctx_a, tools=False))
+        await first.start(configure=lambda: seed(first.ctx, tools=False))
         try:
             if other_identity == "main":
                 with pytest.raises(ValueError, match="已经绑定"):
                     await second.start(configure=configure_b)
-                assert clients_b[0].closed and not clients_a[0].closed
-                run = await invoke_operation(registry, RUN_ACTIVATE, instance_id="main")
+                assert second.clients[0].closed and not first.clients[0].closed
+                run = await invoke_operation(first.registry, RUN_ACTIVATE, instance_id="main")
                 assert isinstance(run, RunHandle) and (await run.wait()).status == "completed"
                 return
             await second.start(configure=configure_b)
-            entered_a, release_a = gate_model(clients_a[0], monkeypatch)
-            entered_b, release_b = gate_model(clients_b[0], monkeypatch)
+            entered_a, release_a = gate_model(first.clients[0], monkeypatch)
+            entered_b, release_b = gate_model(second.clients[0], monkeypatch)
             try:
-                run_a = await invoke_operation(registry, RUN_ACTIVATE, instance_id="main")
-                run_b = await invoke_operation(registry, RUN_ACTIVATE, instance_id="other")
+                run_a = await invoke_operation(first.registry, RUN_ACTIVATE, instance_id="main")
+                run_b = await invoke_operation(first.registry, RUN_ACTIVATE, instance_id="other")
                 assert isinstance(run_a, RunHandle) and isinstance(run_b, RunHandle)
-                assert a.runtime.current is run_a and b.runtime.current is run_b
+                assert first.bot.runtime.current is run_a and second.bot.runtime.current is run_b
                 await entered_a.wait()
                 await entered_b.wait()
-                assert await invoke_operation(registry, RUN_CANCEL, run_a.run_id, instance_id="other") is False
+                assert await invoke_operation(first.registry, RUN_CANCEL, run_a.run_id, instance_id="other") is False
                 assert not run_a.done and not run_b.done
-                assert await invoke_operation(registry, RUN_CANCEL, run_b.run_id, instance_id="other") is True
+                assert await invoke_operation(first.registry, RUN_CANCEL, run_b.run_id, instance_id="other") is True
                 assert (await run_b.wait()).status == "cancelled" and not run_a.done
                 release_a.set()
                 assert (await run_a.wait()).status == "completed"
                 await first.stop()
                 with pytest.raises(LookupError):
-                    await invoke_operation(other_registry, RUN_ACTIVATE, instance_id="main")
-                next_run = await invoke_operation(other_registry, RUN_ACTIVATE, instance_id="other")
+                    await invoke_operation(second.registry, RUN_ACTIVATE, instance_id="main")
+                next_run = await invoke_operation(second.registry, RUN_ACTIVATE, instance_id="other")
                 assert isinstance(next_run, RunHandle) and (await next_run.wait()).status == "completed"
             finally:
                 release_a.set()
@@ -1055,17 +916,17 @@ def test_run_operations_are_visible_in_cli_without_starting_assembly(tmp_path, m
 
 async def cli_setup(root, *, behavior="normal"):
     """为真实 CLI 宿主准备可恢复配置与离线工厂。"""
-    host, _, ctx, registry, clients, _, events, entered = setup(root, behavior=behavior)
+    host = setup(root, behavior=behavior)
 
     def configure():
-        seed(ctx)
+        seed(host.ctx)
         if behavior == "tool_timeout":
-            configure_bot(ctx, {**settings(), "tool_timeout": 0.01})
+            configure_bot(host.ctx, {**settings(), "tool_timeout": 0.01})
 
     await host.start(configure=configure)
     await host.stop()
-    clients.clear()
-    events.clear()
+    host.clients.clear()
+    host.events.clear()
     plugins = (
         adapter_plugin(),
         model_configuration_plugin(),
@@ -1077,10 +938,10 @@ async def cli_setup(root, *, behavior="normal"):
         runtime_plugin(),
         conversation_plugin(),
         commands_plugin(),
-        Plugin("cli_fixture", tuple(entry for entry in registry.entries() if entry.provider == "test")),
+        Plugin("cli_fixture", tuple(entry for entry in host.registry.entries() if entry.provider == "test")),
     )
     argv = ["--data-dir", str(root), "--namespace", "org.aurora.bot"]
-    return plugins, argv, clients, events, entered
+    return plugins, argv, host.clients, host.events, host.tool_entered
 
 
 def test_bot_cli_submit_tool_loop_and_activate_restore(tmp_path):
@@ -1218,11 +1079,11 @@ def test_bot_cli_interrupt_cancels_tool_and_persists_terminal(tmp_path):
             assert records[-1]["event"] == "result" and records[-1]["status"] == "cancelled"
             assert events[-3:] == ["tool.cancelled", "tool.closed", "model.closed"]
             assert clients[0].closed
-            restored, assembly, ctx, _, _, _, _, _ = setup(tmp_path)
+            restored = setup(tmp_path)
             await restored.start()
             try:
-                assert assembly.agent is not None
-                state = cast(dict, ctx.get(RUN, location={"instance_id": "main"}))
+                assert restored.bot.agent is not None
+                state = cast(dict, restored.ctx.get(RUN, location={"instance_id": "main"}))
                 assert state["status"] == "cancelled" and state["run_id"] == records[-1]["run_id"]
             finally:
                 await restored.stop()
@@ -1237,7 +1098,7 @@ def test_bot_cli_interrupt_cancels_tool_and_persists_terminal(tmp_path):
             assert resumed[-1]["status"] == "completed" and resumed[-1]["run_id"] != records[-1]["run_id"]
             assert events.count("tool.executed") == 1
             messages = clients[1].requests[0]["messages"]
-            observations = [json.loads(message["content"]) for message in messages if message["role"] == "tool"]
+            observations = [json_content(message) for message in messages if message["role"] == "tool"]
             assert len(observations) == 1 and observations[0]["status"] == "cancelled"
         finally:
             if not task.done():
@@ -1252,28 +1113,30 @@ def test_bot_cli_output_failure_releases_subscription_and_run(tmp_path):
     from aurora_cli.declarations import CommandContext
 
     async def scenario():
-        host, assembly, ctx, registry, clients, _, _, _ = setup(tmp_path)
+        host = setup(tmp_path)
         subscriptions = []
-        subscribe = ctx.subscribe
+        subscribe = host.ctx.subscribe
 
         def tracked(callback, **filters):
             handle = subscribe(callback, **filters)
             subscriptions.append(handle)
             return handle
 
-        registry.replace(RegistryEntry(Id("org.aurora.core:operations/ctx/subscribe"), "operation", tracked, "test"))
+        host.registry.replace(
+            RegistryEntry(Id("org.aurora.core:operations/ctx/subscribe"), "operation", tracked, "test")
+        )
 
         class BrokenOutput(StringIO):
             def write(self, text):
                 raise BrokenPipeError("输出已关闭")
 
-        await host.start(configure=lambda: seed(ctx))
+        await host.start(configure=lambda: seed(host.ctx))
         try:
             with pytest.raises(BrokenPipeError):
-                await submit(CommandContext(tmp_path, BrokenOutput(), registry, ()), "测试", instance_id="main")
-            assert assembly.runtime.current is None
-            assert len(subscriptions) == 1 and not ctx.unsubscribe(subscriptions[0])
-            assert clients[0].active_streams == 0
+                await submit(CommandContext(tmp_path, BrokenOutput(), host.registry, ()), "测试", instance_id="main")
+            assert host.bot.runtime.current is None
+            assert len(subscriptions) == 1 and not host.ctx.unsubscribe(subscriptions[0])
+            assert host.clients[0].active_streams == 0
         finally:
             await host.stop()
 
@@ -1360,7 +1223,7 @@ def test_bot_cli_tool_errors_are_observed_and_survive_restart(tmp_path, behavior
         assert len(terminal) == 1 and terminal[0]["status"] == records[-1]["status"] == "completed"
         assert len(clients[0].requests) == 2
         messages = clients[0].requests[-1]["messages"]
-        observation = json.loads(next(message["content"] for message in messages if message["role"] == "tool"))
+        observation = json_content(next(message for message in messages if message["role"] == "tool"))
         assert observation["status"] == "failed" and observation["error"]["code"] == code
         assert events[-2:] == ["tool.closed", "model.closed"] and clients[0].closed
         if behavior == "tool_timeout":
@@ -1380,8 +1243,8 @@ def test_bot_cli_tool_errors_are_observed_and_survive_restart(tmp_path, behavior
 
 def test_conversation_http_receipts_validation_disconnect_and_restart(tmp_path):
     async def scenario():
-        host, assembly, ctx, registry, _, _, events, entered = setup(tmp_path, behavior="wait")
-        await host.start(configure=lambda: seed(ctx))
+        host = setup(tmp_path, behavior="wait")
+        await host.start(configure=lambda: seed(host.ctx))
         contract = describe_contract(extensions=[describe_conversation()])
         Draft202012Validator.check_schema(contract)
 
@@ -1391,11 +1254,11 @@ def test_conversation_http_receipts_validation_disconnect_and_restart(tmp_path):
         async with ClientSession() as session:
             try:
                 async with (
-                    serve(registry, keys=[], port=0) as url,
+                    serve(host.registry, keys=[], port=0) as url,
                     session.post(url + "/conversation/info", json={}) as response,
                 ):
                     assert response.status == 404
-                async with serve(registry, keys=[], endpoints=[CONVERSATION], port=0) as url:
+                async with serve(host.registry, keys=[], endpoints=[CONVERSATION], port=0) as url:
 
                     async def call(action, payload, expected=200):
                         binding = contract["http"][f"conversation{action}"]
@@ -1419,7 +1282,7 @@ def test_conversation_http_receipts_validation_disconnect_and_restart(tmp_path):
                     assert await call("Submit", {**message, "instance_id": "absent"}, 404)
                     first, duplicate = await asyncio.gather(call("Submit", message), call("Submit", message))
                     assert first == duplicate and first["accepted"] is True
-                    await asyncio.wait_for(entered.wait(), 2)
+                    await asyncio.wait_for(host.tool_entered.wait(), 2)
                     conflict = await call("Submit", {**message, "text": "不同内容"}, 409)
                     assert conflict["code"] == "request_conflict"
                     second = await call("Submit", {**message, "request_id": "two", "text": "运行中引导"})
@@ -1432,19 +1295,19 @@ def test_conversation_http_receipts_validation_disconnect_and_restart(tmp_path):
                     ) as response:
                         assert response.status == 403
                 # API 退出只停止观察，装配仍持有运行任务。
-                assert assembly.runtime.current is not None and not assembly.runtime.current.done
-                async with serve(registry, keys=[], endpoints=[CONVERSATION], port=0) as url:
+                assert host.bot.runtime.current is not None and not host.bot.runtime.current.done
+                async with serve(host.registry, keys=[], endpoints=[CONVERSATION], port=0) as url:
                     assert await call("Submit", message) == first
                     assert (await call("Cancel", {**scope, "run_id": first["run_id"]}))["cancelled"] is True
-                    assert "tool.cancelled" in events
+                    assert "tool.cancelled" in host.events
                     assert (await call("Query", {**scope, "request_id": "one"}))["run_status"] == "cancelled"
                     assert (await call("Cancel", {**scope, "run_id": first["run_id"]}))["cancelled"] is False
             finally:
                 await host.stop()
-            restored, other, other_ctx, other_registry, clients, _, _, _ = setup(tmp_path)
+            restored = setup(tmp_path)
             await restored.start()
             try:
-                async with serve(other_registry, keys=[], endpoints=[CONVERSATION], port=0) as url:
+                async with serve(restored.registry, keys=[], endpoints=[CONVERSATION], port=0) as url:
                     new_info = await call("Info", {})
                     assert new_info["session_id"] != info["session_id"]
                     for action, data in (
@@ -1453,11 +1316,11 @@ def test_conversation_http_receipts_validation_disconnect_and_restart(tmp_path):
                         ("Cancel", {**scope, "run_id": first["run_id"]}),
                     ):
                         assert (await call(action, data, 409))["code"] == "session_expired"
-                    assert clients[0].requests == [] and other.runtime.current is None
+                    assert restored.clients[0].requests == [] and restored.bot.runtime.current is None
                     assert (
                         await call("Query", {**scope, "session_id": new_info["session_id"], "request_id": "one"}, 404)
                     )["code"] == "not_found"
-                    assert other_ctx.list(key=AGENTS)
+                    assert restored.ctx.list(key=AGENTS)
             finally:
                 await restored.stop()
 
@@ -1466,11 +1329,11 @@ def test_conversation_http_receipts_validation_disconnect_and_restart(tmp_path):
 
 def test_typescript_direct_conversation_uses_real_bot_runtime(tmp_path):
     async def scenario():
-        host, assembly, ctx, registry, _, _, events, _ = setup(tmp_path, behavior="wait")
-        await host.start(configure=lambda: seed(ctx))
+        host = setup(tmp_path, behavior="wait")
+        await host.start(configure=lambda: seed(host.ctx))
         process = None
         try:
-            async with serve(registry, keys=[], endpoints=[CONVERSATION], port=0) as url:
+            async with serve(host.registry, keys=[], endpoints=[CONVERSATION], port=0) as url:
                 process = await asyncio.create_subprocess_exec(
                     "node",
                     str(Path(__file__).resolve().parents[1] / "fixtures/conversation_client_process.mjs"),
@@ -1481,8 +1344,8 @@ def test_typescript_direct_conversation_uses_real_bot_runtime(tmp_path):
                 output, errors = await asyncio.wait_for(process.communicate(), 15)
                 assert process.returncode == 0, errors.decode("utf-8")
                 assert json.loads(output) == {"status": "cancelled"}
-                assert assembly.runtime.current is None
-                assert events.count("tool.executed") == 1 and "tool.cancelled" in events
+                assert host.bot.runtime.current is None
+                assert host.events.count("tool.executed") == 1 and "tool.cancelled" in host.events
         finally:
             if process is not None and process.returncode is None:
                 process.kill()
@@ -1495,8 +1358,8 @@ def test_typescript_direct_conversation_uses_real_bot_runtime(tmp_path):
 @pytest.mark.parametrize("outcome", ["completed", "failed", "cancelled"])
 def test_compaction_failure_preserves_execution_failure_and_releases_ownership(tmp_path, monkeypatch, outcome):
     async def scenario():
-        host, assembly, ctx, *_ = setup(tmp_path)
-        await host.start(configure=lambda: seed(ctx, tools=False))
+        host = setup(tmp_path)
+        await host.start(configure=lambda: seed(host.ctx, tools=False))
         original = asyncio.CancelledError() if outcome == "cancelled" else ValueError("执行失败")
         cleanup = RuntimeError("清理失败")
 
@@ -1508,15 +1371,15 @@ def test_compaction_failure_preserves_execution_failure_and_releases_ownership(t
             raise cleanup
 
         with monkeypatch.context() as patch:
-            patch.setattr(assembly.agent, "execute", execute)
-            patch.setattr(assembly.owner, "_compact", compact)
+            patch.setattr(host.bot.agent, "execute", execute)
+            patch.setattr(host.bot.owner, "_compact", compact)
             expected = cleanup if outcome == "completed" else original
             with pytest.raises(type(expected)) as raised:
-                await assembly.activate(ExecutionRequest("cleanup-test"))
+                await host.bot.activate(ExecutionRequest("cleanup-test"))
             assert raised.value is expected
             if outcome != "completed":
                 assert raised.value.__cause__ is cleanup
-            assert not assembly.owner._executing
+            assert not host.bot.owner._executing
         await host.stop()
 
     asyncio.run(scenario())
