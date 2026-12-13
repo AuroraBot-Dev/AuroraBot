@@ -36,8 +36,8 @@ export = "aurora_config.editor_contract:describe_configuration"
 
 [components.configuration]
 plugin = "configuration"
-summary = "持有当前宿主的配置加载与编辑服务"
-inject = ["registry", "ctx", "storage"]
+summary = "按已绑定的实例地址加载共享或独立配置，提供文件编辑服务"
+inject = ["registry", "ctx", "storage", "instance_addresses"]
 plugs = ["LOAD"]
 slots = []
 

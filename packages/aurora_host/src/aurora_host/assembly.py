@@ -12,7 +12,7 @@ from aurora_config.schema import ConfigSchema
 from aurora_config.templates import read_toml
 from aurora_control import ExecutionPlug, ExecutionSlot, InstanceStateBinding, StateBinding
 from aurora_core.components import ComponentInstance, InstanceExport
-from aurora_core.ctx import Context
+from aurora_core.ctx import Context, StateAddress
 from aurora_core.discovery import Plugin
 from aurora_core.hooks import HookConnection, HookConnections
 from aurora_core.ids import Id
@@ -133,8 +133,19 @@ class AssemblyPlan:
                     spec["states"][role] = deepcopy(addresses[binding])
         return cls(tuple(data["plugins"]), data["instances"], data["connections"], data["collection_connections"])
 
+    @property
+    def instance_addresses(self) -> frozenset[StateAddress]:
+        """仅收集实例实际绑定的固定地址，运行期地址由执行身份决定。"""
+        return frozenset(
+            StateAddress(Id(binding["key"]), tuple(sorted(binding["location"].items())))
+            for spec in self.instances.values()
+            for binding in spec["states"].values()
+            if binding["scope"] == "instance"
+        )
+
     def assemble(self, plugins: Sequence[Plugin], services: Mapping[str, Any]) -> "RuntimeGraph":
         """先创建并显式导出所有实例，再绑定资源、连接方法与执行端口。"""
+        services = dict(services, instance_addresses=self.instance_addresses)
         enabled = {plugin.name: plugin for plugin in plugins if plugin.name in self.plugins}
         instances = {}
         components = []

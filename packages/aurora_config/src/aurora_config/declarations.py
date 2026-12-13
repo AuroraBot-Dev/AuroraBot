@@ -15,7 +15,7 @@ from .templates import ConfigTemplate
 
 @dataclass(frozen=True)
 class ConfigSpec:
-    """一个 TOML 文件对应一个状态；check 在全部结构校验后检查配置间关系。"""
+    """每份 TOML 对应一个状态地址，check 在结构校验后检查同组配置间的关系。"""
 
     state: Id
     template: ConfigTemplate

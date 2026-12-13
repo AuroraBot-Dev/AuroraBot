@@ -2,7 +2,7 @@
 
 from aurora_core import plug
 from aurora_core.components import InstanceExport
-from aurora_core.ctx import Context
+from aurora_core.ctx import Context, StateAddress
 from aurora_core.discovery import ComponentFactory, Plugin
 from aurora_core.registry import DefinitionRegistry
 from aurora_core.storage import StorageService
@@ -14,7 +14,14 @@ from .files import ConfigurationFiles, load_configuration
 
 
 class ConfigurationService:
-    def __init__(self, registry: DefinitionRegistry, ctx: Context, storage: StorageService) -> None:
+    def __init__(
+        self,
+        registry: DefinitionRegistry,
+        ctx: Context,
+        storage: StorageService,
+        instance_addresses: frozenset[StateAddress] = frozenset(),
+    ) -> None:
+        self.instance_addresses = instance_addresses
         self.registry, self.ctx, self.storage = registry, ctx, storage
         endpoint = registry.get(CONFIGURATION).target
         assert isinstance(endpoint, ConfigurationEndpoint)
@@ -22,8 +29,9 @@ class ConfigurationService:
 
     @plug(LOAD)
     def configure(self) -> None:
-        self.ctx.configure(load_configuration(self.registry, self.storage.configuration_directory()))
-        self.endpoint.files = ConfigurationFiles(self.registry, self.storage.configuration_directory())
+        directory = self.storage.configuration_directory()
+        self.ctx.configure(load_configuration(self.registry, directory, self.instance_addresses))
+        self.endpoint.files = ConfigurationFiles(self.registry, directory, self.instance_addresses)
 
     def close(self) -> None:
         self.endpoint.files = None

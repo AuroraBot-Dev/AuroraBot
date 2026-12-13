@@ -42,7 +42,7 @@ def initialize(root: Path, *, preset: str = "default", output: TextIO = sys.stdo
     registry = bootstrap()
     install_lifecycle_slots(registry)
     register_plugins(registry, load_plugins(enabled=plan.plugins))
-    sources = configuration_files(registry, directory)
+    sources = configuration_files(registry, directory, plan.instance_addresses)
     result = 0
     if target.exists() and not _matches(target, plan):
         alternative = checked_path(directory / f"assembly.{preset}.toml")
