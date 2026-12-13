@@ -2,6 +2,7 @@
 schema_version = 2
 plugins = [
     "aurora_config",
+    "aurora_control",
     "aurora_model",
     "aurora_model.configuration",
     "aurora_model.litellm",
@@ -44,7 +45,6 @@ resources.operations = { instance = "operations", export = "operations" }
 [instances.main]
 plugin = "aurora_agent.react"
 component = "react"
-depends_on = ["configuration"]
 states.inbox = { key = "org.aurora.bot:state/agents", scope = "instance", location = { instance_id = "main", part = "inbox" } }
 states.progress = { key = "org.aurora.bot:state/agents", scope = "instance", location = { instance_id = "main", part = "progress" } }
 states.runtime = { key = "org.aurora.bot:state/run", scope = "instance", location = { instance_id = "main" } }
@@ -55,7 +55,6 @@ states.config = { key = "org.aurora.agent:state/react/config", scope = "instance
 [instances.tools]
 plugin = "aurora_tools"
 component = "executor"
-depends_on = ["configuration"]
 states.input = "tool_calls"
 states.output = "tool_results"
 states.current = { key = "org.aurora.bot:state/react_work", scope = "run", location = { instance_id = "main", part = "tool_current" } }
@@ -64,7 +63,6 @@ states.config = { key = "org.aurora.tools:state/executor/config", scope = "insta
 [instances.collection]
 plugin = "aurora_tools"
 component = "collection"
-depends_on = ["tools", "chat"]
 options.owner = "main"
 options.instance_pattern = "{collection}/{name}"
 options.tools = []
@@ -73,7 +71,6 @@ options.tools = []
 [instances.chat]
 plugin = "aurora_model"
 component = "chat"
-depends_on = ["configuration"]
 options.profile = "primary"
 states.profiles = { key = "org.aurora.model:state/config", scope = "instance" }
 resources.catalog = { instance = "collection", export = "catalog" }
@@ -81,7 +78,6 @@ resources.catalog = { instance = "collection", export = "catalog" }
 [instances.model_call]
 plugin = "aurora_agent.model"
 component = "model_call"
-depends_on = ["chat"]
 states.input = "model_input"
 states.output = "model_output"
 states.config = { key = "org.aurora.agent:state/model_call/config", scope = "instance" }
@@ -90,7 +86,6 @@ resources.chat = { instance = "chat", export = "model" }
 [instances.defaults]
 plugin = "aurora_agent.react_defaults"
 component = "defaults"
-depends_on = ["main", "tools"]
 states.context = "messages"
 states.batch = "batch"
 states.decision = "decision"
@@ -105,7 +100,6 @@ resources.tools = { instance = "tools", export = "executor" }
 [instances.runtime]
 plugin = "aurora_bot.runtime"
 component = "runtime"
-depends_on = ["defaults", "model_call", "collection"]
 options.owner = "main"
 states.context = "messages"
 states.model_output = "model_output"
@@ -114,71 +108,116 @@ states.work = { key = "org.aurora.bot:state/react_work", scope = "instance", loc
 resources.agent = { instance = "main", export = "agent" }
 resources.operations = { instance = "operations", export = "operations" }
 
-# 生命周期回调。启动与关闭顺序由实例的 depends_on 决定。
+# 五个阶段各有一个串行入口。子调用按 priority 从小到大执行。
+[instances.configure]
+plugin = "aurora_control"
+component = "serial"
+
+[instances.preparation]
+plugin = "aurora_control"
+component = "serial"
+
+[instances.startup]
+plugin = "aurora_control"
+component = "serial"
+
+[instances.shutdown]
+plugin = "aurora_control"
+component = "serial"
+
+[instances.cleanup]
+plugin = "aurora_control"
+component = "serial"
+
+# 加载配置后注入各实例。
 [[connections]]
-slot = { instance = "configuration", id = "org.aurora.core:lifecycle/config" }
+slot = { instance = "configure", id = "org.aurora.core:lifecycle/config" }
+plug = { instance = "configure", id = "org.aurora.control:handlers/control/serial/execute" }
+
+[[connections]]
+slot = { instance = "configure", id = "org.aurora.control:handlers/control/serial/children" }
 plug = { instance = "configuration", id = "org.aurora.config:handlers/load" }
 priority = 0
 
 [[connections]]
-slot = { instance = "main", id = "org.aurora.core:lifecycle/config" }
+slot = { instance = "configure", id = "org.aurora.control:handlers/control/serial/children" }
 plug = { instance = "main", id = "org.aurora.agent:handlers/react/configure" }
-priority = 0
+priority = 10
 
 [[connections]]
-slot = { instance = "tools", id = "org.aurora.core:lifecycle/config" }
+slot = { instance = "configure", id = "org.aurora.control:handlers/control/serial/children" }
 plug = { instance = "tools", id = "org.aurora.tools:handlers/executor/configure" }
-priority = 0
+priority = 20
 
 [[connections]]
-slot = { instance = "collection", id = "org.aurora.core:lifecycle/prepare" }
-plug = { instance = "collection", id = "org.aurora.tools:handlers/collection/prepare" }
-priority = 0
-
-[[connections]]
-slot = { instance = "collection", id = "org.aurora.core:lifecycle/clean" }
-plug = { instance = "collection", id = "org.aurora.tools:handlers/collection/clean" }
-priority = 0
-
-[[connections]]
-slot = { instance = "chat", id = "org.aurora.core:lifecycle/prepare" }
-plug = { instance = "chat", id = "org.aurora.model:handlers/chat/prepare" }
-priority = 0
-
-[[connections]]
-slot = { instance = "chat", id = "org.aurora.core:lifecycle/clean" }
-plug = { instance = "chat", id = "org.aurora.model:handlers/chat/clean" }
-priority = 0
-
-[[connections]]
-slot = { instance = "model_call", id = "org.aurora.core:lifecycle/config" }
+slot = { instance = "configure", id = "org.aurora.control:handlers/control/serial/children" }
 plug = { instance = "model_call", id = "org.aurora.agent:handlers/model_call/configure" }
-priority = 0
+priority = 30
 
 [[connections]]
-slot = { instance = "defaults", id = "org.aurora.core:lifecycle/config" }
+slot = { instance = "configure", id = "org.aurora.control:handlers/control/serial/children" }
 plug = { instance = "defaults", id = "org.aurora.agent:handlers/react_defaults/configure" }
-priority = 0
+priority = 50
+
+# 按资源创建顺序准备实例。
+[[connections]]
+slot = { instance = "preparation", id = "org.aurora.core:lifecycle/prepare" }
+plug = { instance = "preparation", id = "org.aurora.control:handlers/control/serial/execute" }
 
 [[connections]]
-slot = { instance = "runtime", id = "org.aurora.core:lifecycle/prepare" }
+slot = { instance = "preparation", id = "org.aurora.control:handlers/control/serial/children" }
+plug = { instance = "chat", id = "org.aurora.model:handlers/chat/prepare" }
+priority = 20
+
+[[connections]]
+slot = { instance = "preparation", id = "org.aurora.control:handlers/control/serial/children" }
+plug = { instance = "collection", id = "org.aurora.tools:handlers/collection/prepare" }
+priority = 30
+
+[[connections]]
+slot = { instance = "preparation", id = "org.aurora.control:handlers/control/serial/children" }
 plug = { instance = "runtime", id = "org.aurora.bot:handlers/runtime/prepare" }
-priority = 0
+priority = 40
+
+# 开放运行入口。
+[[connections]]
+slot = { instance = "startup", id = "org.aurora.core:lifecycle/start" }
+plug = { instance = "startup", id = "org.aurora.control:handlers/control/serial/execute" }
 
 [[connections]]
-slot = { instance = "runtime", id = "org.aurora.core:lifecycle/start" }
+slot = { instance = "startup", id = "org.aurora.control:handlers/control/serial/children" }
 plug = { instance = "runtime", id = "org.aurora.bot:handlers/runtime/start" }
 priority = 0
 
+# 与 prepare 共用槽归属，准备失败时仅停止已进入的实例。
 [[connections]]
-slot = { instance = "runtime", id = "org.aurora.core:lifecycle/stop" }
-plug = { instance = "runtime", id = "org.aurora.bot:handlers/runtime/stop" }
-priority = 0
+slot = { instance = "preparation", id = "org.aurora.core:lifecycle/stop" }
+plug = { instance = "shutdown", id = "org.aurora.control:handlers/control/serial/execute" }
 
 [[connections]]
-slot = { instance = "runtime", id = "org.aurora.core:lifecycle/clean" }
+slot = { instance = "shutdown", id = "org.aurora.control:handlers/control/serial/children" }
+plug = { instance = "runtime", id = "org.aurora.bot:handlers/runtime/stop" }
+priority = 30
+
+# 与 config 共用槽归属，按资源借用的逆序清理。
+[[connections]]
+slot = { instance = "configure", id = "org.aurora.core:lifecycle/clean" }
+plug = { instance = "cleanup", id = "org.aurora.control:handlers/control/serial/execute" }
+
+[[connections]]
+slot = { instance = "cleanup", id = "org.aurora.control:handlers/control/serial/children" }
 plug = { instance = "runtime", id = "org.aurora.bot:handlers/runtime/clean" }
-priority = 0
+priority = 30
+
+[[connections]]
+slot = { instance = "cleanup", id = "org.aurora.control:handlers/control/serial/children" }
+plug = { instance = "collection", id = "org.aurora.tools:handlers/collection/clean" }
+priority = 40
+
+[[connections]]
+slot = { instance = "cleanup", id = "org.aurora.control:handlers/control/serial/children" }
+plug = { instance = "chat", id = "org.aurora.model:handlers/chat/clean" }
+priority = 50
 
 # ReAct 调用。main 的 infer 槽先调用模型，再解释响应。
 [[connections]]

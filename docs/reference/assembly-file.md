@@ -99,9 +99,9 @@ priority = 10
 从 `simple` 出发，对照 `default` 修改一份装配。需要安装 Bot 的 `mcp` 可选依赖。
 
 1. 在 `plugins` 里加入 `aurora_mcp` 和 `aurora_mcp.tools`。
-2. 复制 `mcp_clients` 与 `mcp_catalog` 两个实例。目录借用客户端，客户端依赖配置。
-3. 用 `default` 的 `chat` 和 `collection` 实例替换对应实例。保留它们对目录的依赖、工具筛选规则和客户端资源引用。
-4. 复制插头实例为 `mcp_clients` 或 `mcp_catalog` 的五条生命周期连接。已有的 `collection_connections` 保留一份。
+2. 复制 `mcp_clients` 与 `mcp_catalog` 两个实例。目录借用客户端，客户端通过配置阶段加载服务声明。
+3. 用 `default` 的 `chat` 和 `collection` 实例替换对应实例。保留工具筛选规则和客户端资源引用。
+4. 复制插头实例为 `mcp_clients` 或 `mcp_catalog` 的五条子连接，保留原优先级。检查[生命周期顺序](../architecture/assembly.md#生命周期)，`preparation` 应先调用客户端和目录，再创建模型与工具集合。`shutdown` 和 `cleanup` 最后调用客户端。已有的 `collection_connections` 保留一份。
 5. 在 `config/org.aurora.mcp/plugin.config.toml` 配置服务。可用 `assembly plan` 检查静态接线，实际工具在准备阶段产生。
 
 [工具桥回归夹具](../../tests/fixtures/mcp_tools_roundtrip.py)使用这个组合，独立验证工具发现和执行。整个过程无需启用世界来源、主动调度或 API。

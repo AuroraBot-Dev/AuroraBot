@@ -209,9 +209,19 @@ def _two_agents():
 
     base = read_assembly(Path(str(files("aurora_bot").joinpath("presets/simple.toml"))))
     document = {"schema_version": 2, "plugins": list(base.plugins)}
-    shared = ("configuration", "operations", "conversation", "chat", "collection")
+    shared = (
+        "configuration",
+        "operations",
+        "conversation",
+        "chat",
+        "collection",
+        "configure",
+        "preparation",
+        "startup",
+        "shutdown",
+        "cleanup",
+    )
     document["instances"] = {name: base.instances[name] for name in shared}
-    document["instances"]["collection"]["depends_on"] = ["alice_tools", "bob_tools", "chat"]
     document["connections"] = [edge for edge in base.connections if edge["plug"]["instance"] in shared]
     for owner in ("alice", "bob"):
         names = {name: f"{owner}_{name}" for name in base.instances if name not in shared}
@@ -232,7 +242,8 @@ def _two_agents():
             if edge["plug"]["instance"] in names:
                 link = deepcopy(edge)
                 for endpoint in ("slot", "plug"):
-                    link[endpoint]["instance"] = names[link[endpoint]["instance"]]
+                    original = link[endpoint]["instance"]
+                    link[endpoint]["instance"] = names.get(original, original)
                 document["connections"].append(link)
     return document
 

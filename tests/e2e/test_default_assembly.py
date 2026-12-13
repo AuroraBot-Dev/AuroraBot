@@ -27,6 +27,7 @@ from aurora_cli.commander import run_cli as execute_cli
 from aurora_cli.parsing import root_parser
 from aurora_config import plugin as configuration_plugin
 from aurora_control import ExecutionPlug, ExecutionRequest, component_entries
+from aurora_core._meta import CTX_CALL
 from aurora_core.discovery import Plugin
 from aurora_core.ids import Id
 from aurora_core.invocation import invoke_operation
@@ -274,6 +275,17 @@ def test_shutdown_cancels_inflight_tool_before_closing_resources(tmp_path):
     asyncio.run(scenario())
 
 
+def observe_children(ctx, parent):
+    calls = []
+
+    def observe(change):
+        if change.action == "delete" and change.previous["slot_instance"] == parent:
+            calls.append(dict(change.address.location)["instance_id"])
+
+    ctx.subscribe(observe, key=CTX_CALL)
+    return calls
+
+
 def test_partial_tool_creation_failure_closes_owned_resources(tmp_path):
     async def scenario():
         host = setup(tmp_path)
@@ -305,8 +317,10 @@ def test_partial_tool_creation_failure_closes_owned_resources(tmp_path):
             seed(host)
             host.bot_options["tools"].append({"tool": str(other_id), "instance_id": "broken", "config": {}})
 
+        stopped = observe_children(host.ctx, "shutdown")
         with pytest.raises(RuntimeError, match="创建失败"):
             await host.start(configure=configure)
+        assert stopped == []
         assert host.events == ["model.created", "tool.created", "tool.failed", "tool.closed", "model.closed"]
         assert host.clients[0].closed and host.state == "stopped"
 
@@ -317,12 +331,14 @@ def test_failed_model_close_can_retry_without_reclosing_tools(tmp_path):
     async def scenario():
         host = setup(tmp_path, behavior="close_failure")
         await host.start(configure=lambda: seed(host))
+        cleaned = observe_children(host.ctx, "cleanup")
         with pytest.raises(RuntimeError, match="模型关闭失败"):
             await host.stop()
         assert not host.clients[0].closed and host.bot.client is host.clients[0]
         assert host.bot_options and host.state == "failed"
         await host.stop()
         assert host.clients[0].closed and host.events.count("tool.closed") == 1 and host.state == "stopped"
+        assert cleaned == ["runtime", "collection", "chat", "chat"]
 
     asyncio.run(scenario())
 

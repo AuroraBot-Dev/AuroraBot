@@ -55,7 +55,6 @@ resources.operations = { instance = "operations", export = "operations" }
 [instances.main]
 plugin = "aurora_agent.react"
 component = "react"
-depends_on = ["configuration"]
 states.inbox = { key = "org.aurora.bot:state/agents", scope = "instance", location = { instance_id = "main", part = "inbox" } }
 states.progress = { key = "org.aurora.bot:state/agents", scope = "instance", location = { instance_id = "main", part = "progress" } }
 states.runtime = { key = "org.aurora.bot:state/run", scope = "instance", location = { instance_id = "main" } }
@@ -66,7 +65,6 @@ states.config = { key = "org.aurora.agent:state/react/config", scope = "instance
 [instances.tools]
 plugin = "aurora_tools"
 component = "executor"
-depends_on = ["configuration"]
 states.input = "tool_calls"
 states.output = "tool_results"
 states.current = { key = "org.aurora.bot:state/react_work", scope = "run", location = { instance_id = "main", part = "tool_current" } }
@@ -75,7 +73,6 @@ states.config = { key = "org.aurora.tools:state/executor/config", scope = "insta
 [instances.collection]
 plugin = "aurora_tools"
 component = "collection"
-depends_on = ["tools", "mcp_catalog", "chat"]
 options.owner = "main"
 options.instance_pattern = "{collection}/{name}"
 options.tools = []
@@ -87,7 +84,6 @@ resources.tools.clients = { instance = "mcp_clients", export = "clients" }
 [instances.chat]
 plugin = "aurora_model"
 component = "chat"
-depends_on = ["configuration", "mcp_catalog"]
 options.profile = "primary"
 states.profiles = { key = "org.aurora.model:state/config", scope = "instance" }
 resources.catalog = { instance = "collection", export = "catalog" }
@@ -95,7 +91,6 @@ resources.catalog = { instance = "collection", export = "catalog" }
 [instances.model_call]
 plugin = "aurora_agent.model"
 component = "model_call"
-depends_on = ["chat"]
 states.input = "model_input"
 states.output = "model_output"
 states.config = { key = "org.aurora.agent:state/model_call/config", scope = "instance" }
@@ -104,7 +99,6 @@ resources.chat = { instance = "chat", export = "model" }
 [instances.defaults]
 plugin = "aurora_agent.react_defaults"
 component = "defaults"
-depends_on = ["main", "tools"]
 states.context = "messages"
 states.batch = "batch"
 states.decision = "decision"
@@ -120,7 +114,6 @@ resources.context_view = { instance = "view", export = "view" }
 [instances.runtime]
 plugin = "aurora_bot.runtime"
 component = "runtime"
-depends_on = ["defaults", "model_call", "collection"]
 options.owner = "main"
 states.context = "messages"
 states.model_output = "model_output"
@@ -133,19 +126,16 @@ resources.operations = { instance = "operations", export = "operations" }
 [instances.mcp_clients]
 plugin = "aurora_mcp"
 component = "clients"
-depends_on = ["configuration"]
 
 [instances.mcp_catalog]
 plugin = "aurora_mcp.tools"
 component = "catalog"
-depends_on = ["mcp_clients"]
 resources.clients = { instance = "mcp_clients", export = "clients" }
 
 # 事件归档、来源与主动调度
 [instances.records]
 plugin = "aurora_world.records"
 component = "records"
-depends_on = ["configuration"]
 
 [instances.source_resources]
 plugin = "aurora_mcp.world"
@@ -155,36 +145,139 @@ resources.clients = { instance = "mcp_clients", export = "clients" }
 [instances.sources]
 plugin = "aurora_world.sources"
 component = "sources"
-depends_on = ["records", "runtime", "mcp_clients", "cadence"]
 resources.records = { instance = "records", export = "records" }
 
 [instances.world_configuration]
 plugin = "aurora_world.configuration"
 component = "configuration"
-depends_on = ["configuration"]
 resources.sources = { instance = "sources", export = "sources" }
 resources.source_resources."org.aurora.mcp:sources/resources" = { instance = "source_resources", export = "resources" }
 
 [instances.view]
 plugin = "aurora_bot.world_view"
 component = "view"
-depends_on = ["records"]
 states.config = { key = "org.aurora.bot:state/world_view/config", scope = "instance" }
 resources.records = { instance = "records", export = "records" }
 
 [instances.cadence]
 plugin = "aurora_bot.cadence"
 component = "cadence"
-depends_on = ["runtime", "records"]
 options.owner = "main"
 resources.runtime = { instance = "runtime", export = "runtime" }
 resources.records = { instance = "records", export = "records" }
 
-# 先开放运行入口和记录服务，再订阅节律，最后启动世界来源。
+# 五个阶段各有一个串行入口。子调用按 priority 从小到大执行。
+[instances.configure]
+plugin = "aurora_control"
+component = "serial"
+
+[instances.preparation]
+plugin = "aurora_control"
+component = "serial"
+
 [instances.startup]
 plugin = "aurora_control"
 component = "serial"
 
+[instances.shutdown]
+plugin = "aurora_control"
+component = "serial"
+
+[instances.cleanup]
+plugin = "aurora_control"
+component = "serial"
+
+# 加载配置后注入各实例。
+[[connections]]
+slot = { instance = "configure", id = "org.aurora.core:lifecycle/config" }
+plug = { instance = "configure", id = "org.aurora.control:handlers/control/serial/execute" }
+
+[[connections]]
+slot = { instance = "configure", id = "org.aurora.control:handlers/control/serial/children" }
+plug = { instance = "configuration", id = "org.aurora.config:handlers/load" }
+priority = 0
+
+[[connections]]
+slot = { instance = "configure", id = "org.aurora.control:handlers/control/serial/children" }
+plug = { instance = "main", id = "org.aurora.agent:handlers/react/configure" }
+priority = 10
+
+[[connections]]
+slot = { instance = "configure", id = "org.aurora.control:handlers/control/serial/children" }
+plug = { instance = "tools", id = "org.aurora.tools:handlers/executor/configure" }
+priority = 20
+
+[[connections]]
+slot = { instance = "configure", id = "org.aurora.control:handlers/control/serial/children" }
+plug = { instance = "defaults", id = "org.aurora.agent:handlers/react_defaults/configure" }
+priority = 30
+
+[[connections]]
+slot = { instance = "configure", id = "org.aurora.control:handlers/control/serial/children" }
+plug = { instance = "mcp_clients", id = "org.aurora.mcp:handlers/configure" }
+priority = 40
+
+[[connections]]
+slot = { instance = "configure", id = "org.aurora.control:handlers/control/serial/children" }
+plug = { instance = "model_call", id = "org.aurora.agent:handlers/model_call/configure" }
+priority = 50
+
+[[connections]]
+slot = { instance = "configure", id = "org.aurora.control:handlers/control/serial/children" }
+plug = { instance = "world_configuration", id = "org.aurora.world:handlers/sources/configure" }
+priority = 60
+
+# 按资源创建顺序准备实例。
+[[connections]]
+slot = { instance = "preparation", id = "org.aurora.core:lifecycle/prepare" }
+plug = { instance = "preparation", id = "org.aurora.control:handlers/control/serial/execute" }
+
+[[connections]]
+slot = { instance = "preparation", id = "org.aurora.control:handlers/control/serial/children" }
+plug = { instance = "mcp_clients", id = "org.aurora.mcp:handlers/prepare" }
+priority = 0
+
+[[connections]]
+slot = { instance = "preparation", id = "org.aurora.control:handlers/control/serial/children" }
+plug = { instance = "mcp_catalog", id = "org.aurora.mcp:handlers/tools/prepare" }
+priority = 10
+
+[[connections]]
+slot = { instance = "preparation", id = "org.aurora.control:handlers/control/serial/children" }
+plug = { instance = "chat", id = "org.aurora.model:handlers/chat/prepare" }
+priority = 20
+
+[[connections]]
+slot = { instance = "preparation", id = "org.aurora.control:handlers/control/serial/children" }
+plug = { instance = "collection", id = "org.aurora.tools:handlers/collection/prepare" }
+priority = 30
+
+[[connections]]
+slot = { instance = "preparation", id = "org.aurora.control:handlers/control/serial/children" }
+plug = { instance = "runtime", id = "org.aurora.bot:handlers/runtime/prepare" }
+priority = 40
+
+[[connections]]
+slot = { instance = "preparation", id = "org.aurora.control:handlers/control/serial/children" }
+plug = { instance = "records", id = "org.aurora.world:handlers/records/prepare" }
+priority = 50
+
+[[connections]]
+slot = { instance = "preparation", id = "org.aurora.control:handlers/control/serial/children" }
+plug = { instance = "view", id = "org.aurora.bot:handlers/world_view/prepare" }
+priority = 60
+
+[[connections]]
+slot = { instance = "preparation", id = "org.aurora.control:handlers/control/serial/children" }
+plug = { instance = "cadence", id = "org.aurora.bot:handlers/cadence/prepare" }
+priority = 70
+
+[[connections]]
+slot = { instance = "preparation", id = "org.aurora.control:handlers/control/serial/children" }
+plug = { instance = "sources", id = "org.aurora.world:handlers/sources/prepare" }
+priority = 80
+
+# 开放运行入口。
 [[connections]]
 slot = { instance = "startup", id = "org.aurora.core:lifecycle/start" }
 plug = { instance = "startup", id = "org.aurora.control:handlers/control/serial/execute" }
@@ -209,66 +302,75 @@ slot = { instance = "startup", id = "org.aurora.control:handlers/control/serial/
 plug = { instance = "sources", id = "org.aurora.world:handlers/sources/start" }
 priority = 30
 
-# 其余阶段由宿主按实例依赖推进，停止和清理顺序与启动相反。
+# 与 prepare 共用槽归属，准备失败时仅停止已进入的实例。
 [[connections]]
-slot = { instance = "configuration", id = "org.aurora.core:lifecycle/config" }
-plug = { instance = "configuration", id = "org.aurora.config:handlers/load" }
+slot = { instance = "preparation", id = "org.aurora.core:lifecycle/stop" }
+plug = { instance = "shutdown", id = "org.aurora.control:handlers/control/serial/execute" }
+
+[[connections]]
+slot = { instance = "shutdown", id = "org.aurora.control:handlers/control/serial/children" }
+plug = { instance = "sources", id = "org.aurora.world:handlers/sources/stop" }
 priority = 0
 
 [[connections]]
-slot = { instance = "main", id = "org.aurora.core:lifecycle/config" }
-plug = { instance = "main", id = "org.aurora.agent:handlers/react/configure" }
-priority = 0
+slot = { instance = "shutdown", id = "org.aurora.control:handlers/control/serial/children" }
+plug = { instance = "cadence", id = "org.aurora.bot:handlers/cadence/stop" }
+priority = 10
 
 [[connections]]
-slot = { instance = "tools", id = "org.aurora.core:lifecycle/config" }
-plug = { instance = "tools", id = "org.aurora.tools:handlers/executor/configure" }
-priority = 0
+slot = { instance = "shutdown", id = "org.aurora.control:handlers/control/serial/children" }
+plug = { instance = "records", id = "org.aurora.world:handlers/records/stop" }
+priority = 20
 
 [[connections]]
-slot = { instance = "collection", id = "org.aurora.core:lifecycle/prepare" }
-plug = { instance = "collection", id = "org.aurora.tools:handlers/collection/prepare" }
-priority = 0
-
-[[connections]]
-slot = { instance = "collection", id = "org.aurora.core:lifecycle/clean" }
-plug = { instance = "collection", id = "org.aurora.tools:handlers/collection/clean" }
-priority = 0
-
-[[connections]]
-slot = { instance = "chat", id = "org.aurora.core:lifecycle/prepare" }
-plug = { instance = "chat", id = "org.aurora.model:handlers/chat/prepare" }
-priority = 0
-
-[[connections]]
-slot = { instance = "chat", id = "org.aurora.core:lifecycle/clean" }
-plug = { instance = "chat", id = "org.aurora.model:handlers/chat/clean" }
-priority = 0
-
-[[connections]]
-slot = { instance = "model_call", id = "org.aurora.core:lifecycle/config" }
-plug = { instance = "model_call", id = "org.aurora.agent:handlers/model_call/configure" }
-priority = 0
-
-[[connections]]
-slot = { instance = "defaults", id = "org.aurora.core:lifecycle/config" }
-plug = { instance = "defaults", id = "org.aurora.agent:handlers/react_defaults/configure" }
-priority = 0
-
-[[connections]]
-slot = { instance = "runtime", id = "org.aurora.core:lifecycle/prepare" }
-plug = { instance = "runtime", id = "org.aurora.bot:handlers/runtime/prepare" }
-priority = 0
-
-[[connections]]
-slot = { instance = "runtime", id = "org.aurora.core:lifecycle/stop" }
+slot = { instance = "shutdown", id = "org.aurora.control:handlers/control/serial/children" }
 plug = { instance = "runtime", id = "org.aurora.bot:handlers/runtime/stop" }
+priority = 30
+
+[[connections]]
+slot = { instance = "shutdown", id = "org.aurora.control:handlers/control/serial/children" }
+plug = { instance = "mcp_clients", id = "org.aurora.mcp:handlers/stop" }
+priority = 40
+
+# 与 config 共用槽归属，按资源借用的逆序清理。
+[[connections]]
+slot = { instance = "configure", id = "org.aurora.core:lifecycle/clean" }
+plug = { instance = "cleanup", id = "org.aurora.control:handlers/control/serial/execute" }
+
+[[connections]]
+slot = { instance = "cleanup", id = "org.aurora.control:handlers/control/serial/children" }
+plug = { instance = "sources", id = "org.aurora.world:handlers/sources/clean" }
 priority = 0
 
 [[connections]]
-slot = { instance = "runtime", id = "org.aurora.core:lifecycle/clean" }
+slot = { instance = "cleanup", id = "org.aurora.control:handlers/control/serial/children" }
+plug = { instance = "cadence", id = "org.aurora.bot:handlers/cadence/clean" }
+priority = 10
+
+[[connections]]
+slot = { instance = "cleanup", id = "org.aurora.control:handlers/control/serial/children" }
+plug = { instance = "records", id = "org.aurora.world:handlers/records/clean" }
+priority = 20
+
+[[connections]]
+slot = { instance = "cleanup", id = "org.aurora.control:handlers/control/serial/children" }
 plug = { instance = "runtime", id = "org.aurora.bot:handlers/runtime/clean" }
-priority = 0
+priority = 30
+
+[[connections]]
+slot = { instance = "cleanup", id = "org.aurora.control:handlers/control/serial/children" }
+plug = { instance = "collection", id = "org.aurora.tools:handlers/collection/clean" }
+priority = 40
+
+[[connections]]
+slot = { instance = "cleanup", id = "org.aurora.control:handlers/control/serial/children" }
+plug = { instance = "chat", id = "org.aurora.model:handlers/chat/clean" }
+priority = 50
+
+[[connections]]
+slot = { instance = "cleanup", id = "org.aurora.control:handlers/control/serial/children" }
+plug = { instance = "mcp_clients", id = "org.aurora.mcp:handlers/clean" }
+priority = 60
 
 # ReAct 调用。main 的 infer 槽先调用模型，再解释响应。
 [[connections]]
@@ -295,84 +397,6 @@ priority = 0
 slot = { instance = "main", id = "org.aurora.agent:react/observe" }
 plug = { instance = "defaults", id = "org.aurora.agent:handlers/react/record_observation/execute" }
 priority = 10
-
-# MCP 生命周期
-[[connections]]
-slot = { instance = "mcp_clients", id = "org.aurora.core:lifecycle/config" }
-plug = { instance = "mcp_clients", id = "org.aurora.mcp:handlers/configure" }
-priority = 0
-
-[[connections]]
-slot = { instance = "mcp_clients", id = "org.aurora.core:lifecycle/prepare" }
-plug = { instance = "mcp_clients", id = "org.aurora.mcp:handlers/prepare" }
-priority = 0
-
-[[connections]]
-slot = { instance = "mcp_clients", id = "org.aurora.core:lifecycle/stop" }
-plug = { instance = "mcp_clients", id = "org.aurora.mcp:handlers/stop" }
-priority = 0
-
-[[connections]]
-slot = { instance = "mcp_clients", id = "org.aurora.core:lifecycle/clean" }
-plug = { instance = "mcp_clients", id = "org.aurora.mcp:handlers/clean" }
-priority = 0
-
-[[connections]]
-slot = { instance = "mcp_catalog", id = "org.aurora.core:lifecycle/prepare" }
-plug = { instance = "mcp_catalog", id = "org.aurora.mcp:handlers/tools/prepare" }
-priority = 0
-
-# 世界来源、视图与调度的生命周期
-[[connections]]
-slot = { instance = "records", id = "org.aurora.core:lifecycle/prepare" }
-plug = { instance = "records", id = "org.aurora.world:handlers/records/prepare" }
-priority = 0
-
-[[connections]]
-slot = { instance = "records", id = "org.aurora.core:lifecycle/stop" }
-plug = { instance = "records", id = "org.aurora.world:handlers/records/stop" }
-priority = 0
-
-[[connections]]
-slot = { instance = "records", id = "org.aurora.core:lifecycle/clean" }
-plug = { instance = "records", id = "org.aurora.world:handlers/records/clean" }
-priority = 0
-
-[[connections]]
-slot = { instance = "sources", id = "org.aurora.core:lifecycle/prepare" }
-plug = { instance = "sources", id = "org.aurora.world:handlers/sources/prepare" }
-priority = 0
-
-[[connections]]
-slot = { instance = "sources", id = "org.aurora.core:lifecycle/stop" }
-plug = { instance = "sources", id = "org.aurora.world:handlers/sources/stop" }
-priority = 0
-
-[[connections]]
-slot = { instance = "sources", id = "org.aurora.core:lifecycle/clean" }
-plug = { instance = "sources", id = "org.aurora.world:handlers/sources/clean" }
-priority = 0
-
-[[connections]]
-slot = { instance = "world_configuration", id = "org.aurora.core:lifecycle/config" }
-plug = { instance = "world_configuration", id = "org.aurora.world:handlers/sources/configure" }
-priority = 0
-
-[[connections]]
-slot = { instance = "view", id = "org.aurora.core:lifecycle/prepare" }
-plug = { instance = "view", id = "org.aurora.bot:handlers/world_view/prepare" }
-
-[[connections]]
-slot = { instance = "cadence", id = "org.aurora.core:lifecycle/prepare" }
-plug = { instance = "cadence", id = "org.aurora.bot:handlers/cadence/prepare" }
-
-[[connections]]
-slot = { instance = "cadence", id = "org.aurora.core:lifecycle/stop" }
-plug = { instance = "cadence", id = "org.aurora.bot:handlers/cadence/stop" }
-
-[[connections]]
-slot = { instance = "cadence", id = "org.aurora.core:lifecycle/clean" }
-plug = { instance = "cadence", id = "org.aurora.bot:handlers/cadence/clean" }
 
 # 工具集合在准备阶段展开，每个成员接入执行器的 children 槽。
 [[collection_connections]]

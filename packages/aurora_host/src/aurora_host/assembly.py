@@ -13,6 +13,7 @@ from aurora_config.schema import ConfigSchema
 from aurora_config.templates import read_toml
 from aurora_control import ExecutionPlug, ExecutionRequest, ExecutionSlot, InstanceStateBinding, StateBinding
 from aurora_control.calls import CallHandler
+from aurora_control.components import Serial, SerialProgress
 from aurora_core.components import ComponentInstance, InstanceExport
 from aurora_core.ctx import Context, StateAddress
 from aurora_core.discovery import Plugin
@@ -189,9 +190,9 @@ class AssemblyPlan:
             instances[name].bind(resources)
 
         hooks: HookConnections = services["hooks"]
-        lifecycle_id = f"lifecycle-{uuid4().hex}"
+        lifecycle = _LifecycleCalls(hooks)
         for connection in self.connections:
-            connections.append(_connect(instances, hooks, services["ctx"], lifecycle_id, connection))
+            connections.append(_connect(instances, hooks, services["ctx"], lifecycle, connection))
 
         bindings = {
             name: {key: spec[key] for key in ("plugin", "component", "states", "resources")}
@@ -226,11 +227,41 @@ def _resolve_resources(
     return resources
 
 
+class _LifecycleCalls:
+    """按生命周期槽的归属实例配对配置与清理、准备与停止。"""
+
+    def __init__(self, hooks: HookConnections) -> None:
+        self.hooks = hooks
+        self.run_id = f"lifecycle-{uuid4().hex}"
+        self.partial: dict[tuple[str, Id], set[str]] = {}
+
+    async def activate(
+        self, link: HookConnection, port: ExecutionPlug, instance: object, resume: SerialProgress | None
+    ) -> None:
+        request = ExecutionRequest(self.run_id)
+        if not isinstance(instance, Serial) or link.slot == START:
+            await port(request, source=link)
+            return
+        progress = resume or SerialProgress()
+        progress.selected = self.partial.get((link.slot_instance, link.slot))
+        with instance.track(request, progress):
+            try:
+                await port(request, source=link)
+            except BaseException:
+                if link.slot in (CONFIG, PREPARE):
+                    rollback = CLEAN if link.slot == CONFIG else STOP
+                    owner = link.slot_instance
+                    # 多入口没有唯一对应关系，保留各入口自己的收尾规则。
+                    if len(self.hooks.for_slot(link.slot, owner)) == len(self.hooks.for_slot(rollback, owner)) == 1:
+                        self.partial[owner, rollback] = progress.attempted
+                raise
+
+
 def _connect(
     instances: Mapping[str, ComponentInstance],
     hooks: HookConnections,
     ctx: Context,
-    lifecycle_id: str,
+    calls: _LifecycleCalls,
     connection: Mapping[str, Any],
 ) -> HookConnection:
     plug_ref, slot_ref = connection["plug"], connection["slot"]
@@ -254,8 +285,11 @@ def _connect(
         if isinstance(slot, ExecutionSlot):
             return slot.connect(port, priority=priority).connection
 
+        instance = instances[plug_ref["instance"]].instance
+        resume = SerialProgress() if slot_id in (STOP, CLEAN) else None
+
         async def activate() -> None:
-            await port(ExecutionRequest(lifecycle_id), source=link)
+            await calls.activate(link, port, instance, resume)
 
         target = activate
     link = hooks.connect(
