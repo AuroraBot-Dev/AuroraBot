@@ -52,6 +52,9 @@ class EventArchive:
         self.records, self.max_chars = records, max_chars
         self.ctx, self.states = ctx, {} if states is None else states
 
+    def bind(self, *, records: WorldRecords) -> None:
+        self.records = records
+
     def read(self, arguments: dict) -> dict:
         if "config" in self.states:
             self.max_chars = self.ctx.get(self.states["config"].key, location=dict(self.states["config"].location))[

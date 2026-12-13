@@ -52,6 +52,26 @@ output = "写入文本、工具调用、结束原因和执行状态"
 
 生成器保留版本 2 目录中的角色名称列表，另外把表中的说明放入同一组件的 `role_descriptions`，例如 `role_descriptions.inputs.chat`。该字段由生成器产生。运行时代码只接收原有的角色名称，说明不参与绑定或准入。编写第三方目录消费者时应允许说明缺省。用本工作区的 `aurora-meta` 重新生成和构建，刷新安装后可用 `aurora plugin show aurora_agent.model` 查看结果。
 
+## 绑定实例方法和资源
+
+普通方法插头可以用 `ComponentFactory.from_methods`。例如 [world 来源组件](../../packages/aurora_world/src/aurora_world/sources.py)只列出一次生命周期方法。
+
+```python
+from aurora_core.components import ComponentFactory, bind_by_name
+
+factory = ComponentFactory.from_methods(
+    WorldSources,
+    plugs=(WorldSources.prepare, WorldSources.start, WorldSources.stop, WorldSources.clean),
+    resources=lambda instance: {"sources": instance},
+    stop_accepting=WorldSources.stop_accepting,
+    bind=bind_by_name,
+)
+```
+
+插件登记时从显式列出的 `@plug` 方法读取 ID。实例创建后，工厂按方法名取得绑定方法，调用 `resources` 导出资源引用。`stop_accepting` 也使用同名实例方法。组件的资源角色与 `bind` 的关键字参数一致时，可以用 `bind_by_name`。绑定发生在所有实例创建之后。
+
+如果方法使用别名、需要构造执行插头或导出插槽，直接用 `ComponentFactory` 和 `InstanceExport` 指定导出内容，见 [ReAct 组件](../../packages/aurora_agent/src/aurora_agent/react.py)。动态集合成员仍在准备阶段发布。两种工厂都由装配文件指定连接目标。
+
 ## 绑定配置与状态
 
 清单分别声明配置 ID 和状态 ID。Python 端用 `ConfigSpec.targets(配置 ID)` 一次提供两项实现。文件加载与直接写入 ctx 共用同一份 schema，配置状态不进入业务快照。

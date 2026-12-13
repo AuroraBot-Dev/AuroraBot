@@ -1,9 +1,9 @@
 """在 config 阶段收集声明、校验全部配置并原子注入 ctx。"""
 
 from aurora_core import plug
-from aurora_core.components import InstanceExport
+from aurora_core.components import ComponentFactory
 from aurora_core.ctx import Context, StateAddress
-from aurora_core.discovery import ComponentFactory, Plugin
+from aurora_core.discovery import Plugin
 from aurora_core.registry import DefinitionRegistry
 from aurora_core.storage import StorageService
 
@@ -41,12 +41,11 @@ def plugin() -> Plugin:
     return configuration_plugin(
         targets={CONFIGS: ConfigReceiver(), CONFIGURATION: ConfigurationEndpoint()},
         components={
-            "configuration": ComponentFactory(
-                create=ConfigurationService,
-                export=lambda service: InstanceExport(
-                    plugs={LOAD: service.configure}, resources={"configuration": service}, stop_accepting=service.close
-                ),
+            "configuration": ComponentFactory.from_methods(
+                ConfigurationService,
                 plugs=(ConfigurationService.configure,),
+                resources=lambda service: {"configuration": service},
+                stop_accepting=ConfigurationService.close,
             ),
         },
     )

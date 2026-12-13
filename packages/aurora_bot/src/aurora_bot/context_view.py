@@ -7,7 +7,7 @@ from typing import TypedDict, cast
 from aurora_config import ConfigSchema, ConfigSpec, ConfigTemplate
 from aurora_control import ExecutionRequest
 from aurora_core import plug
-from aurora_core.components import ComponentFactory, InstanceExport
+from aurora_core.components import ComponentFactory, InstanceExport, bind_by_name
 from aurora_core.json_data import encode_json
 from aurora_tools.execution import ToolSpec
 from aurora_world import ENVIRONMENT, RECORDS, WorldRecords
@@ -209,16 +209,16 @@ def plugin():
             **config.targets(CONFIGURATION),
         },
         components={
-            "view": ComponentFactory(
+            "view": ComponentFactory.from_methods(
                 ContextViewResource,
-                lambda instance: InstanceExport(plugs={PREPARE: instance.prepare}, resources={"view": instance}),
                 plugs=(ContextViewResource.prepare,),
-                bind=lambda instance, resources: instance.bind(**resources),
+                resources=lambda instance: {"view": instance},
+                bind=bind_by_name,
             ),
             "archive": ComponentFactory(
                 lambda ctx, states: EventArchive(None, ctx=ctx, states=states),
                 lambda instance: InstanceExport(resources={"archive": instance}),
-                bind=lambda instance, resources: setattr(instance, "records", resources["records"]),
+                bind=bind_by_name,
             ),
         },
     )

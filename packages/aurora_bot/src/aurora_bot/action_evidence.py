@@ -10,7 +10,7 @@ from typing import cast
 from aurora_config import ConfigSchema, ConfigSpec, ConfigTemplate
 from aurora_control import ExecutionPlug, ExecutionRequest
 from aurora_core import plug
-from aurora_core.components import ComponentFactory, InstanceExport
+from aurora_core.components import ComponentFactory
 from aurora_core.json_data import decode_json, encode_json
 from aurora_core.storage import StorageService
 from aurora_tools.contract import ToolBatchRequest, ToolCall, ToolResult
@@ -328,13 +328,10 @@ def plugin():
             **config.targets(CONFIGURATION),
         },
         components={
-            "actions": ComponentFactory(
+            "actions": ComponentFactory.from_methods(
                 lambda ctx, storage, states, options: ActionEvidence(storage, options["owner"], ctx=ctx, states=states),
-                lambda instance: InstanceExport(
-                    plugs={PREPARE: instance.prepare, CLEAN: instance.close},
-                    resources={"evidence": instance, "observation": instance.observe},
-                ),
                 plugs=(ActionEvidence.prepare, ActionEvidence.close),
+                resources=lambda instance: {"evidence": instance, "observation": instance.observe},
             )
         },
     )

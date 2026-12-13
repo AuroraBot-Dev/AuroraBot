@@ -7,7 +7,7 @@ from aurora_agent.react_defaults import ReActContext
 from aurora_agent.runtime import AgentRuntime
 from aurora_control import ExecutionRequest
 from aurora_core import plug
-from aurora_core.components import ComponentFactory, InstanceExport
+from aurora_core.components import ComponentFactory, InstanceExport, bind_by_name
 from aurora_core.ctx import StateKey
 from aurora_core.json_data import encode_json
 
@@ -156,20 +156,12 @@ def plugin():
                 lambda registry: registry.get(RUN_CONTROL).target,
                 lambda instance: InstanceExport(resources={"operations": instance}),
             ),
-            "runtime": ComponentFactory(
+            "runtime": ComponentFactory.from_methods(
                 RuntimeOwner,
-                lambda instance: InstanceExport(
-                    plugs={
-                        PREPARE: instance.prepare,
-                        START: instance.start,
-                        STOP: instance.stop,
-                        CLEAN: instance.clean,
-                    },
-                    resources={"runtime": instance.runtime, "owner": instance},
-                    stop_accepting=instance.stop_accepting,
-                ),
                 plugs=(RuntimeOwner.prepare, RuntimeOwner.start, RuntimeOwner.stop, RuntimeOwner.clean),
-                bind=lambda instance, resources: instance.bind(**resources),
+                resources=lambda instance: {"runtime": instance.runtime, "owner": instance},
+                stop_accepting=RuntimeOwner.stop_accepting,
+                bind=bind_by_name,
             ),
         },
     )

@@ -11,7 +11,7 @@ from typing import Protocol, cast
 
 from aurora_core import plug
 from aurora_core.bootstrap import Receiver
-from aurora_core.components import ComponentFactory, InstanceExport
+from aurora_core.components import ComponentFactory, bind_by_name
 from aurora_core.ctx import Context, StateChange, StateKey
 from aurora_core.ids import Id
 from aurora_core.json_data import encode_json
@@ -358,20 +358,12 @@ def plugin():
     return sources_plugin(
         targets={SOURCE_STATUS: StateKey(validate_source_status, persistent=False), SOURCES: SourceReceiver()},
         components={
-            "sources": ComponentFactory(
+            "sources": ComponentFactory.from_methods(
                 WorldSources,
-                lambda instance: InstanceExport(
-                    plugs={
-                        SOURCES_PREPARE: instance.prepare,
-                        SOURCES_START: instance.start,
-                        SOURCES_STOP: instance.stop,
-                        SOURCES_CLEAN: instance.clean,
-                    },
-                    resources={"sources": instance},
-                    stop_accepting=instance.stop_accepting,
-                ),
                 plugs=(WorldSources.prepare, WorldSources.start, WorldSources.stop, WorldSources.clean),
-                bind=lambda instance, resources: instance.bind(**resources),
+                resources=lambda instance: {"sources": instance},
+                stop_accepting=WorldSources.stop_accepting,
+                bind=bind_by_name,
             )
         },
     )

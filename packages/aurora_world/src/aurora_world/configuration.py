@@ -7,7 +7,7 @@ from typing import cast
 
 from aurora_config import ConfigSchema, ConfigSpec, ConfigTemplate
 from aurora_core import Id, plug
-from aurora_core.components import ComponentFactory, InstanceExport
+from aurora_core.components import ComponentFactory, bind_by_name
 from aurora_core.ctx import Context
 from aurora_core.discovery import Plugin
 
@@ -64,11 +64,10 @@ def plugin() -> Plugin:
     return configuration_plugin(
         targets=config.targets(CONFIGURATION),
         components={
-            "configuration": ComponentFactory(
+            "configuration": ComponentFactory.from_methods(
                 _SourceConfiguration,
-                lambda instance: InstanceExport(plugs={CONFIGURE: instance.configure}),
                 plugs=(_SourceConfiguration.configure,),
-                bind=lambda instance, resources: instance.bind(**resources),
+                bind=bind_by_name,
             )
         },
     )

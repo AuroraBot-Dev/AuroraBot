@@ -47,6 +47,9 @@ class ConversationEndpoint:
         self._receipts: dict[tuple[str, str], Receipt] = {}
         self.http = describe_conversation()["http"]
 
+    def bind(self, *, operations: RunOperations) -> None:
+        self.operations = operations
+
     async def handle(self, action: str, data: object) -> tuple[int, dict]:
         """校验产品信封并映射公开错误；成功返回接纳或查询结果。"""
         try:
@@ -129,7 +132,7 @@ class ConversationEndpoint:
 
 
 def plugin():
-    from aurora_core.components import ComponentFactory, InstanceExport
+    from aurora_core.components import ComponentFactory, InstanceExport, bind_by_name
 
     endpoint = ConversationEndpoint()
     return conversation_plugin(
@@ -138,7 +141,7 @@ def plugin():
             "endpoint": ComponentFactory(
                 lambda registry: registry.get(CONVERSATION).target,
                 lambda instance: InstanceExport(resources={"endpoint": instance}),
-                bind=lambda instance, resources: setattr(instance, "operations", resources["operations"]),
+                bind=bind_by_name,
             ),
         },
     )

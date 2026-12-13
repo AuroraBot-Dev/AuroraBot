@@ -5,7 +5,7 @@ from typing import NotRequired, TypedDict, cast
 
 from aurora_control import ExecutionPlug, ExecutionRequest
 from aurora_core import plug
-from aurora_core.components import ComponentFactory, InstanceExport
+from aurora_core.components import ComponentFactory, InstanceExport, bind_by_name
 from aurora_core.ctx import Context
 from aurora_core.discovery import Plugin
 from aurora_core.json_data import encode_json
@@ -283,7 +283,7 @@ def plugin() -> Plugin:
                     ReActDefaults.record_observation,
                     ReActDefaults.configure,
                 ),
-                bind=lambda instance, resources: instance.bind(**resources),
+                bind=bind_by_name,
             ),
         },
     )

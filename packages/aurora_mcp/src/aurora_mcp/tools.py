@@ -4,7 +4,7 @@ import asyncio
 
 from aurora_control import ExecutionPlug, StateBinding
 from aurora_core import Id, plug
-from aurora_core.components import ComponentFactory, InstanceExport
+from aurora_core.components import ComponentFactory, bind_by_name
 from aurora_core.ctx import Context
 from aurora_core.discovery import Plugin
 from aurora_core.json_data import JsonValue
@@ -121,13 +121,11 @@ def plugin() -> Plugin:
     return tools_plugin(
         targets={COMPONENT: MCPTool, EXECUTE: MCPTool.execute},
         components={
-            "catalog": ComponentFactory(
+            "catalog": ComponentFactory.from_methods(
                 MCPTools,
-                lambda instance: InstanceExport(
-                    plugs={CATALOG_PREPARE: instance.prepare}, resources={"catalog": instance}
-                ),
                 plugs=(MCPTools.prepare,),
-                bind=lambda instance, resources: instance.bind(**resources),
+                resources=lambda instance: {"catalog": instance},
+                bind=bind_by_name,
             ),
         },
     )

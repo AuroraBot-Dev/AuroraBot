@@ -18,7 +18,7 @@ from aurora_control import (
     execution_slot_entry,
 )
 from aurora_core import plug as declare_plug
-from aurora_core.components import ComponentFactory, InstanceExport
+from aurora_core.components import ComponentFactory, InstanceExport, bind_by_name
 from aurora_core.ctx import Context
 from aurora_core.discovery import Plugin
 from aurora_core.hooks import HookConnections
@@ -34,8 +34,6 @@ from .plugins.tools._meta import (
     AFTER_CALL,
     BEFORE_CALL,
     CHILDREN,
-    CLEAN,
-    COLLECT,
     CONFIGURE,
     EXECUTE,
     EXECUTOR,
@@ -450,15 +448,13 @@ def plugin() -> Plugin:
                     resources={"executor": instance},
                 ),
                 plugs=(ToolExecutor.execute, ToolExecutor.configure),
-                bind=lambda instance, resources: instance.bind(**resources),
+                bind=bind_by_name,
             ),
-            "collection": ComponentFactory(
+            "collection": ComponentFactory.from_methods(
                 ToolCollection,
-                lambda instance: InstanceExport(
-                    plugs={COLLECT: instance.prepare, CLEAN: instance.clean}, resources={"catalog": instance}
-                ),
                 plugs=(ToolCollection.prepare, ToolCollection.clean),
-                bind=lambda instance, resources: instance.bind(**resources),
+                resources=lambda instance: {"catalog": instance},
+                bind=bind_by_name,
             ),
         },
     )

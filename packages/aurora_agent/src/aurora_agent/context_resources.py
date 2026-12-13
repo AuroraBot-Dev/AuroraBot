@@ -1,7 +1,7 @@
 """默认阶段的可选预算和压缩资源；模型与归档服务由装配借入。"""
 
 from aurora_core import plug
-from aurora_core.components import ComponentFactory, InstanceExport
+from aurora_core.components import ComponentFactory, bind_by_name
 
 from .compaction import HistoryCompactor
 from .input_budget import ModelInputBudget
@@ -51,19 +51,15 @@ class CompactionResource(HistoryCompactor):
 
 def factories():
     return {
-        "input_budget": ComponentFactory(
+        "input_budget": ComponentFactory.from_methods(
             BudgetResource,
-            lambda instance: InstanceExport(
-                plugs={BUDGET_CONFIGURE: instance.configure}, resources={"input_budget": instance}
-            ),
             plugs=(BudgetResource.configure,),
+            resources=lambda instance: {"input_budget": instance},
         ),
-        "compaction": ComponentFactory(
+        "compaction": ComponentFactory.from_methods(
             CompactionResource,
-            lambda instance: InstanceExport(
-                plugs={COMPACTION_CONFIGURE: instance.configure}, resources={"compaction": instance}
-            ),
             plugs=(CompactionResource.configure,),
-            bind=lambda instance, resources: instance.bind(**resources),
+            resources=lambda instance: {"compaction": instance},
+            bind=bind_by_name,
         ),
     }

@@ -29,9 +29,9 @@ def _create(*, ctx, instance_id, workspace_root, resolve_credential):
 
 
 def plugin() -> Plugin:
-    from aurora_core.components import ComponentFactory, InstanceExport
+    from aurora_core.components import ComponentFactory
 
-    from .plugins.clients._meta import CLEAN, CONFIGURE, PREPARE, STOP, clients_plugin
+    from .plugins.clients._meta import clients_plugin
 
     config = ConfigSpec(CONFIG_STATE, ConfigTemplate("aurora_mcp"), MCP_CONFIG)
     return clients_plugin(
@@ -40,19 +40,11 @@ def plugin() -> Plugin:
             CLIENT_STATUS: StateKey(_validate_status, persistent=False),
         },
         components={
-            "clients": ComponentFactory(
+            "clients": ComponentFactory.from_methods(
                 _create,
-                lambda instance: InstanceExport(
-                    plugs={
-                        CONFIGURE: instance.configure,
-                        PREPARE: instance.prepare,
-                        STOP: instance.stop,
-                        CLEAN: instance.clean,
-                    },
-                    resources={"clients": instance},
-                    stop_accepting=instance.stop_accepting,
-                ),
                 plugs=(MCPClients.configure, MCPClients.prepare, MCPClients.stop, MCPClients.clean),
+                resources=lambda instance: {"clients": instance},
+                stop_accepting=MCPClients.stop_accepting,
             )
         },
     )

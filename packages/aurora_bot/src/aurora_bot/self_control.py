@@ -16,7 +16,7 @@ from aurora_agent.runtime import AgentRuntime
 from aurora_config import ConfigSchema
 from aurora_control import ExecutionPlug, ExecutionRequest
 from aurora_core import plug
-from aurora_core.components import ComponentFactory, InstanceExport
+from aurora_core.components import ComponentFactory, bind_by_name
 from aurora_core.ctx import Context, StateKey
 from aurora_tools.execution import ToolExecutionError, ToolInstance, ToolSpec
 
@@ -85,6 +85,10 @@ class SelfControl:
         self._changed = asyncio.Event()
         self._accepting = False
         self._worker: asyncio.Task[None] | None = None
+
+    def bind(self, *, runtime: AgentRuntime, agent: ReActAgent) -> None:
+        self.runtime = runtime
+        self.get_agent = lambda: agent
 
     def state(self) -> dict:
         try:
@@ -328,11 +332,6 @@ async def create_tool(action, *, ctx, storage, instance_id, input_state, output_
     )
 
 
-def _bind(instance, resources):
-    instance.runtime = resources["runtime"]
-    instance.get_agent = lambda: resources["agent"]
-
-
 def plugin():
     return self_control_plugin(
         targets={
@@ -345,15 +344,12 @@ def plugin():
             },
         },
         components={
-            "control": ComponentFactory(
+            "control": ComponentFactory.from_methods(
                 lambda ctx, options: SelfControl(ctx, options["owner"]),
-                lambda instance: InstanceExport(
-                    plugs={PREPARE: instance.prepare, START: instance.start, CLEAN: instance.close},
-                    resources={"control": instance},
-                    stop_accepting=instance.stop_accepting,
-                ),
                 plugs=(SelfControl.prepare, SelfControl.start, SelfControl.close),
-                bind=_bind,
+                resources=lambda instance: {"control": instance},
+                stop_accepting=SelfControl.stop_accepting,
+                bind=bind_by_name,
             )
         },
     )

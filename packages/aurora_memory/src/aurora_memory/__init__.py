@@ -10,7 +10,7 @@ from typing import cast
 from aurora_config import ConfigSchema, ConfigSpec, ConfigTemplate
 from aurora_control import ExecutionPlug, ExecutionRequest, InstanceStateBinding
 from aurora_core import plug
-from aurora_core.components import ComponentFactory, InstanceExport
+from aurora_core.components import ComponentFactory, InstanceExport, bind_by_name
 from aurora_tools.execution import ToolInstance, ToolSpec
 
 from ._meta import (
@@ -142,13 +142,11 @@ def plugin():
             },
         },
         components={
-            "store": ComponentFactory(
+            "store": ComponentFactory.from_methods(
                 MemoryResource,
-                lambda instance: InstanceExport(
-                    plugs={PREPARE: instance.prepare, CLEAN: instance.clean}, resources={"memory": instance}
-                ),
                 plugs=(MemoryResource.prepare, MemoryResource.clean),
-                bind=lambda instance, resources: instance.bind(**resources),
+                resources=lambda instance: {"memory": instance},
+                bind=bind_by_name,
             ),
             "tool": ComponentFactory(
                 MemoryTool,
@@ -156,7 +154,7 @@ def plugin():
                     plugs={PREPARE: instance.prepare, CLEAN: instance.clean, EXECUTE: instance.execution_plug()}
                 ),
                 plugs=(MemoryResource.prepare, MemoryResource.clean, MemoryTool.execute),
-                bind=lambda instance, resources: instance.bind(**resources),
+                bind=bind_by_name,
             ),
         },
     )
