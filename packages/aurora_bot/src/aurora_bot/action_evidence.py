@@ -11,7 +11,6 @@ from aurora_config import ConfigSchema, ConfigSpec, ConfigTemplate
 from aurora_control import ExecutionPlug, ExecutionRequest
 from aurora_core import plug
 from aurora_core.components import ComponentFactory, InstanceExport
-from aurora_core.ctx import StateKey
 from aurora_core.json_data import decode_json, encode_json
 from aurora_core.storage import StorageService
 from aurora_tools.contract import ToolBatchRequest, ToolCall, ToolResult
@@ -316,16 +315,17 @@ async def create_reader(*, ctx, storage, instance_id, input_state, output_state,
 
 
 def plugin():
-    schema = ConfigSchema(CONTRACTS["config"])
+    config = ConfigSpec(
+        CONFIG_STATE,
+        ConfigTemplate("aurora_bot.plugins.actions", "plugin.config.tomls/actions.toml"),
+        ConfigSchema(CONTRACTS["config"]),
+    )
     return actions_plugin(
         targets={
             COMPONENT: BoundTool,
             EXECUTE: BoundTool.execute,
             READ_ACTION: ToolSpec(COMPONENT, CONTRACTS["read_action"], factory=create_reader),
-            CONFIGURATION: ConfigSpec(
-                CONFIG_STATE, ConfigTemplate("aurora_bot.plugins.actions", "plugin.config.tomls/actions.toml"), schema
-            ),
-            CONFIG_STATE: StateKey(schema.validate, persistent=False),
+            **config.targets(CONFIGURATION),
         },
         components={
             "actions": ComponentFactory(

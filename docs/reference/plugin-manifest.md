@@ -52,6 +52,17 @@ output = "写入文本、工具调用、结束原因和执行状态"
 
 生成器保留版本 2 目录中的角色名称列表，另外把表中的说明放入同一组件的 `role_descriptions`，例如 `role_descriptions.inputs.chat`。该字段由生成器产生。运行时代码只接收原有的角色名称，说明不参与绑定或准入。编写第三方目录消费者时应允许说明缺省。用本工作区的 `aurora-meta` 重新生成和构建，刷新安装后可用 `aurora plugin show aurora_agent.model` 查看结果。
 
+## 绑定配置与状态
+
+清单分别声明配置 ID 和状态 ID。Python 端用 `ConfigSpec.targets(配置 ID)` 一次提供两项实现。文件加载与直接写入 ctx 共用同一份 schema，配置状态不进入业务快照。
+
+```python
+config = ConfigSpec(CONFIG_STATE, ConfigTemplate("aurora_world"), SOURCE_CONFIG)
+targets = config.targets(CONFIGURATION)
+```
+
+完整用法见 [world 配置插件](../../packages/aurora_world/src/aurora_world/configuration.py)。同一插件的其他定义可以和这组实现合并。宿主直接绑定生成的定义时可以使用 `config.state_key()`，独立程序化登记继续使用 `config_entries`。
+
 ## 最小阅读示例
 
 配置服务的三个文件展示完整链路：

@@ -8,7 +8,6 @@ from aurora_config import ConfigSchema, ConfigSpec, ConfigTemplate
 from aurora_control import ExecutionRequest
 from aurora_core import plug
 from aurora_core.components import ComponentFactory, InstanceExport
-from aurora_core.ctx import StateKey
 from aurora_core.json_data import encode_json
 from aurora_tools.execution import ToolSpec
 from aurora_world import ENVIRONMENT, RECORDS, WorldRecords
@@ -197,18 +196,17 @@ class ContextViewResource(BusinessContextView):
 
 
 def plugin():
-    schema = ConfigSchema(CONTRACTS["config"])
+    config = ConfigSpec(
+        CONFIG_STATE,
+        ConfigTemplate("aurora_bot.plugins.world_view", "plugin.config.tomls/world_view.toml"),
+        ConfigSchema(CONTRACTS["config"]),
+    )
     return world_view_plugin(
         targets={
             COMPONENT: BoundTool,
             EXECUTE: BoundTool.execute,
             READ_EVENT: ToolSpec(COMPONENT, CONTRACTS["read_event"], factory=create_reader),
-            CONFIGURATION: ConfigSpec(
-                CONFIG_STATE,
-                ConfigTemplate("aurora_bot.plugins.world_view", "plugin.config.tomls/world_view.toml"),
-                schema,
-            ),
-            CONFIG_STATE: StateKey(schema.validate, persistent=False),
+            **config.targets(CONFIGURATION),
         },
         components={
             "view": ComponentFactory(

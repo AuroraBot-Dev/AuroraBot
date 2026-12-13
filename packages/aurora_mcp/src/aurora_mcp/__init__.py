@@ -33,10 +33,10 @@ def plugin() -> Plugin:
 
     from .plugins.clients._meta import CLEAN, CONFIGURE, PREPARE, STOP, clients_plugin
 
+    config = ConfigSpec(CONFIG_STATE, ConfigTemplate("aurora_mcp"), MCP_CONFIG)
     return clients_plugin(
         targets={
-            CONFIGURATION: ConfigSpec(CONFIG_STATE, ConfigTemplate("aurora_mcp"), MCP_CONFIG),
-            CONFIG_STATE: StateKey(MCP_CONFIG.validate, persistent=False),
+            **config.targets(CONFIGURATION),
             CLIENT_STATUS: StateKey(_validate_status, persistent=False),
         },
         components={

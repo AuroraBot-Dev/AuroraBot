@@ -12,12 +12,12 @@ __all__ = ["Cadence", "plugin"]
 
 
 def plugin():
+    config = ConfigSpec(
+        CONFIG_STATE, ConfigTemplate("aurora_bot.cadence", "plugin.config.tomls/cadence.toml"), CADENCE_CONFIG
+    )
     return cadence_plugin(
         targets={
-            CONFIGURATION: ConfigSpec(
-                CONFIG_STATE, ConfigTemplate("aurora_bot.cadence", "plugin.config.tomls/cadence.toml"), CADENCE_CONFIG
-            ),
-            CONFIG_STATE: StateKey(CADENCE_CONFIG.validate, persistent=False),
+            **config.targets(CONFIGURATION),
             CHECKPOINT: StateKey(validate_checkpoint),
         },
         components={

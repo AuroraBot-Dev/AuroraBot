@@ -8,7 +8,7 @@ from typing import cast
 from aurora_config import ConfigSchema, ConfigSpec, ConfigTemplate
 from aurora_core import Id, plug
 from aurora_core.components import ComponentFactory, InstanceExport
-from aurora_core.ctx import Context, StateKey
+from aurora_core.ctx import Context
 from aurora_core.discovery import Plugin
 
 from .plugins.configuration._meta import CONFIG_STATE, CONFIGURATION, CONFIGURE, configuration_plugin
@@ -60,11 +60,9 @@ class _SourceConfiguration:
 
 
 def plugin() -> Plugin:
+    config = ConfigSpec(CONFIG_STATE, ConfigTemplate("aurora_world"), SOURCE_CONFIG)
     return configuration_plugin(
-        targets={
-            CONFIGURATION: ConfigSpec(CONFIG_STATE, ConfigTemplate("aurora_world"), SOURCE_CONFIG),
-            CONFIG_STATE: StateKey(SOURCE_CONFIG.validate, persistent=False),
-        },
+        targets=config.targets(CONFIGURATION),
         components={
             "configuration": ComponentFactory(
                 _SourceConfiguration,

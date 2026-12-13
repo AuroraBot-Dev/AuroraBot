@@ -22,6 +22,14 @@ class ConfigSpec:
     schema: ConfigSchema
     check: Callable[[Mapping[Id, object]], None] | None = None
 
+    def state_key(self) -> StateKey:
+        """配置状态随宿主加载，直接写入 ctx 时沿用同一份结构校验。"""
+        return StateKey(self.schema.validate, persistent=False)
+
+    def targets(self, identity: Id) -> dict[Id, object]:
+        """为清单中的配置 ID 和状态 ID 提供成对的实现。"""
+        return {identity: self, self.state: self.state_key()}
+
 
 def config_entries(identity: Id, spec: ConfigSpec, *, provider: str) -> tuple[RegistryEntry, ...]:
     """同时声明配置和非持久状态，文件加载与运行期状态写入共用结构校验。"""
@@ -30,7 +38,7 @@ def config_entries(identity: Id, spec: ConfigSpec, *, provider: str) -> tuple[Re
         RegistryEntry(
             spec.state,
             "state_key",
-            StateKey(spec.schema.validate, persistent=False),
+            spec.state_key(),
             provider,
             register_to=STATE_KEYS,
         ),

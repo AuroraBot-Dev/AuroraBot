@@ -11,7 +11,6 @@ from aurora_config import ConfigSchema, ConfigSpec, ConfigTemplate
 from aurora_control import ExecutionPlug, ExecutionRequest, InstanceStateBinding
 from aurora_core import plug
 from aurora_core.components import ComponentFactory, InstanceExport
-from aurora_core.ctx import StateKey
 from aurora_tools.execution import ToolInstance, ToolSpec
 
 from ._meta import (
@@ -131,10 +130,10 @@ async def _factory(action, *, ctx, storage, owner, resources, instance_id, input
 
 def plugin():
     definitions = describe_tools()
+    config = ConfigSpec(CONFIG, ConfigTemplate("aurora_memory"), SCHEMA)
     return memory_plugin(
         targets={
-            CONFIGURATION: ConfigSpec(CONFIG, ConfigTemplate("aurora_memory"), SCHEMA),
-            CONFIG: StateKey(SCHEMA.validate, persistent=False),
+            **config.targets(CONFIGURATION),
             COMPONENT: MemoryTool,
             STORE: MemoryResource,
             **{
