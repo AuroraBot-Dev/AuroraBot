@@ -132,16 +132,16 @@ plugs = [
     "CLEAN",
 ]
 slots = []
-states = [
-    "config",
-]
-inputs = [
-    "embedding",
-]
-resources = [
-    "memory",
-]
 options = "store"
+
+[components.store.resources]
+memory = "提供按 owner 隔离的记忆存储，负责关闭数据库连接"
+
+[components.store.inputs]
+embedding = "借用向量模型计算向量并识别索引空间"
+
+[components.store.states]
+config = "读取分块、重叠和索引版本配置"
 
 [components.tool]
 plugin = "memory"
@@ -159,16 +159,16 @@ plugs = [
     "EXECUTE",
 ]
 slots = []
-states = [
-    "config",
-    "input",
-    "output",
-]
-inputs = [
-    "embedding",
-]
 resources = []
 options = "tool"
+
+[components.tool.inputs]
+embedding = "借用向量模型计算向量并识别索引空间"
+
+[components.tool.states]
+config = "读取分块、重叠和索引版本配置"
+input = "读取工具调用参数"
+output = "写入当前记忆操作结果"
 
 [contracts.configuration]
 format = "json-schema"

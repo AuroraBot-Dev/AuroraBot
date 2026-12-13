@@ -43,7 +43,7 @@ summary = "串行组件"
 plugin = "control"
 id = "org.aurora.control:handlers/control/serial/execute"
 kind = "hook_handler"
-summary = "串行执行插头"
+summary = "依次等待每个子调用完成"
 
 [definitions.SERIAL_EXECUTE.register_to]
 id = "org.aurora.core:registries/hook_handlers"
@@ -55,7 +55,7 @@ local = "SERIAL"
 plugin = "control"
 id = "org.aurora.control:handlers/control/serial/children"
 kind = "hook_slot"
-summary = "串行子组件槽"
+summary = "按连接顺序逐个触发，遇到异常停止后续调用"
 
 [definitions.SERIAL_CHILDREN.register_to]
 id = "org.aurora.core:registries/hook_slots"
@@ -70,7 +70,7 @@ summary = "分支组件"
 plugin = "control"
 id = "org.aurora.control:handlers/control/branch/execute"
 kind = "hook_handler"
-summary = "分支执行插头"
+summary = "调用 select 选择本次分支"
 
 [definitions.BRANCH_EXECUTE.register_to]
 id = "org.aurora.core:registries/hook_handlers"
@@ -82,7 +82,7 @@ local = "BRANCH"
 plugin = "control"
 id = "org.aurora.control:handlers/control/branch/children"
 kind = "hook_slot"
-summary = "分支子组件槽"
+summary = "只触发被选中的实例，未选择时直接返回"
 
 [definitions.BRANCH_CHILDREN.register_to]
 id = "org.aurora.core:registries/hook_slots"
@@ -97,7 +97,7 @@ summary = "循环组件"
 plugin = "control"
 id = "org.aurora.control:handlers/control/while/execute"
 kind = "hook_handler"
-summary = "循环执行插头"
+summary = "在迭代上限内循环，条件仍成立且额度耗尽时报告超限"
 
 [definitions.WHILE_EXECUTE.register_to]
 id = "org.aurora.core:registries/hook_handlers"
@@ -109,7 +109,7 @@ local = "WHILE"
 plugin = "control"
 id = "org.aurora.control:handlers/control/while/children"
 kind = "hook_slot"
-summary = "循环子组件槽"
+summary = "每次条件成立时调用唯一的循环体"
 
 [definitions.WHILE_CHILDREN.register_to]
 id = "org.aurora.core:registries/hook_slots"
@@ -124,7 +124,7 @@ summary = "并行组件"
 plugin = "control"
 id = "org.aurora.control:handlers/control/parallel/execute"
 kind = "hook_handler"
-summary = "并行执行插头"
+summary = "在并发上限内等待所有子调用，异常时取消并等待其余任务"
 
 [definitions.PARALLEL_EXECUTE.register_to]
 id = "org.aurora.core:registries/hook_handlers"
@@ -136,7 +136,7 @@ local = "PARALLEL"
 plugin = "control"
 id = "org.aurora.control:handlers/control/parallel/children"
 kind = "hook_slot"
-summary = "并行子组件槽"
+summary = "为每个连接创建子任务，在获得并发额度后调用"
 
 [definitions.PARALLEL_CHILDREN.register_to]
 id = "org.aurora.core:registries/hook_slots"
@@ -183,9 +183,9 @@ plugs = [
 slots = [
     "BRANCH_CHILDREN",
 ]
-inputs = [
-    "select",
-]
+
+[components.branch.inputs]
+select = "根据执行请求返回目标实例名或 None"
 
 [components.while]
 plugin = "control"
@@ -203,10 +203,10 @@ plugs = [
 slots = [
     "WHILE_CHILDREN",
 ]
-inputs = [
-    "condition",
-]
 options = "while"
+
+[components.while.inputs]
+condition = "每轮开始前根据执行请求判断是否继续"
 
 [components.parallel]
 plugin = "control"

@@ -3,7 +3,7 @@ schema_version = 2
 [plugins.actions]
 entry_point = "aurora_bot.actions"
 title = "行动证据"
-summary = "导出本能力的定义、端口和资源，由宿主显式装配"
+summary = "记录工具执行证据并为模型提供受长度限制的观察。"
 requires = [
     "aurora_tools",
     "aurora_config",
@@ -13,13 +13,13 @@ requires = [
 plugin = "actions"
 id = "org.aurora.bot:components/actions/read"
 kind = "component"
-summary = "工具执行组件"
+summary = "动作证据查询工具"
 
 [definitions.EXECUTE]
 plugin = "actions"
 id = "org.aurora.bot:components/actions/read/execute"
 kind = "hook_handler"
-summary = "公开方法插头"
+summary = "按照工具参数读取已记录的动作证据"
 
 [definitions.EXECUTE.register_to]
 id = "org.aurora.core:registries/hook_handlers"
@@ -31,7 +31,7 @@ id = "org.aurora.bot:components/actions/read"
 plugin = "actions"
 id = "org.aurora.bot:tools/actions/read"
 kind = "tool"
-summary = "显式选择的工具"
+summary = "查询动作调用及其结果"
 contract = "read_action"
 
 [definitions.READ_ACTION.register_to]
@@ -41,7 +41,7 @@ id = "org.aurora.tools:registries/tools"
 plugin = "actions"
 id = "org.aurora.bot:handlers/actions/prepare"
 kind = "hook_handler"
-summary = "公开方法插头"
+summary = "读取记录与观察预算，打开动作数据库"
 
 [definitions.PREPARE.register_to]
 id = "org.aurora.core:registries/hook_handlers"
@@ -50,7 +50,7 @@ id = "org.aurora.core:registries/hook_handlers"
 plugin = "actions"
 id = "org.aurora.bot:handlers/actions/clean"
 kind = "hook_handler"
-summary = "公开方法插头"
+summary = "关闭本实例持有的数据库连接"
 
 [definitions.CLEAN.register_to]
 id = "org.aurora.core:registries/hook_handlers"
@@ -59,7 +59,7 @@ id = "org.aurora.core:registries/hook_handlers"
 plugin = "actions"
 id = "org.aurora.bot:configs/actions"
 kind = "config"
-summary = "业务参数配置"
+summary = "动作记录大小限制"
 contract = "config"
 
 [definitions.CONFIGURATION.register_to]
@@ -69,7 +69,7 @@ id = "org.aurora.config:registries/configs"
 plugin = "actions"
 id = "org.aurora.bot:state/actions/config"
 kind = "state_key"
-summary = "本能力持有的状态"
+summary = "加载后的动作记录参数"
 
 [definitions.CONFIG_STATE.register_to]
 id = "org.aurora.core:registries/state_keys"
@@ -87,18 +87,18 @@ plugs = [
 ]
 slots = []
 states = []
-optional_states = [
-    "config",
-    "observation_config",
-]
 inputs = []
 optional_inputs = []
-resources = [
-    "evidence",
-    "observation",
-]
 options = "owner"
 plugin = "actions"
+
+[components.actions.resources]
+evidence = "记录工具批次、调用和结果，并支持后续查询"
+observation = "将结果整理成有限长度的工具观察"
+
+[components.actions.optional_states]
+config = "读取动作记录的字符预算"
+observation_config = "根据工具观察上限调整记录预算"
 
 [contracts.read_action]
 format = "json"

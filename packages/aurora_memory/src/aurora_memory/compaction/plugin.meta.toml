@@ -47,13 +47,13 @@ plugs = [
     "CLEAN",
 ]
 slots = []
-inputs = [
-    "memory",
-]
-resources = [
-    "recorder",
-]
 options = "options"
+
+[components.recorder.resources]
+recorder = "接收压缩记录，负责启动并收尾后台索引任务"
+
+[components.recorder.inputs]
+memory = "借用已就绪的记忆存储归档原文和索引摘要"
 
 [contracts.options]
 format = "json-schema"

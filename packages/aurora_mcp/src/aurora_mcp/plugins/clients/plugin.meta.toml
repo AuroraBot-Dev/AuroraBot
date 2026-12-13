@@ -3,7 +3,7 @@ schema_version = 2
 [plugins.clients]
 entry_point = "aurora_mcp"
 title = "MCP 客户端"
-summary = "MCP 客户端的公开定义与真实实例导出"
+summary = "按服务配置持有连接，供工具和世界来源共享。"
 requires = [
     "aurora_config",
 ]
@@ -46,7 +46,7 @@ id = "org.aurora.core:registries/hook_handlers"
 plugin = "clients"
 id = "org.aurora.mcp:handlers/prepare"
 kind = "hook_handler"
-summary = "准备阶段端口"
+summary = "依次启动连接任务并等待各服务就绪"
 
 [definitions.PREPARE.register_to]
 id = "org.aurora.core:registries/hook_handlers"
@@ -84,9 +84,9 @@ plugs = [
     "CLEAN",
 ]
 slots = []
-resources = [
-    "clients",
-]
+
+[components.clients.resources]
+clients = "按服务名借用连接，停止时等待借用者，清理时关闭连接"
 
 [contracts.configuration]
 format = "json-schema"

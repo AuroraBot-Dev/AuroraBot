@@ -88,7 +88,12 @@
           "inject": ["ctx", "storage"],
           "plugs": ["RECORDS_PREPARE", "RECORDS_START", "RECORDS_STOP", "RECORDS_CLEAN"],
           "slots": [],
-          "resources": ["records"]
+          "resources": ["records"],
+          "role_descriptions": {
+            "resources": {
+              "records": "维护事件数据库与有界视图，供来源写入和消费者查询"
+            }
+          }
         }
       }
     },
@@ -164,7 +169,15 @@
           "plugs": ["SOURCES_PREPARE", "SOURCES_START", "SOURCES_STOP", "SOURCES_CLEAN"],
           "slots": [],
           "resources": ["sources"],
-          "inputs": ["records"]
+          "inputs": ["records"],
+          "role_descriptions": {
+            "resources": {
+              "sources": "接收来源选择，创建并关闭所选来源，管理运行任务"
+            },
+            "inputs": {
+              "records": "接收来源提交的事件和环境观察"
+            }
+          }
         }
       }
     },
@@ -213,9 +226,17 @@
           "inject": ["ctx"],
           "plugs": ["CONFIGURE"],
           "slots": [],
-          "inputs": ["sources"],
           "resources": [],
-          "resource_maps": ["source_resources"]
+          "inputs": ["sources"],
+          "resource_maps": ["source_resources"],
+          "role_descriptions": {
+            "inputs": {
+              "sources": "应用视图配置并添加所选来源实例"
+            },
+            "resource_maps": {
+              "source_resources": "按来源定义 ID 向工厂传递资源字典"
+            }
+          }
         }
       },
       "contracts": {

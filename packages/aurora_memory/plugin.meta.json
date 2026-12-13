@@ -153,10 +153,21 @@
           "inject": ["ctx", "storage", "instance_id", "states", "options"],
           "plugs": ["PREPARE", "CLEAN"],
           "slots": [],
-          "states": ["config"],
-          "inputs": ["embedding"],
+          "options": "store",
           "resources": ["memory"],
-          "options": "store"
+          "inputs": ["embedding"],
+          "states": ["config"],
+          "role_descriptions": {
+            "states": {
+              "config": "读取分块、重叠和索引版本配置"
+            },
+            "resources": {
+              "memory": "提供按 owner 隔离的记忆存储，负责关闭数据库连接"
+            },
+            "inputs": {
+              "embedding": "借用向量模型计算向量并识别索引空间"
+            }
+          }
         },
         "tool": {
           "plugin": "memory",
@@ -164,10 +175,20 @@
           "inject": ["ctx", "storage", "instance_id", "states", "options"],
           "plugs": ["PREPARE", "CLEAN", "EXECUTE"],
           "slots": [],
-          "states": ["config", "input", "output"],
-          "inputs": ["embedding"],
           "resources": [],
-          "options": "tool"
+          "options": "tool",
+          "inputs": ["embedding"],
+          "states": ["config", "input", "output"],
+          "role_descriptions": {
+            "states": {
+              "config": "读取分块、重叠和索引版本配置",
+              "input": "读取工具调用参数",
+              "output": "写入当前记忆操作结果"
+            },
+            "inputs": {
+              "embedding": "借用向量模型计算向量并识别索引空间"
+            }
+          }
         }
       },
       "contracts": {
@@ -405,9 +426,17 @@
           "inject": ["options"],
           "plugs": ["START", "STOP", "CLEAN"],
           "slots": [],
-          "inputs": ["memory"],
+          "options": "options",
           "resources": ["recorder"],
-          "options": "options"
+          "inputs": ["memory"],
+          "role_descriptions": {
+            "resources": {
+              "recorder": "接收压缩记录，负责启动并收尾后台索引任务"
+            },
+            "inputs": {
+              "memory": "借用已就绪的记忆存储归档原文和索引摘要"
+            }
+          }
         }
       },
       "contracts": {

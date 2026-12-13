@@ -45,13 +45,13 @@ plugs = [
     "CONFIGURE",
 ]
 slots = []
-inputs = [
-    "sources",
-]
 resources = []
-resource_maps = [
-    "source_resources",
-]
+
+[components.configuration.inputs]
+sources = "应用视图配置并添加所选来源实例"
+
+[components.configuration.resource_maps]
+source_resources = "按来源定义 ID 向工厂传递资源字典"
 
 [contracts.source_config]
 format = "json-schema"

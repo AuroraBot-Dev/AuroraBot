@@ -3,7 +3,7 @@ schema_version = 2
 [plugins.tools]
 entry_point = "aurora_mcp.tools"
 title = "MCP 工具目录"
-summary = "MCP 工具目录的公开定义与真实实例导出"
+summary = "从已连接的服务发现工具，登记可由工具集合选择的成员。"
 requires = [
     "aurora_mcp",
     "aurora_tools",
@@ -19,7 +19,7 @@ summary = "单个 MCP 工具执行组件"
 plugin = "tools"
 id = "org.aurora.mcp:components/tool/execute"
 kind = "hook_handler"
-summary = "执行实例的一次调用"
+summary = "通过借用的连接执行成员对应的远程工具"
 
 [definitions.EXECUTE.register_to]
 id = "org.aurora.core:registries/hook_handlers"
@@ -31,7 +31,7 @@ id = "org.aurora.mcp:components/tool"
 plugin = "tools"
 id = "org.aurora.mcp:handlers/tools/prepare"
 kind = "hook_handler"
-summary = "准备阶段端口"
+summary = "按服务选择规则读取工具目录并登记动态工具"
 
 [definitions.PREPARE.register_to]
 id = "org.aurora.core:registries/hook_handlers"
@@ -47,12 +47,12 @@ plugs = [
     "PREPARE",
 ]
 slots = []
-inputs = [
-    "clients",
-]
-resources = [
-    "catalog",
-]
+
+[components.catalog.resources]
+catalog = "提供已发现的工具 ID，供集合筛选"
+
+[components.catalog.inputs]
+clients = "借用已就绪的服务连接读取工具目录"
 
 [dynamic.TOOL_DEFINITIONS]
 plugin = "tools"

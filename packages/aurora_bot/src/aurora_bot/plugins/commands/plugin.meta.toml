@@ -3,7 +3,7 @@ schema_version = 2
 [plugins.commands]
 entry_point = "aurora_bot.commands"
 title = "运行命令"
-summary = "导出本能力的定义、端口和资源，由宿主显式装配"
+summary = "提供提交引导、激活和取消运行的命令入口。"
 requires = [
     "aurora_bot.runtime",
 ]
@@ -12,7 +12,7 @@ requires = [
 plugin = "commands"
 id = "org.aurora.bot:commands/run/submit"
 kind = "command"
-summary = "运行命令"
+summary = "向指定实例提交引导并跟踪运行结果"
 
 [definitions.SUBMIT.register_to]
 id = "org.aurora.cli:registries/commands"
@@ -21,7 +21,7 @@ id = "org.aurora.cli:registries/commands"
 plugin = "commands"
 id = "org.aurora.bot:commands/run/activate"
 kind = "command"
-summary = "运行命令"
+summary = "激活指定实例并跟踪运行结果"
 
 [definitions.ACTIVATE.register_to]
 id = "org.aurora.cli:registries/commands"
@@ -30,7 +30,7 @@ id = "org.aurora.cli:registries/commands"
 plugin = "commands"
 id = "org.aurora.bot:commands/run/cancel"
 kind = "command"
-summary = "运行命令"
+summary = "请求取消指定运行并等待收尾"
 
 [definitions.CANCEL.register_to]
 id = "org.aurora.cli:registries/commands"

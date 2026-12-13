@@ -3,7 +3,7 @@ schema_version = 2
 [plugins.self_control]
 entry_point = "aurora_bot.self_control"
 title = "自身控制"
-summary = "导出本能力的定义、端口和资源，由宿主显式装配"
+summary = "管理自主行为开关、结束请求与计划唤醒。"
 requires = [
     "aurora_bot.runtime",
     "aurora_tools",
@@ -13,19 +13,19 @@ requires = [
 plugin = "self_control"
 id = "org.aurora.bot:state/self_control"
 kind = "state_key"
-summary = "本能力持有的状态"
+summary = "记录自主行为状态和计划唤醒条目"
 
 [definitions.COMPONENT]
 plugin = "self_control"
 id = "org.aurora.bot:components/self_control"
 kind = "component"
-summary = "工具执行组件"
+summary = "自主控制工具"
 
 [definitions.EXECUTE]
 plugin = "self_control"
 id = "org.aurora.bot:components/self_control/execute"
 kind = "hook_handler"
-summary = "公开方法插头"
+summary = "执行所选控制动作并返回结果"
 
 [definitions.EXECUTE.register_to]
 id = "org.aurora.core:registries/hook_handlers"
@@ -37,7 +37,7 @@ id = "org.aurora.bot:components/self_control"
 plugin = "self_control"
 id = "org.aurora.bot:tools/self_control/status"
 kind = "tool"
-summary = "显式选择的工具"
+summary = "查询当前自主行为状态"
 contract = "status"
 
 [definitions.STATUS.register_to]
@@ -47,7 +47,7 @@ id = "org.aurora.tools:registries/tools"
 plugin = "self_control"
 id = "org.aurora.bot:tools/self_control/autonomy"
 kind = "tool"
-summary = "显式选择的工具"
+summary = "调整自主行为开关"
 contract = "autonomy"
 
 [definitions.AUTONOMY.register_to]
@@ -57,7 +57,7 @@ id = "org.aurora.tools:registries/tools"
 plugin = "self_control"
 id = "org.aurora.bot:tools/self_control/finish"
 kind = "tool"
-summary = "显式选择的工具"
+summary = "请求在轮次边界结束当前激活"
 contract = "finish"
 
 [definitions.FINISH.register_to]
@@ -67,7 +67,7 @@ id = "org.aurora.tools:registries/tools"
 plugin = "self_control"
 id = "org.aurora.bot:tools/self_control/schedule"
 kind = "tool"
-summary = "显式选择的工具"
+summary = "创建计划唤醒"
 contract = "schedule"
 
 [definitions.SCHEDULE.register_to]
@@ -77,7 +77,7 @@ id = "org.aurora.tools:registries/tools"
 plugin = "self_control"
 id = "org.aurora.bot:tools/self_control/list"
 kind = "tool"
-summary = "显式选择的工具"
+summary = "列出唤醒计划"
 contract = "list"
 
 [definitions.LIST.register_to]
@@ -87,7 +87,7 @@ id = "org.aurora.tools:registries/tools"
 plugin = "self_control"
 id = "org.aurora.bot:tools/self_control/cancel"
 kind = "tool"
-summary = "显式选择的工具"
+summary = "取消指定唤醒计划"
 contract = "cancel"
 
 [definitions.CANCEL.register_to]
@@ -97,7 +97,7 @@ id = "org.aurora.tools:registries/tools"
 plugin = "self_control"
 id = "org.aurora.bot:handlers/self_control/prepare"
 kind = "hook_handler"
-summary = "公开方法插头"
+summary = "将恢复的待确认唤醒标记为不确定"
 
 [definitions.PREPARE.register_to]
 id = "org.aurora.core:registries/hook_handlers"
@@ -106,7 +106,7 @@ id = "org.aurora.core:registries/hook_handlers"
 plugin = "self_control"
 id = "org.aurora.bot:handlers/self_control/start"
 kind = "hook_handler"
-summary = "公开方法插头"
+summary = "启动计划等待任务并开始接收工作"
 
 [definitions.START.register_to]
 id = "org.aurora.core:registries/hook_handlers"
@@ -115,7 +115,7 @@ id = "org.aurora.core:registries/hook_handlers"
 plugin = "self_control"
 id = "org.aurora.bot:handlers/self_control/clean"
 kind = "hook_handler"
-summary = "公开方法插头"
+summary = "停止接收并等待计划任务结束"
 
 [definitions.CLEAN.register_to]
 id = "org.aurora.core:registries/hook_handlers"
@@ -133,16 +133,16 @@ plugs = [
 slots = []
 states = []
 optional_states = []
-inputs = [
-    "runtime",
-    "agent",
-]
 optional_inputs = []
-resources = [
-    "control",
-]
 options = "owner"
 plugin = "self_control"
+
+[components.control.resources]
+control = "提供自主行为状态、控制操作和计划管理"
+
+[components.control.inputs]
+runtime = "在计划到期时提交引导"
+agent = "向当前激活发送结束请求"
 
 [contracts.status]
 format = "json"

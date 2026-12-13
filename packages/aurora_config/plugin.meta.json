@@ -255,7 +255,12 @@
           "inject": ["registry", "ctx", "storage"],
           "plugs": ["LOAD"],
           "slots": [],
-          "resources": ["configuration"]
+          "resources": ["configuration"],
+          "role_descriptions": {
+            "resources": {
+              "configuration": "加载已登记的用户配置并管理当前宿主的配置编辑入口"
+            }
+          }
         }
       }
     }

@@ -73,9 +73,9 @@ plugs = [
     "SOURCES_CLEAN",
 ]
 slots = []
-resources = [
-    "sources",
-]
-inputs = [
-    "records",
-]
+
+[components.sources.resources]
+sources = "接收来源选择，创建并关闭所选来源，管理运行任务"
+
+[components.sources.inputs]
+records = "接收来源提交的事件和环境观察"

@@ -41,7 +41,7 @@
           "plugin": "model",
           "id": "org.aurora.agent:handlers/model_call/execute",
           "kind": "hook_handler",
-          "summary": "模型执行插头",
+          "summary": "读取 input，调用 chat 并把增量和终态写入 output",
           "register_to": {
             "id": "org.aurora.core:registries/hook_handlers"
           },
@@ -68,11 +68,26 @@
           "inject": ["ctx", "instance_id", "states", "options"],
           "plugs": ["EXECUTE", "CONFIGURE"],
           "slots": [],
-          "states": ["input", "output"],
-          "inputs": ["chat"],
           "options": "model_options",
           "resources": ["model_call"],
-          "optional_states": ["config"]
+          "inputs": ["chat"],
+          "states": ["input", "output"],
+          "optional_states": ["config"],
+          "role_descriptions": {
+            "states": {
+              "input": "读取本次模型请求及可用工具定义",
+              "output": "写入文本、工具调用、结束原因和执行状态"
+            },
+            "optional_states": {
+              "config": "读取流式输出开关，与显式 options 二选一"
+            },
+            "resources": {
+              "model_call": "提供模型调用实例及其执行入口"
+            },
+            "inputs": {
+              "chat": "借用聊天模型完成普通或流式请求"
+            }
+          }
         }
       },
       "contracts": {
@@ -97,7 +112,7 @@
         "react": {
           "entry_point": "aurora_agent.react",
           "title": "ReAct 执行",
-          "summary": "ReAct 执行的公开定义与真实实例导出",
+          "summary": "按轮次接纳引导，调用阶段槽并根据 decision 决定下一步。",
           "requires": [],
           "factory": "aurora_agent.react:plugin"
         }
@@ -113,7 +128,7 @@
           "plugin": "react",
           "id": "org.aurora.agent:handlers/react_agent/execute",
           "kind": "hook_handler",
-          "summary": "执行实例的一次调用",
+          "summary": "执行一次激活，等待各轮结束并清理 batch 和 decision，同一实例不可重入",
           "register_to": {
             "id": "org.aurora.core:registries/hook_handlers"
           },
@@ -127,7 +142,7 @@
           "plugin": "react",
           "id": "org.aurora.agent:react/prepare",
           "kind": "hook_slot",
-          "summary": "准备阶段端口",
+          "summary": "每轮写入 batch 并清空 decision 后触发，成功后推进 progress",
           "register_to": {
             "id": "org.aurora.core:registries/hook_slots"
           }
@@ -136,7 +151,7 @@
           "plugin": "react",
           "id": "org.aurora.agent:react/infer",
           "kind": "hook_slot",
-          "summary": "推理阶段执行槽",
+          "summary": "准备完成后按顺序调用，返回时 decision 应为 act、continue 或 finish",
           "register_to": {
             "id": "org.aurora.core:registries/hook_slots"
           }
@@ -145,7 +160,7 @@
           "plugin": "react",
           "id": "org.aurora.agent:react/act",
           "kind": "hook_slot",
-          "summary": "行动阶段执行槽",
+          "summary": "decision 为 act 时执行本轮行动",
           "register_to": {
             "id": "org.aurora.core:registries/hook_slots"
           }
@@ -154,7 +169,7 @@
           "plugin": "react",
           "id": "org.aurora.agent:react/observe",
           "kind": "hook_slot",
-          "summary": "观察阶段执行槽",
+          "summary": "行动完成后接纳结果，随后进入下一轮或响应结束请求",
           "register_to": {
             "id": "org.aurora.core:registries/hook_slots"
           }
@@ -163,7 +178,7 @@
           "plugin": "react",
           "id": "org.aurora.agent:react/finish",
           "kind": "hook_slot",
-          "summary": "完成阶段执行槽",
+          "summary": "决定结束且没有待接纳的引导，或在轮次边界响应结束请求时触发",
           "register_to": {
             "id": "org.aurora.core:registries/hook_slots"
           }
@@ -172,7 +187,7 @@
           "plugin": "react",
           "id": "org.aurora.agent:react/error",
           "kind": "hook_slot",
-          "summary": "错误阶段执行槽",
+          "summary": "执行异常时在标记失败前触发，取消单独处理",
           "register_to": {
             "id": "org.aurora.core:registries/hook_slots"
           }
@@ -193,10 +208,25 @@
           "inject": ["ctx", "hooks", "instance_id", "states", "options"],
           "plugs": ["EXECUTE", "CONFIGURE"],
           "slots": ["PREPARE", "INFER", "ACT", "OBSERVE", "FINISH", "ERROR"],
-          "states": ["inbox", "progress", "runtime", "batch", "decision"],
-          "resources": ["agent"],
           "options": "options",
-          "optional_states": ["config"]
+          "resources": ["agent"],
+          "states": ["inbox", "progress", "runtime", "batch", "decision"],
+          "optional_states": ["config"],
+          "role_descriptions": {
+            "states": {
+              "inbox": "按序号读取待接纳的引导",
+              "progress": "最后接纳的引导序号，不代表执行完成",
+              "runtime": "保存运行身份、轮次、阶段和终态",
+              "batch": "本轮交给准备阶段的引导列表",
+              "decision": "推理阶段写入的下一步决定"
+            },
+            "optional_states": {
+              "config": "读取迭代上限，与显式 options 二选一"
+            },
+            "resources": {
+              "agent": "供调度者驱动的 ReAct 实例，可查询待接纳引导和请求结束"
+            }
+          }
         }
       },
       "contracts": {
@@ -222,7 +252,7 @@
         "defaults": {
           "entry_point": "aurora_agent.react_defaults",
           "title": "ReAct 默认阶段",
-          "summary": "ReAct 默认阶段的公开定义与真实实例导出",
+          "summary": "把对话、模型请求和工具观察衔接为可独立接线的阶段。",
           "requires": ["aurora_agent.react", "aurora_agent.model", "aurora_tools"],
           "factory": "aurora_agent.react_defaults:plugin"
         }
@@ -238,7 +268,7 @@
           "plugin": "defaults",
           "id": "org.aurora.agent:handlers/react/build_prompt/execute",
           "kind": "hook_handler",
-          "summary": "把引导和历史写入模型请求状态",
+          "summary": "接纳 batch，结合 context 和工具定义生成 model_input",
           "register_to": {
             "id": "org.aurora.core:registries/hook_handlers"
           },
@@ -258,7 +288,7 @@
           "plugin": "defaults",
           "id": "org.aurora.agent:handlers/react/interpret_response/execute",
           "kind": "hook_handler",
-          "summary": "把模型响应转换为行动或完成决定",
+          "summary": "读取已完成的 model_output，更新 context、tool_input 并写入 act 或 finish 决策",
           "register_to": {
             "id": "org.aurora.core:registries/hook_handlers"
           },
@@ -278,7 +308,7 @@
           "plugin": "defaults",
           "id": "org.aurora.agent:handlers/react/record_observation/execute",
           "kind": "hook_handler",
-          "summary": "把工具批次结果追加到上下文",
+          "summary": "将 tool_output 与待处理的工具轮次配对并更新 context",
           "register_to": {
             "id": "org.aurora.core:registries/hook_handlers"
           },
@@ -301,7 +331,7 @@
           "plugin": "defaults",
           "id": "org.aurora.agent:handlers/input_budget/configure",
           "kind": "hook_handler",
-          "summary": "读取显式绑定的参数",
+          "summary": "读取模型输入字符预算",
           "register_to": {
             "id": "org.aurora.core:registries/hook_handlers"
           }
@@ -310,7 +340,7 @@
           "plugin": "defaults",
           "id": "org.aurora.agent:handlers/compaction/configure",
           "kind": "hook_handler",
-          "summary": "读取显式绑定的参数",
+          "summary": "读取工具结果、摘要长度和压缩超时限制",
           "register_to": {
             "id": "org.aurora.core:registries/hook_handlers"
           }
@@ -322,34 +352,84 @@
           "inject": ["ctx", "instance_id", "states", "options"],
           "plugs": ["BUILD_PROMPT_EXECUTE", "INTERPRET_RESPONSE_EXECUTE", "RECORD_OBSERVATION_EXECUTE", "CONFIGURE"],
           "slots": [],
-          "states": ["context", "batch", "decision", "model_input", "model_output", "tool_input", "tool_output"],
+          "options": "options",
+          "resources": ["defaults"],
           "inputs": ["agent", "tools"],
           "optional_inputs": ["context_view", "input_budget", "compactor", "tool_observation"],
-          "resources": ["defaults"],
-          "options": "options",
-          "optional_states": ["config"]
+          "states": ["context", "batch", "decision", "model_input", "model_output", "tool_input", "tool_output"],
+          "optional_states": ["config"],
+          "role_descriptions": {
+            "states": {
+              "context": "保存消息历史、待结算的工具轮次和压缩信息",
+              "batch": "读取本轮已选的引导",
+              "decision": "向执行循环提交下一步决定",
+              "model_input": "写入组装后的模型请求",
+              "model_output": "读取模型响应及其完成状态",
+              "tool_input": "写入工具调用批次",
+              "tool_output": "读取对应批次的工具结果"
+            },
+            "optional_states": {
+              "config": "读取系统提示词"
+            },
+            "resources": {
+              "defaults": "提供构建请求、解释响应和接纳观察的方法"
+            },
+            "inputs": {
+              "agent": "查询是否已请求结束本次激活",
+              "tools": "读取当前可调用的工具定义"
+            },
+            "optional_inputs": {
+              "context_view": "生成附加到请求中的上下文文本",
+              "input_budget": "限制模型输入大小",
+              "compactor": "在启用预算时压缩历史",
+              "tool_observation": "将工具结果整理为可写入历史的观察"
+            }
+          }
         },
         "input_budget": {
           "plugin": "defaults",
           "inject": ["ctx", "states", "options"],
           "plugs": ["BUDGET_CONFIGURE"],
           "slots": [],
-          "optional_states": ["config"],
           "inputs": [],
           "optional_inputs": [],
+          "options": "input_budget",
           "resources": ["input_budget"],
-          "options": "input_budget"
+          "optional_states": ["config"],
+          "role_descriptions": {
+            "optional_states": {
+              "config": "读取最大输入字符数"
+            },
+            "resources": {
+              "input_budget": "按可保留的完整轮次裁剪输入"
+            }
+          }
         },
         "compaction": {
           "plugin": "defaults",
           "inject": ["ctx", "states", "options"],
           "plugs": ["COMPACTION_CONFIGURE"],
           "slots": [],
-          "optional_states": ["config"],
+          "options": "compaction",
+          "resources": ["compaction"],
           "inputs": ["chat", "budget"],
           "optional_inputs": ["recorder"],
-          "resources": ["compaction"],
-          "options": "compaction"
+          "optional_states": ["config"],
+          "role_descriptions": {
+            "optional_states": {
+              "config": "读取摘要和工具观察的限制"
+            },
+            "resources": {
+              "compaction": "按预算压缩旧轮次并维护摘要"
+            },
+            "inputs": {
+              "chat": "借用聊天模型生成摘要",
+              "budget": "确定可容纳的输入范围"
+            },
+            "optional_inputs": {
+              "recorder": "接收压缩记录并交由外部归档"
+            }
+          }
         }
       },
       "contracts": {

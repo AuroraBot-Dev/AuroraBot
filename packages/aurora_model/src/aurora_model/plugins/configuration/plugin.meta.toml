@@ -3,7 +3,7 @@ schema_version = 2
 [plugins.configuration]
 entry_point = "aurora_model.configuration"
 title = "模型配置"
-summary = "模型配置的公开定义与真实实例导出"
+summary = "登记模型 profile 和角色绑定配置，检查角色引用的模型名称。"
 requires = [
     "aurora_model",
     "aurora_config",

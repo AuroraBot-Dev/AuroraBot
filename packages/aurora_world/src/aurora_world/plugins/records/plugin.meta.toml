@@ -68,6 +68,6 @@ plugs = [
     "RECORDS_CLEAN",
 ]
 slots = []
-resources = [
-    "records",
-]
+
+[components.records.resources]
+records = "维护事件数据库与有界视图，供来源写入和消费者查询"

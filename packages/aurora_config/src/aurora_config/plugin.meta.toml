@@ -40,4 +40,6 @@ summary = "持有当前宿主的配置加载与编辑服务"
 inject = ["registry", "ctx", "storage"]
 plugs = ["LOAD"]
 slots = []
-resources = ["configuration"]
+
+[components.configuration.resources]
+configuration = "加载已登记的用户配置并管理当前宿主的配置编辑入口"
