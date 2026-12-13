@@ -311,8 +311,27 @@ footer {
   width: 322px;
 }
 
+.branch-heading {
+  display: flex;
+  align-items: center;
+}
+
+.sequence-link {
+  flex: none;
+  gap: 3px;
+  padding: 7px 9px;
+  margin-right: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--teal);
+  background: var(--fog);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+}
+
 .branch-name {
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   height: 63px;
   padding: 13px;
 }
@@ -340,7 +359,6 @@ footer {
 }
 
 .target-list {
-  height: 176px;
   padding: 6px;
   overflow: auto;
 }
@@ -375,4 +393,19 @@ footer {
 
 .target-list small {
   float: right;
+}
+
+.target-list.sequence code {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.target-list.sequence button {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1px;
+  padding-block: 4px;
+  line-height: 17px;
 }
