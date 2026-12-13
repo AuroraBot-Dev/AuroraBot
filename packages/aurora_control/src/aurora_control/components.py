@@ -1,7 +1,9 @@
 """串行、分支、条件循环与并行组件；业务结果由各实例写回 ctx。"""
 
 import asyncio
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass, field
 
 import aurora_core as aurora
 from aurora_core.ctx import Context
@@ -100,19 +102,51 @@ class Controller:
         raise NotImplementedError
 
 
+@dataclass
+class SerialProgress:
+    """一次串行任务的内存进度。重试从未完成的子实例继续。"""
+
+    selected: set[str] | None = None
+    attempted: set[str] = field(default_factory=set)
+    completed: set[str] = field(default_factory=set)
+
+
 class Serial(Controller):
     """按连接顺序等待子组件，失败或取消立即终止后续调用。"""
 
     definition_id = SERIAL
     children_id = SERIAL_CHILDREN
 
+    def __init__(self, ctx: Context, slot: ExecutionSlot) -> None:
+        super().__init__(ctx, slot)
+        self._progress: dict[ExecutionRequest, SerialProgress] = {}
+
+    @contextmanager
+    def track(self, request: ExecutionRequest, progress: SerialProgress) -> Iterator[None]:
+        """仅为指定的根调用绑定进度，普通调用和嵌套调用仍独立执行。"""
+        if request in self._progress:
+            raise ValueError("串行调用已绑定进度")
+        self._progress[request] = progress
+        try:
+            yield
+        finally:
+            del self._progress[request]
+
     @aurora.plug(SERIAL_EXECUTE)
     async def execute(self, frame: CallFrame) -> None:
         await super().execute(frame)
 
     async def _run(self, request: ExecutionRequest) -> None:
+        progress = self._progress.get(request)
         for link in self.slot.links():
+            name = link.plug.instance_id
+            if progress is not None:
+                if name in progress.completed or (progress.selected is not None and name not in progress.selected):
+                    continue
+                progress.attempted.add(name)
             await self._invoke(link, request)
+            if progress is not None:
+                progress.completed.add(name)
 
 
 class Branch(Controller):
