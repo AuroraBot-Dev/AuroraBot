@@ -5,8 +5,10 @@ from typing import cast
 
 import pytest
 from aurora_control import ExecutionPlug, ExecutionRequest, StateBinding, component_entries
+from aurora_core import plug as declare_plug
+from aurora_core._meta import CTX_CALL
 from aurora_core.bootstrap import bootstrap
-from aurora_core.ctx import Context, StateKey
+from aurora_core.ctx import StateKey, install_context
 from aurora_core.discovery import register_plugins
 from aurora_core.hooks import HookConnections
 from aurora_core.ids import Id
@@ -35,7 +37,7 @@ def runtime():
     registry = bootstrap()
     register_plugins(registry, (plugin(),))
     registry.register(RegistryEntry(STATE, "state_key", StateKey(), "test"))
-    ctx, hooks = Context(registry), HookConnections(registry)
+    ctx, hooks = install_context(registry), HookConnections(registry)
     yield registry, ctx, hooks
     hooks.close()
     ctx.close()
@@ -56,12 +58,13 @@ def assemble(runtime, *, behavior="success", timeout=1.0):
         current_state=binding("current"),
         timeout=timeout,
     )
-    input_state, output_state = binding("input"), binding("output")
     invocations, cleanups = [], []
     entered = asyncio.Event()
 
-    async def execute(request):
-        call = input_state.get(ctx, request)
+    @declare_plug(f"{COMPONENT}/execute")
+    async def execute(frame):
+        request = frame.request
+        call = frame.input["call"]
         assert isinstance(call, dict)
         invocations.append((call, request))
         if behavior == "fail":
@@ -74,13 +77,11 @@ def assemble(runtime, *, behavior="success", timeout=1.0):
                 cleanups.append(call["id"])
         if behavior == "missing":
             return
-        output_state.set(
-            ctx, request, object() if behavior == "invalid" else call["arguments"]["a"] + call["arguments"]["b"]
-        )
+        frame.output = object() if behavior == "invalid" else call["arguments"]["a"] + call["arguments"]["b"]
 
     registry.register_many(component_entries(COMPONENT, execute, execute, provider="test"))
     registry.register(RegistryEntry(TOOL, "tool", ToolSpec(COMPONENT, DEFINITION), "test", register_to=TOOLS))
-    executor.connect(TOOL, ExecutionPlug(COMPONENT, execute, {"input": input_state, "output": output_state}))
+    executor.connect(TOOL, ExecutionPlug.from_function(COMPONENT, execute, ctx=ctx, instance_id="add", use_frame=True))
     return executor, invocations, cleanups, entered
 
 
@@ -138,14 +139,14 @@ def test_tool_errors_become_observations(runtime, behavior, code):
     _, ctx, _ = runtime
     executor, invocations, cleanups, _ = assemble(runtime, behavior=behavior, timeout=0.01)
     request = submit(executor, ctx, [call()])
-    # 未写出结果时不能消费上次成功调用留下的值。
-    executor.slot.links()[0].plug.states["output"].set(ctx, request, "旧结果")
+    ctx.set(CTX_CALL, {"output": "旧结果"}, location={"run_id": request.run_id, "execution_id": "earlier"})
     asyncio.run(executor.execute(request))
     result = state(executor, ctx, request)
     assert result["status"] == "completed"
     assert result["results"][0].get("error", {})["code"] == code
     assert len(invocations) == 1
     assert cleanups == (["call"] if behavior == "wait" else [])
+    assert len(ctx.list(key=CTX_CALL)) == 1
     assert encode_json([record.value for record in ctx.snapshot().records])
 
 
@@ -354,10 +355,11 @@ def test_collection_merges_selections_and_releases_members_without_closing_borro
     close_error = OSError()
     fail_close = failure_at == "rollback"
 
-    async def execute(request):
+    @declare_plug(f"{COMPONENT}/execute")
+    async def execute(call):
         pass
 
-    async def factory(*, instance_id, input_state, output_state, resources, config, **kwargs):
+    async def factory(*, instance_id, resources, config, **kwargs):
         assert resources["shared"] is borrowed
         if failure_at == "create" and created:
             raise prepare_error
@@ -372,7 +374,7 @@ def test_collection_merges_selections_and_releases_members_without_closing_borro
             closed.append(instance_id)
 
         return ToolInstance(
-            ExecutionPlug(COMPONENT, execute, {"input": input_state, "output": output_state}, instance_id=instance_id),
+            ExecutionPlug.from_function(COMPONENT, execute, ctx=ctx, instance_id=instance_id),
             close,
         )
 
@@ -399,14 +401,9 @@ def test_collection_merges_selections_and_releases_members_without_closing_borro
         registry,
         None,
         instance_id="collection",
-        states={
-            "input": StateBinding(STATE, (("part", "input"),)),
-            "output": StateBinding(STATE, (("part", "output"),)),
-        },
         options={
             "owner": "test",
             "instance_pattern": "{collection}/{name}",
-            "location_field": "tool",
             "tools": [{"id": str(identities[0]), "config": {"prefix": "显式"}}],
             "include": ["dev.tools:tools/*"],
             "exclude": [],

@@ -13,7 +13,7 @@ import uvicorn
 from aurora_control import ExecutionRequest, StateBinding
 from aurora_core import Id
 from aurora_core.bootstrap import bootstrap
-from aurora_core.ctx import Context, StateKey
+from aurora_core.ctx import StateKey, install_context
 from aurora_core.discovery import load_plugins, register_plugins
 from aurora_core.hooks import HookConnections
 from aurora_core.lifecycle import Lifecycle, install_lifecycle_slots
@@ -161,7 +161,7 @@ async def run(
             )
         register_plugins(registry, load_plugins(enabled=enabled))
         registry.register(RegistryEntry(STATE, "state_key", StateKey(persistent=False), "test"))
-        ctx, hooks, storage = Context(registry), HookConnections(registry), StorageService(root)
+        ctx, hooks, storage = install_context(registry), HookConnections(registry), StorageService(root)
 
         def config_file(relative, value):
             path = storage.configuration_directory() / relative
@@ -297,8 +297,6 @@ async def run(
                     ctx=ctx,
                     storage=storage,
                     instance_id="echo",
-                    input_state=state("input"),
-                    output_state=state("output"),
                     owner="test",
                     resources={"clients": clients},
                     config={},

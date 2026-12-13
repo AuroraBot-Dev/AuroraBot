@@ -18,8 +18,9 @@ from aurora_agent.react_defaults import (
 )
 from aurora_agent.react_defaults import plugin as defaults_plugin
 from aurora_control import ExecutionPlug, ExecutionRequest, InstanceStateBinding, StateBinding, component_entries
+from aurora_core import plug as declare_plug
 from aurora_core.bootstrap import bootstrap
-from aurora_core.ctx import Context, StateKey
+from aurora_core.ctx import StateKey, install_context
 from aurora_core.discovery import register_plugins
 from aurora_core.hooks import HookConnections
 from aurora_core.ids import Id
@@ -43,7 +44,7 @@ def factory():
         registry = bootstrap()
         register_plugins(registry, (react_plugin(), model_plugin(), tools_plugin(), defaults_plugin()))
         registry.register(RegistryEntry(STATE, "state_key", StateKey(), "test"))
-        ctx, hooks = Context(registry), HookConnections(registry)
+        ctx, hooks = install_context(registry), HookConnections(registry)
         client = FakeModel(respond)
         resources.append((ctx, hooks, client))
 
@@ -74,12 +75,11 @@ def factory():
             current_state=transient("current"),
             timeout=10,
         )
-        tool_input, tool_output = transient("input"), transient("output")
         calls, cleaned = [], []
         entered = asyncio.Event()
 
-        async def compute(request):
-            call = tool_input.get(ctx, request)
+        @declare_plug(f"{COMPONENT}/execute")
+        async def compute(call):
             assert isinstance(call, dict)
             calls.append(call)
             if behavior == "fail":
@@ -90,7 +90,7 @@ def factory():
                     await asyncio.Event().wait()
                 finally:
                     cleaned.append(call["id"])
-            tool_output.set(ctx, request, call["arguments"]["n"] * 2)
+            return call["arguments"]["n"] * 2
 
         registry.register_many(component_entries(COMPONENT, compute, compute, provider="test"))
         identity = Id("dev.defaults:tools/compute")
@@ -115,7 +115,7 @@ def factory():
                 register_to=TOOLS,
             )
         )
-        tools.connect(identity, ExecutionPlug(COMPONENT, compute, {"input": tool_input, "output": tool_output}))
+        tools.connect(identity, ExecutionPlug.from_function(COMPONENT, compute, ctx=ctx, instance_id="compute"))
         defaults = ReActDefaults(
             agent.ctx,
             instance_id=f"{agent.instance_id}/defaults",

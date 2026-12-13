@@ -1,6 +1,5 @@
 """按显式选择创建工具实例，借用资源并向宿主发布执行端口。"""
 
-from dataclasses import replace
 from fnmatch import fnmatchcase
 
 from aurora_core import Id, plug
@@ -11,9 +10,9 @@ from .plugins.tools._meta import CLEAN, COLLECT
 
 
 class ToolCollection:
-    def __init__(self, ctx, registry, storage, *, instance_id, states, options, publish_members):
+    def __init__(self, ctx, registry, storage, *, instance_id, options, publish_members):
         self.ctx, self.registry, self.storage = ctx, registry, storage
-        self.instance_id, self.states, self.options = instance_id, states, options
+        self.instance_id, self.options = instance_id, options
         self.publish_members = publish_members
         self.catalog = None
         self.resources = {}
@@ -37,7 +36,7 @@ class ToolCollection:
     def definitions(self):
         return [self.registry.get(identity).target.definition for identity in self.tool_ids]
 
-    async def add(self, identity, spec, *, instance_id, input_state, output_state, resources, config):
+    async def add(self, identity, spec, *, instance_id, resources, config):
         """程序化应用与文件选择共用同一实例创建和资源所有权。"""
         owned = await spec.factory(
             ctx=self.ctx,
@@ -45,8 +44,6 @@ class ToolCollection:
             owner=self.options["owner"],
             resources=resources,
             instance_id=instance_id,
-            input_state=input_state,
-            output_state=output_state,
             config=config,
         )
         self._owned.append(owned)
@@ -72,19 +69,10 @@ class ToolCollection:
             name = self.options["instance_pattern"].format(collection=self.instance_id, name=spec.definition["name"])
             if name in members:
                 raise ValueError(f"工具集合实例身份重复：{name}")
-            states = {
-                role: replace(
-                    binding,
-                    location=tuple(sorted(dict(binding.location, **{self.options["location_field"]: name}).items())),
-                )
-                for role, binding in self.states.items()
-            }
             port = await self.add(
                 identity,
                 spec,
                 instance_id=name,
-                input_state=states["input"],
-                output_state=states["output"],
                 resources=self.resources,
                 config=selections.get(identity, {}),
             )

@@ -89,7 +89,7 @@ memory_plugin = PluginDeclaration(
             ),
             slots=(),
             inject=("ctx", "storage", "instance_id", "states", "options"),
-            states=("config", "input", "output"),
+            states=("config",),
             resources=(),
             inputs=("embedding",),
             options={

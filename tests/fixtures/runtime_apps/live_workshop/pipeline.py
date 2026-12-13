@@ -4,6 +4,7 @@ import asyncio
 from typing import cast
 
 from aurora_control import Branch, ExecutionPlug, ExecutionSlot, Parallel, Serial, StateBinding, While
+from aurora_core import plug as declare_plug
 from aurora_core.hooks import HookConnections
 from aurora_core.ids import Id
 from aurora_tools.execution import ToolInstance
@@ -18,7 +19,7 @@ async def declared(request):
     raise RuntimeError("请使用工具工厂创建的执行实例")
 
 
-async def create_inspector(*, registry, ctx, storage, instance_id, input_state, output_state, owner, resources, config):
+async def create_inspector(*, registry, ctx, storage, instance_id, owner, resources, config):
     hooks = HookConnections(registry)
     counter = StateBinding(PIPELINE, (("part", "count"),))
     parity = StateBinding(PIPELINE, (("part", "parity"),))
@@ -30,8 +31,10 @@ async def create_inspector(*, registry, ctx, storage, instance_id, input_state, 
     def plug(name, execute):
         return ExecutionPlug(Id(f"dev.example.workshop:handlers/{name}"), execute, instance_id=f"{instance_id}/{name}")
 
+    parameters = StateBinding(PIPELINE, (("part", "parameters"),))
+
     def arguments(request):
-        return input_state.get(ctx, request)["arguments"]
+        return cast(dict, parameters.get(ctx, request))
 
     def count(request):
         return cast(int, counter.get(ctx, request))
@@ -92,18 +95,17 @@ async def create_inspector(*, registry, ctx, storage, instance_id, input_state, 
         hooks.close()
         raise
 
-    async def execute(request):
+    @declare_plug(f"{INSPECT}/execute")
+    async def execute(frame):
+        request = frame.request
         try:
+            parameters.set(ctx, request, frame.input["call"]["arguments"])
             await pipeline.execute(request)
-            output_state.set(
-                ctx,
-                request,
-                {
-                    "count": counter.get(ctx, request),
-                    "parity": parity.get(ctx, request),
-                    **{name: binding.get(ctx, request) for name, binding in outputs.items()},
-                },
-            )
+            frame.output = {
+                "count": counter.get(ctx, request),
+                "parity": parity.get(ctx, request),
+                **{name: binding.get(ctx, request) for name, binding in outputs.items()},
+            }
         finally:
             for address in ctx.list(key=PIPELINE):
                 if dict(address.location).get("run_id") == request.run_id:
@@ -113,5 +115,5 @@ async def create_inspector(*, registry, ctx, storage, instance_id, input_state, 
         hooks.close()
 
     return ToolInstance(
-        ExecutionPlug(INSPECT, execute, {"input": input_state, "output": output_state}, instance_id=instance_id), close
+        ExecutionPlug.from_function(INSPECT, execute, ctx=ctx, instance_id=instance_id, use_frame=True), close
     )

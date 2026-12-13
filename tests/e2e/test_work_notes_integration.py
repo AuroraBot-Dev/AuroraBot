@@ -230,32 +230,29 @@ def test_tools_are_explicit_and_note_state_survives_disabling(tmp_path):
     asyncio.run(scenario())
 
 
-def test_manual_tool_uses_explicit_service_and_arbitrary_state_bindings(tmp_path):
-    from aurora_bot.runtime import MESSAGES
+def test_manual_tool_uses_explicit_service_and_independent_call_frame(tmp_path):
     from aurora_bot.work_notes import WRITE, WorkNotes
-    from aurora_control import StateBinding
+    from aurora_control import ExecutionSlot
     from aurora_tools.execution import ToolSpec
+    from aurora_tools.plugins.tools._meta import EXECUTOR
 
     async def scenario():
         host = setup(tmp_path)
         notes = WorkNotes(host.ctx, "selected-owner")
-        source = StateBinding(MESSAGES, (("part", "input"),))
-        target = StateBinding(MESSAGES, (("part", "output"),))
         request = ExecutionRequest("explicit")
-        source.set(host.ctx, request, write_call("manual", 0, "显式服务", []))
         spec = host.registry.get(WRITE).target
         assert isinstance(spec, ToolSpec) and spec.factory is not None
         tool = await spec.factory(
             ctx=host.ctx,
             storage=host.storage,
             instance_id="writer",
-            input_state=source,
-            output_state=target,
             owner="collection",
             resources={"notes": notes},
             config={},
         )
-        await tool.plug(request)
+        slot = ExecutionSlot(EXECUTOR, host.hooks, instance_id="manual")
+        slot.connect(tool.plug)
+        await slot.call(request, call=write_call("manual", 0, "显式服务", []))
         assert notes.read("inspection")["text"] == "显式服务"
         assert host.ctx.list(key=NOTES, location={"instance_id": "collection"}) == ()
         host.close()

@@ -88,7 +88,9 @@ priority = 10
 
 ## 工具集合
 
-集合按 tools 显式列表及目录 include/exclude 选择成员。相同 ID 合并，显式配置保留，排列先显式列表再目录新增成员。成员名称、状态位置和 owner 由集合 options 决定，prepare 阶段展开成员并按 collection_connections 接线。
+集合按 tools 显式列表及目录 include/exclude 选择成员。相同 ID 合并，显式配置保留，排列先显式列表再目录新增成员。成员名称和 owner 由集合 options 决定，prepare 阶段展开成员并按 collection_connections 接线。
+
+工具集合的成员使用[调用帧](../architecture/execution.md#通过插槽传参和取回结果)传递完整的 `call` 和 JSON 返回值。迁移旧装配时删除集合的 `options.location_field`、`states.input` 和 `states.output`，手工装配记忆工具时也删除后两项。保留工具执行器的批次输入、输出与当前动作状态。
 
 ## 只接入 MCP 工具
 

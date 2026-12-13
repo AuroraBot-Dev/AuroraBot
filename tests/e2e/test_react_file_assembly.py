@@ -12,6 +12,7 @@ from aurora_cli.commands.assembly import graph as export_graph
 from aurora_cli.declarations import CommandContext
 from aurora_control import ExecutionPlug, ExecutionRequest, component_entries
 from aurora_core import Id
+from aurora_core import plug as declare_plug
 from aurora_core.ctx import StateKey
 from aurora_core.discovery import Plugin
 from aurora_core.registry import RegistryEntry
@@ -117,11 +118,9 @@ def graph():
             "options": {
                 "owner": "example",
                 "instance_pattern": "{collection}/{name}",
-                "location_field": "member",
                 "tools": [{"id": str(TOOL)}] if name == "static" else [],
                 "include": ["org.aurora.mcp:tools/*"] if name == "remote" else [],
             },
-            "states": {"input": state("member_input"), "output": state("member_output")},
             "depends_on": ["catalog", "executor"],
             "resources": {"tools": {"instance": reference("clients", "clients")}}
             if name == "static"
@@ -226,17 +225,18 @@ def test_file_react_swaps_infer_and_expands_mcp_members_with_single_resource_own
     async def execute(request):
         pass
 
-    async def create_tool(*, ctx, input_state, output_state, instance_id, owner, resources, **kwargs):
+    async def create_tool(*, ctx, instance_id, owner, resources, **kwargs):
         assert owner == "example"
 
-        async def run(request):
-            output_state.set(ctx, request, {"local": True})
+        @declare_plug(f"{COMPONENT}/execute")
+        async def run(call):
+            return {"local": True}
 
         async def close():
             events.append("tool_closed")
 
         return ToolInstance(
-            ExecutionPlug(COMPONENT, run, {"input": input_state, "output": output_state}, instance_id=instance_id),
+            ExecutionPlug.from_function(COMPONENT, run, ctx=ctx, instance_id=instance_id),
             close,
         )
 

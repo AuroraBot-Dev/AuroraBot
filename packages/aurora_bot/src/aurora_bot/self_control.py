@@ -13,7 +13,7 @@ from typing import cast
 from aurora_agent.react import AgentBusyError, ReActAgent
 from aurora_agent.runtime import AgentRuntime
 from aurora_config import ConfigSchema
-from aurora_control import ExecutionRequest
+from aurora_control import CallFrame, ExecutionRequest
 from aurora_core import plug
 from aurora_core.components import ComponentFactory, bind_by_name
 from aurora_core.ctx import Context, StateKey
@@ -297,13 +297,13 @@ class SelfControl:
 
 class BoundTool(ServiceTool):
     @plug(EXECUTE)
-    async def execute(self, request: ExecutionRequest) -> None:
-        call = self.read_call(request)
+    async def execute(self, frame: CallFrame) -> None:
+        call = self.read_call(frame)
         try:
-            result = self.service.execute(self.action, call["arguments"], request, call["id"])
+            result = self.service.execute(self.action, call["arguments"], frame.request, call["id"])
         except ValueError as error:
             raise ToolExecutionError("invalid_control", str(error)) from None
-        self.output_state.set(self.ctx, request, result)
+        frame.output = result
 
 
 def plugin():

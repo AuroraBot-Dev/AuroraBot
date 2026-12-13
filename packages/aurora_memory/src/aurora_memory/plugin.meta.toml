@@ -150,8 +150,6 @@ embedding = "借用向量模型计算向量并识别索引空间"
 
 [components.tool.states]
 config = "读取分块、重叠和索引版本配置"
-input = "读取工具调用参数"
-output = "写入当前记忆操作结果"
 
 [contracts.configuration]
 format = "json-schema"
