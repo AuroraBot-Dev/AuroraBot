@@ -7,8 +7,8 @@ import { binding } from './draft';
 import { optionSchema } from './plan';
 import { useWorkspace } from './workspace';
 const w = useWorkspace();
-const editing = computed(() => w.current.tab === 'canvas');
-const instance = computed(() => (editing.value || w.current.tab === 'graph' ? w.instance : undefined));
+const editing = computed(() => !!w.instance);
+const instance = computed(() => w.instance);
 const component = computed(() => instance.value?.contract ?? w.plugin?.manifest.components?.[w.current.component]);
 const fields = computed(() => {
   const spec = instance.value;
@@ -68,16 +68,14 @@ const bindings = computed(() =>
 <template>
   <aside class="column inspector">
     <h2 class="pane-title"><ScanEye />检查器</h2>
-    <div v-if="w.plugin" :key="w.current.instance + w.current.component + w.current.tab" class="scroll">
+    <div v-if="w.plugin" :key="w.current.instance + w.current.plugin + w.current.component" class="scroll">
       <section class="source">
         <h3>{{ instance ? w.current.instance : w.current.component || w.plugin.name }}</h3>
-        <button v-if="instance" class="link" @click="w.tab('plugin')">
+        <button v-if="instance" class="link" @click="w.openPlugin(w.plugin.name)">
           {{ w.plugin.name }} · {{ w.current.component }} <ArrowUpRight />
         </button>
-        <span>{{ w.plugin.distribution.name }} · {{ w.plugin.distribution.version }}</span>
+        <span v-if="!editing">{{ w.plugin.distribution.name }} · {{ w.plugin.distribution.version }}</span>
         <code v-if="!editing">{{ w.plugin.source }}</code>
-        <span v-else class="help">可选任意声明的导出，资源类型需另行确认。</span>
-        <code v-if="instance">[instances.{{ w.current.instance }}]</code>
       </section>
       <section v-if="instance && fields.length">
         <h4>实例选项</h4>
@@ -100,8 +98,13 @@ const bindings = computed(() =>
       </section>
       <template v-if="component">
         <template v-for="type in roles" :key="type">
-          <section v-if="component[type]?.length">
-            <h4>{{ labels[type] }}</h4>
+          <details
+            v-if="component[type]?.length"
+            :open="!editing || (!w.ports && ['inputs', 'optional_inputs', 'resource_maps', 'resources'].includes(type))"
+          >
+            <summary>
+              {{ labels[type] }}<small>{{ component[type]?.length }}</small>
+            </summary>
             <div
               v-for="role in component[type]"
               :key="role"
@@ -109,7 +112,6 @@ const bindings = computed(() =>
               :class="{
                 picked:
                   w.current.point?.port === role &&
-                  w.current.tab === 'graph' &&
                   (type === 'resources'
                     ? w.current.point.side === 'export'
                     : type.endsWith('states')
@@ -123,7 +125,7 @@ const bindings = computed(() =>
                   <button
                     v-if="type === 'resources'"
                     class="link"
-                    @click="w.filter('resource', { name: w.current.instance, port: role, side: 'export' })"
+                    @click="w.inspect({ name: w.current.instance, port: role, side: 'export' })"
                   >
                     查使用者
                   </button>
@@ -131,7 +133,7 @@ const bindings = computed(() =>
                     <button
                       v-if="Object.hasOwn(instance.states, role)"
                       class="link"
-                      @click="w.filter('state', { name: w.current.instance, port: role, side: 'state' })"
+                      @click="w.inspect({ name: w.current.instance, port: role, side: 'state' })"
                     >
                       查地址
                     </button>
@@ -141,6 +143,7 @@ const bindings = computed(() =>
                     v-else-if="editing && type !== 'resource_maps'"
                     class="port-choice"
                     :class="{ missing: type === 'inputs' && !binding(instance, role) }"
+                    title="列出已声明的导出，类型兼容性需另行确认"
                     :aria-label="`绑定 ${role}`"
                     :value="JSON.stringify(binding(instance, role)) ?? ''"
                     @change="choose(role, $event)"
@@ -160,7 +163,7 @@ const bindings = computed(() =>
                       :key="to.member ?? role"
                       :disabled="!w.index.instances.get(from.name)?.exports.includes(from.port)"
                       class="link"
-                      @click="w.openInstance(from.name, 'resource', from)"
+                      @click="w.locate(from.name)"
                     >
                       {{ to.member ? `${to.member} → ` : '' }}{{ from.name }}.{{ from.port }} <ArrowUpRight />
                     </button>
@@ -170,17 +173,19 @@ const bindings = computed(() =>
               </div>
               <p>{{ component.role_descriptions?.[type]?.[role] }}</p>
             </div>
-          </section>
+          </details>
         </template>
         <template v-for="type in ports" :key="type">
-          <section v-if="component[type].length">
-            <h4>{{ type === 'slots' ? '插槽' : '插头' }}</h4>
+          <details v-if="component[type].length" :open="w.ports">
+            <summary>
+              {{ type === 'slots' ? '插槽' : '插头' }}<small>{{ component[type].length }}</small>
+            </summary>
             <div class="role" v-for="key in component[type]" :key="key">
               <button
                 v-if="instance"
                 class="link"
                 @click="
-                  w.filter('call', {
+                  w.inspect({
                     name: w.current.instance,
                     side: type === 'slots' ? 'slot' : 'plug',
                     port: w.plugin.manifest.definitions[key]!.id,
@@ -192,20 +197,17 @@ const bindings = computed(() =>
               <code v-else>{{ w.plugin.manifest.definitions[key]?.id }}</code>
               <p>{{ w.plugin.manifest.definitions[key]?.summary }}</p>
             </div>
-          </section>
+          </details>
         </template>
       </template>
-      <section v-if="instance?.depends_on.length">
-        <h4>生命周期 · depends_on</h4>
-        <button
-          v-for="name in instance.depends_on"
-          :key="name"
-          class="link role"
-          @click="w.openInstance(name, 'dependency')"
-        >
+      <details v-if="instance?.depends_on.length">
+        <summary>
+          前置依赖 <small>{{ instance.depends_on.length }}</small>
+        </summary>
+        <button v-for="name in instance.depends_on" :key="name" class="link role" @click="w.locate(name)">
           {{ name }}
         </button>
-      </section>
+      </details>
     </div>
   </aside>
 </template>

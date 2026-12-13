@@ -1,25 +1,21 @@
-import type { Kind, Point, Snapshot } from './plan';
+import type { Point, Snapshot } from './plan';
 
 import { computed, ref, shallowRef } from 'vue';
 
 import { defineStore } from 'pinia';
 
 import { useDraft } from './draft';
-import { declaration, ends, indexPlan, related } from './plan';
+import { declaration, indexPlan, related, same } from './plan';
 
 interface Location {
-  tab: 'canvas' | 'graph' | 'manifest' | 'plugin';
   plugin: string;
   component: string;
   instance: string;
-  kind: Kind;
   point?: Point;
-  depth: number;
-  scroll: number;
 }
 
 function initial(): Location {
-  return { tab: 'plugin', plugin: '', component: '', instance: '', kind: 'resource', depth: 1, scroll: 0 };
+  return { plugin: '', component: '', instance: '' };
 }
 
 export const useWorkspace = defineStore('workspace', () => {
@@ -31,7 +27,36 @@ export const useWorkspace = defineStore('workspace', () => {
   const dock = ref('output');
   const mode = ref('plugins');
   const search = ref('');
-  const list = ref(false);
+  const dark = ref(localStorage.getItem('editor.theme') !== 'light');
+  const collapsed = ref(localStorage.getItem('editor.collapsed') !== 'false');
+  const detail = ref('');
+  const ports = ref(false);
+  const source = ref<null | string>(null);
+  const slot = ref('');
+  const dragging = ref('');
+  function showDock(name: string) {
+    dock.value = name;
+    collapsed.value = false;
+  }
+  function showPorts(owner: null | string = null, id = '') {
+    source.value = owner;
+    slot.value = id;
+    ports.value = true;
+  }
+  function inspect(point: Point) {
+    if (point.side === 'slot') {
+      showPorts(snapshot.value?.lifecycle.includes(point.port) ? null : point.name, point.port);
+      return;
+    }
+    if (point.side === 'plug') {
+      const group = index.value.groups.find((g) => g.kind === 'call' && g.targets.some((t) => same(t.to, point)));
+      if (group?.from) {
+        showPorts(snapshot.value?.lifecycle.includes(group.from.port) ? null : group.from.name, group.from.port);
+      }
+    }
+    go({ point });
+    showDock('references');
+  }
   const current = ref(initial());
   const past = ref<Location[]>([]);
   const future = ref<Location[]>([]);
@@ -41,7 +66,7 @@ export const useWorkspace = defineStore('workspace', () => {
     () => snapshot.value?.plan,
     () => catalog.value,
   );
-  const index = computed(() => indexPlan(draft.plan.value, catalog.value));
+  const index = computed(() => indexPlan(draft.plan.value, catalog.value, snapshot.value?.lifecycle));
   const focus = ref('');
   const all = ref(false);
   const addedAt = new Map<string, { x: number; y: number }>();
@@ -50,9 +75,11 @@ export const useWorkspace = defineStore('workspace', () => {
     const spec = index.value.instances.get(name);
     if (!spec) return;
     if (center || !focus.value) focus.value = name;
-    go({ tab: 'canvas', plugin: spec.plugin, component: spec.component, instance: name, point: undefined });
+    detail.value = '';
+    go({ plugin: spec.plugin, component: spec.component, instance: name, point: undefined });
   }
   function add(plugin: string, component: string, position?: { x: number; y: number }) {
+    ports.value = false;
     let name = component;
     let suffix = 2;
     while (index.value.instances.has(name)) name = `${component}_${suffix++}`;
@@ -64,6 +91,10 @@ export const useWorkspace = defineStore('workspace', () => {
     dock.value = problems.value.length > 0 ? 'problems' : 'changes';
   }
   function repairSelection() {
+    if (source.value !== null && !index.value.instances.has(source.value)) {
+      source.value = null;
+      slot.value = '';
+    }
     const fallback = index.value.instances.keys().next().value ?? '';
     if (!index.value.instances.has(focus.value)) focus.value = fallback;
     if (current.value.instance && !index.value.instances.has(current.value.instance)) {
@@ -92,20 +123,8 @@ export const useWorkspace = defineStore('workspace', () => {
     canvasKey.value++;
   }
   const plugin = computed(() => catalog.value.get(current.value.plugin));
-  const instances = computed(() =>
-    [...index.value.instances].filter(([, spec]) => spec.plugin === current.value.plugin),
-  );
   const instance = computed(() => index.value.instances.get(current.value.instance));
   const problems = computed(() => [error.value, notice.value, ...index.value.problems].filter(Boolean));
-  const groups = computed(() => {
-    const { kind, instance, point, depth } = current.value;
-    return related(
-      index.value.groups.filter((g) => g.kind === kind),
-      instance,
-      point,
-      depth,
-    );
-  });
   const references = computed(() => {
     const { point, instance: name } = current.value;
     return related(index.value.groups, name, point);
@@ -114,48 +133,31 @@ export const useWorkspace = defineStore('workspace', () => {
   function go(changes: Partial<Location>) {
     past.value.push(current.value);
     future.value = [];
-    current.value = { ...current.value, scroll: 0, ...changes };
+    current.value = { ...current.value, ...changes };
   }
   function move(back: boolean) {
     const next = (back ? past : future).value.pop();
     if (!next) return;
     (back ? future : past).value.push(current.value);
     current.value = next;
-    if (next.tab === 'canvas') focus.value = next.instance;
+    if (next.instance) focus.value = next.instance;
   }
   function openPlugin(name: string, component?: string) {
     const target = catalog.value.get(name);
     if (!target) return;
-    go({ ...initial(), plugin: name, component: component ?? Object.keys(target.manifest.components ?? {})[0] ?? '' });
+    if (focus.value) {
+      detail.value = name;
+    } else {
+      go({
+        ...initial(),
+        plugin: name,
+        component: component ?? Object.keys(target.manifest.components ?? {})[0] ?? '',
+      });
+    }
   }
-  function openInstance(name: string, kind?: Kind, point?: Point) {
-    const spec = index.value.instances.get(name);
-    if (!spec) return;
-    const first = index.value.groups.find((g) => ends(g).some((p) => p.name === name));
-    go({
-      tab: 'graph',
-      plugin: spec.plugin,
-      component: spec.component,
-      instance: name,
-      kind: kind ?? first?.kind ?? 'resource',
-      point,
-      depth: 1,
-    });
-  }
-  function tab(tab: Location['tab']) {
-    if (tab === 'canvas') {
-      canvas(
-        instance.value
-          ? current.value.instance
-          : (instances.value.find(([, spec]) => spec.component === current.value.component)?.[0] ?? focus.value),
-      );
-    } else if (tab === 'graph' && !instance.value) {
-      const name = instances.value.find(([, spec]) => spec.component === current.value.component)?.[0];
-      if (name) openInstance(name);
-    } else go({ tab });
-  }
-  function filter(kind: Kind, point?: Point) {
-    go({ tab: 'graph', kind, point, depth: point ? 1 : current.value.depth });
+  function locate(name: string) {
+    ports.value = false;
+    canvas(name);
   }
   function matches(name: string, id = '') {
     const entry = catalog.value.get(name);
@@ -173,15 +175,17 @@ export const useWorkspace = defineStore('workspace', () => {
     );
   }
 
-  function firstTab() {
-    return current.value.tab === 'canvas' ? 'changes' : 'output';
-  }
   let generation = 0;
   async function load(key = file.value) {
     draft.clear();
     addedAt.clear();
     all.value = false;
     focus.value = '';
+    detail.value = '';
+    ports.value = false;
+    source.value = null;
+    slot.value = '';
+    dragging.value = '';
     const request = ++generation;
     const previous = snapshot.value;
     const old = current.value;
@@ -239,7 +243,7 @@ export const useWorkspace = defineStore('workspace', () => {
         if (changed || !previous || !retain) {
           canvas(focus.value);
           past.value = [];
-          mode.value = 'instances';
+          mode.value = 'assets';
           search.value = '';
         }
       } else mode.value = 'plugins';
@@ -250,7 +254,8 @@ export const useWorkspace = defineStore('workspace', () => {
     } finally {
       if (request === generation) {
         loading.value = false;
-        dock.value = problems.value.length > 0 ? 'problems' : firstTab();
+        dock.value = focus.value ? 'changes' : 'output';
+        if (problems.value.length > 0) showDock('problems');
       }
     }
   }
@@ -274,24 +279,29 @@ export const useWorkspace = defineStore('workspace', () => {
     dock,
     mode,
     search,
-    list,
+    dark,
+    collapsed,
+    showDock,
+    detail,
+    ports,
+    source,
+    slot,
+    showPorts,
+    inspect,
+    locate,
+    dragging,
     current,
     past,
     future,
     catalog,
     index,
     plugin,
-    instances,
     instance,
     problems,
-    groups,
     references,
     go,
     move,
     openPlugin,
-    openInstance,
-    tab,
-    filter,
     matches,
     load,
   };

@@ -1,17 +1,17 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import { onMounted, onUnmounted, ref, watch } from 'vue';
 
 import { KunSplitPane } from '@kungal/ui-vue';
 import {
   ArrowLeft,
   ArrowRight,
-  Braces,
   FolderOpen,
   GitFork,
-  Puzzle,
+  Moon,
   Redo2,
   RefreshCw,
   RotateCcw,
+  Sun,
   Undo2,
   Workflow,
 } from '@lucide/vue';
@@ -20,32 +20,35 @@ import Dock from './Dock.vue';
 import Explorer from './Explorer.vue';
 import Inspector from './Inspector.vue';
 import PluginView from './PluginView.vue';
+import Ports from './Ports.vue';
 import Preview from './Preview.vue';
-import Relations from './Relations.vue';
 import ResourceCanvas from './ResourceCanvas.vue';
 import { useWorkspace } from './workspace';
 
 const w = useWorkspace();
-const tabs = [
-  { key: 'canvas', label: '装配画布', icon: Workflow },
-  { key: 'plugin', label: '插件说明', icon: Puzzle },
-  { key: 'graph', label: '装配关系', icon: GitFork },
-  { key: 'manifest', label: '清单', icon: Braces },
-] as const;
 const labels: Record<string, string> = {
   default: '正式预设 · default.toml',
   simple: '基础对话 · simple.toml',
   onboarding: '安装助手 · assembly.toml',
   custom: '自选装配',
 };
-const canGraph = computed(() => w.instance || w.instances.some(([, spec]) => spec.component === w.current.component));
-const scroller = ref<HTMLElement>();
+const info = ref<HTMLDialogElement>();
 watch(
-  () => w.current,
-  () => {
-    if (scroller.value) scroller.value.scrollTop = w.current.scroll;
+  () => w.detail,
+  (name) => {
+    if (name) info.value?.showModal();
+    else info.value?.close();
   },
   { flush: 'post' },
+);
+watch(
+  () => w.dark,
+  (dark) => {
+    const theme = dark ? 'dark' : 'light';
+    document.documentElement.dataset.theme = theme;
+    localStorage.setItem('editor.theme', theme);
+  },
+  { immediate: true },
 );
 const confirmation = ref<HTMLDialogElement>();
 const pending = ref<string>();
@@ -93,7 +96,7 @@ onUnmounted(() => {
       <button title="重置草稿" aria-label="重置草稿" :disabled="!w.canUndo && !w.canRedo" @click="replace()">
         <RotateCcw />
       </button>
-      <button class="draft-count" @click="w.dock = 'changes'">
+      <button class="draft-count" @click="w.showDock('changes')">
         {{ w.changes.length ? `草稿 · ${w.changes.length} 项修改` : '装配草稿' }}
       </button>
       <Preview />
@@ -112,7 +115,18 @@ onUnmounted(() => {
       <option v-for="(path, key) in w.files" :key="key" :value="key">{{ labels[key] ?? path }}</option>
     </select>
     <button aria-label="刷新" title="刷新" :disabled="w.loading" @click="replace(w.file)"><RefreshCw /></button>
+    <button
+      :aria-label="w.dark ? '切换浅色模式' : '切换暗色模式'"
+      :title="w.dark ? '切换浅色模式' : '切换暗色模式'"
+      @click="w.dark = !w.dark"
+    >
+      <Sun v-if="w.dark" /><Moon v-else />
+    </button>
   </header>
+  <dialog ref="info" class="preview plugin-dialog" aria-label="插件说明" @close="w.detail = ''">
+    <button class="close-info" @click="info?.close()">关闭</button>
+    <PluginView v-if="w.detail" :key="w.detail" />
+  </dialog>
   <dialog ref="confirmation" class="preview discard" aria-label="放弃装配草稿">
     <h2>放弃当前草稿？</h2>
     <p>有 {{ w.changes.length }} 项改动。继续后将清空这些改动和撤销记录。</p>
@@ -142,31 +156,28 @@ onUnmounted(() => {
       >
         <template #start>
           <main class="column">
-            <div class="tabs">
-              <button aria-label="后退" title="后退" :disabled="!w.past.length" @click="w.move(true)">
-                <ArrowLeft />
-              </button>
-              <button aria-label="前进" title="前进" :disabled="!w.future.length" @click="w.move(false)">
-                <ArrowRight />
-              </button>
-              <button
-                v-for="t in tabs"
-                :key="t.key"
-                :disabled="(t.key === 'graph' && !canGraph) || (t.key === 'canvas' && !w.focus)"
-                :class="{ active: w.current.tab === t.key }"
-                @click="w.tab(t.key)"
-              >
-                <component :is="t.icon" />{{ t.label }}
-              </button>
-            </div>
-            <div ref="scroller" class="scroll document" @scroll="w.current.scroll = scroller?.scrollTop ?? 0">
-              <p v-if="w.loading" class="placeholder">正在读取发行目录…</p>
-              <p v-else-if="!w.plugin" class="placeholder">无法加载目录，请检查下方诊断并刷新。</p>
-              <ResourceCanvas v-else-if="w.current.tab === 'canvas'" :key="w.canvasKey" />
-              <PluginView v-else-if="w.current.tab === 'plugin'" />
-              <Relations v-else-if="w.current.tab === 'graph'" />
-              <pre v-else>{{ JSON.stringify(w.plugin.manifest, null, 2) }}</pre>
-            </div>
+            <p v-if="w.loading" class="placeholder">正在读取发行目录…</p>
+            <p v-else-if="!w.plugin" class="placeholder">无法加载目录，请检查下方诊断并刷新。</p>
+            <div v-else-if="!w.focus" class="scroll"><PluginView :key="w.current.plugin" /></div>
+            <template v-else>
+              <div class="blueprint-tools">
+                <button aria-label="后退" title="后退" :disabled="!w.past.length" @click="w.move(true)">
+                  <ArrowLeft />
+                </button>
+                <button aria-label="前进" title="前进" :disabled="!w.future.length" @click="w.move(false)">
+                  <ArrowRight />
+                </button>
+                <b>蓝图</b>
+                <div class="layers">
+                  <button :aria-pressed="!w.ports" @click="w.ports = false"><Workflow />资源接线</button>
+                  <button :aria-pressed="w.ports" @click="w.ports = true"><GitFork />插槽与插头</button>
+                </div>
+              </div>
+              <div class="blueprint">
+                <ResourceCanvas :key="w.canvasKey" :class="{ covered: w.ports }" />
+                <Ports v-if="w.ports" />
+              </div>
+            </template>
           </main>
         </template>
         <template #end><Inspector /></template>

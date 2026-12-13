@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 
-import { Box, ChevronDown, Package, Plus, Puzzle, Search } from '@lucide/vue';
+import { Box, ChevronDown, GripVertical, Package, Search } from '@lucide/vue';
 
 import { declaration } from './plan';
 import { useWorkspace } from './workspace';
@@ -18,6 +18,16 @@ const assets = computed(() =>
       : [],
   ),
 );
+const categories = computed(() =>
+  Object.entries(Object.groupBy(assets.value, (a) => w.catalog.get(a.plugin)?.distribution.name ?? '')),
+);
+function drag(event: DragEvent, plugin: string, component: string) {
+  if (!event.dataTransfer) return;
+  event.dataTransfer.effectAllowed = 'copy';
+  event.dataTransfer.setData('application/aurora-component', `${plugin}/${component}`);
+  w.ports = false;
+  w.dragging = component;
+}
 const packages = computed(() => {
   const plugins = [...w.catalog.values()].filter((p) => w.matches(p.name));
   return Object.entries(Object.groupBy(plugins, (p) => p.distribution.name));
@@ -26,42 +36,37 @@ const packages = computed(() => {
 <template>
   <nav class="rail column" aria-label="工作区导航">
     <div class="switcher">
-      <button :class="{ active: w.mode === 'plugins' }" @click="w.mode = 'plugins'">
-        <Puzzle /> 插件库 <small>{{ w.catalog.size }}</small>
+      <button :disabled="!w.focus" :class="{ active: w.mode === 'assets' }" @click="w.mode = 'assets'">组件</button>
+      <button :disabled="!w.focus" :class="{ active: w.mode === 'instances' }" @click="w.mode = 'instances'">
+        实例 <small>{{ w.index.instances.size }}</small>
       </button>
-      <button :disabled="!w.snapshot?.plan" :class="{ active: w.mode === 'instances' }" @click="w.mode = 'instances'">
-        <Box /> 实例 <small>{{ w.index.instances.size }}</small>
-      </button>
+      <button :class="{ active: w.mode === 'plugins' }" @click="w.mode = 'plugins'">插件库</button>
     </div>
     <label class="search"
-      ><Search /><input v-model="w.search" type="search" aria-label="搜索插件和实例" placeholder="名称、标题或公共 ID"
+      ><Search /><input v-model="w.search" type="search" aria-label="搜索插件和实例" placeholder="搜索名称或公共 ID"
     /></label>
-    <button
-      v-if="w.focus"
-      class="assets-toggle"
-      @click="
-        w.mode = w.mode === 'assets' ? 'instances' : 'assets';
-        if (w.mode === 'assets') w.tab('canvas');
-      "
-    >
-      <Plus />{{ w.mode === 'assets' ? '返回实例' : '添加组件' }}
-    </button>
     <div class="scroll tree">
       <template v-if="w.mode === 'assets'">
-        <p class="asset-help">已启用的插件 · 拖到画布或点击添加</p>
-        <button
-          v-for="a in assets"
-          :key="a.plugin + a.component"
-          class="asset"
-          draggable="true"
-          :title="a.plugin"
-          @dragstart="$event.dataTransfer?.setData('application/aurora-component', `${a.plugin}/${a.component}`)"
-          @click="w.add(a.plugin, a.component)"
-        >
-          <Box /><span
-            >{{ a.title }}<code>{{ a.component }}</code></span
-          ><Plus />
-        </button>
+        <p class="asset-help">拖到蓝图创建实例，或点击添加</p>
+        <details v-for="[pkg, items] in categories" :key="pkg" class="palette" :data-package="pkg" open>
+          <summary>
+            <ChevronDown />{{ pkg }} <small>{{ items?.length }}</small>
+          </summary>
+          <button
+            v-for="a in items"
+            :key="a.plugin + a.component"
+            class="asset"
+            draggable="true"
+            :title="a.plugin"
+            @dragstart="drag($event, a.plugin, a.component)"
+            @dragend="w.dragging = ''"
+            @click="w.add(a.plugin, a.component)"
+          >
+            <GripVertical /><span
+              >{{ a.title }}<code>{{ a.component }}</code></span
+            >
+          </button>
+        </details>
       </template>
       <template v-else-if="w.mode === 'plugins'">
         <details v-for="[name, plugins] in packages" :key="name" open>
@@ -87,7 +92,7 @@ const packages = computed(() => {
           class="instance"
           :class="{ active: name === w.current.instance }"
           :title="spec.plugin"
-          @click="w.current.tab === 'graph' ? w.openInstance(name) : w.canvas(name)"
+          @click="w.locate(name)"
         >
           <Box />{{ name }}
         </button>

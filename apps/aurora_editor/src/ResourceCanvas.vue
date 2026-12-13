@@ -3,7 +3,7 @@ import type { Connection, Edge, EdgeChangeset, Node } from '@xyflow/vue';
 
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 
-import { Maximize, Minus, Plus, Unplug, Workflow } from '@lucide/vue';
+import { Maximize, Minus, Plus, Unplug } from '@lucide/vue';
 import { Background, MarkerType, setupVueFlow, VueFlow } from '@xyflow/vue';
 
 import { inputs } from './draft';
@@ -28,7 +28,7 @@ const edges = computed<Edge[]>(() => {
       const id = encodeURIComponent(JSON.stringify([to.name, to.port, to.member]));
       const active = selected.value === id;
       const changed = w.changes.some((c) => c.kind === 'bind' && c.name === to.name && c.role === to.port);
-      const normal = changed ? '#0b9b77' : '#6285d8';
+      const normal = changed ? '#0b9b77' : 'var(--edge)';
       const color = active ? '#e58933' : normal;
       return {
         id,
@@ -65,6 +65,7 @@ function detach() {
 }
 function remove(event: KeyboardEvent) {
   if (
+    !w.ports &&
     !document.querySelector('dialog[open]') &&
     event.key === 'Delete' &&
     active.value &&
@@ -165,6 +166,7 @@ watch(
   },
 );
 function drop(event: DragEvent) {
+  w.dragging = '';
   const asset = event.dataTransfer?.getData('application/aurora-component');
   if (!asset) return;
   const [plugin, component] = asset.split('/');
@@ -176,9 +178,8 @@ onMounted(() => window.addEventListener('keydown', remove));
 onUnmounted(() => window.removeEventListener('keydown', remove));
 </script>
 <template>
-  <div class="board" @dragover.prevent @drop.prevent="drop">
+  <div class="board">
     <div class="board-tools">
-      <Workflow /> 资源接线
       <button
         :class="{ active: !w.all }"
         @click="
@@ -196,7 +197,8 @@ onUnmounted(() => window.removeEventListener('keydown', remove));
       <button aria-label="放大" @click="flow.zoomIn()"><Plus /></button>
       <button aria-label="适应画布" @click="fit"><Maximize /></button>
     </div>
-    <div class="stage">
+    <div class="stage" :class="{ dropping: !!w.dragging }" @dragover.prevent @drop.prevent="drop">
+      <div v-if="w.dragging" class="drop-hint">松开创建 {{ w.dragging }}</div>
       <VueFlow
         v-model:nodes="nodes"
         :edges="edges"
@@ -214,7 +216,7 @@ onUnmounted(() => window.removeEventListener('keydown', remove));
           w.canvas($event.node.id, false);
         "
       >
-        <Background :gap="18" color="#c5d2e6" bg-color="#f6f8fc" />
+        <Background :gap="18" color="var(--dot)" bg-color="var(--canvas)" />
         <template #node-instance="{ id }"><ResourceNode :name="id" /></template>
       </VueFlow>
       <div v-if="active" class="wire-actions">

@@ -20,7 +20,7 @@ button.preview-button {
   padding: 7px 12px;
   font-size: 13px;
   color: white;
-  background: var(--blue);
+  background: #305ec6;
 }
 
 .preview {
@@ -28,6 +28,7 @@ button.preview-button {
   padding: 20px;
   margin: auto;
   color: var(--ink);
+  background: var(--surface);
   border-radius: 14px;
   box-shadow: 0 14px 42px #172c5033;
 }
@@ -69,38 +70,14 @@ button.preview-button {
 }
 
 .actions .draft-count,
-.board-tools button.active,
-.rail .assets-toggle {
+.board-tools button.active {
   padding: 6px 11px;
   font-size: 13px;
   font-weight: 600;
-  color: #2859c6;
-  background: #e6eeff;
+  color: var(--blue);
+  background: var(--tint);
 }
 
-.rail .assets-toggle {
-  justify-content: center;
-  margin: 0 10px 10px;
-}
-
-.asset-help {
-  padding: 5px 6px 9px;
-  font-size: 12px;
-  color: var(--hint);
-}
-
-.rail .tree .asset {
-  padding: 9px 8px;
-  cursor: grab;
-}
-
-.asset code {
-  display: block;
-  font-size: 12px;
-  color: var(--hint);
-}
-
-.asset svg:last-child,
 .resource-heading svg:last-child,
 .legend span,
 .board-tools span {
@@ -111,7 +88,8 @@ button.preview-button {
   display: flex;
   flex: 1;
   flex-direction: column;
-  min-height: 360px;
+  height: 100%;
+  min-height: 0;
 }
 
 .stage {
@@ -136,10 +114,6 @@ button.preview-button {
   color: var(--teal);
 }
 
-.board-tools button:first-of-type {
-  margin-left: 12px;
-}
-
 .legend {
   font-size: 12px;
   color: var(--hint);
@@ -160,7 +134,7 @@ button.preview-button {
 }
 
 .legend i:nth-child(3) {
-  background: white;
+  background: var(--surface);
   border: 2px solid #dc594d;
 }
 
@@ -170,9 +144,9 @@ button.preview-button {
     14px/1.35 Consolas,
     'Microsoft YaHei',
     monospace;
-  color: #233550;
-  background: white;
-  border: 1px solid #becce1;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
   border-radius: 12px;
   box-shadow: 0 3px 9px #1d366610;
 }
@@ -187,13 +161,13 @@ button.preview-button {
 .resource-heading {
   gap: 10px;
   padding: 12px;
-  background: #eff4fc;
-  border-bottom: 1px solid #dce5f1;
+  background: var(--fog);
+  border-bottom: 1px solid var(--line);
   border-radius: 11px 11px 0 0;
 }
 
 .resource-heading svg {
-  color: #496cc4;
+  color: var(--blue);
 }
 
 .resource-heading svg:last-child {
@@ -246,7 +220,7 @@ button.preview-button {
   position: relative;
   height: 29px;
   padding: 0 15px;
-  color: #53637d;
+  color: var(--ink);
 }
 
 .socket span {
@@ -257,16 +231,16 @@ button.preview-button {
 
 .socket.outlet {
   justify-content: end;
-  color: #087766;
+  color: var(--teal);
 }
 
 .socket .vue-flow__handle {
   width: 14px;
   height: 14px;
-  background: white;
+  background: var(--surface);
   border: 2px solid #6e8edb;
   border-radius: 50%;
-  box-shadow: 0 0 0 2px white;
+  box-shadow: 0 0 0 2px var(--surface);
 }
 
 .socket.filled .vue-flow__handle {
@@ -279,11 +253,11 @@ button.preview-button {
 }
 
 .socket.required:not(.filled) {
-  color: #ba3c35;
+  color: var(--danger);
 }
 
 .socket.required:not(.filled) .vue-flow__handle {
-  background: #ffede9;
+  background: var(--surface);
   border-color: #dc594d;
 }
 
@@ -300,7 +274,7 @@ button.preview-button {
   padding: 6px 12px;
   font-size: 13px;
   white-space: nowrap;
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 8px;
   box-shadow: 0 3px 14px #24478420;
@@ -309,7 +283,7 @@ button.preview-button {
 
 .wire-actions button {
   padding: 4px 7px;
-  color: #b74830;
+  color: var(--danger);
 }
 
 .role .port-choice,
@@ -321,7 +295,7 @@ button.preview-button {
     'Microsoft YaHei',
     monospace;
   color: var(--blue);
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 6px;
 }
@@ -331,7 +305,7 @@ button.preview-button {
 }
 
 .role .port-choice.missing {
-  color: #b13b27;
+  color: var(--danger);
   border-color: #ee9882;
 }
 
@@ -341,12 +315,4 @@ button.preview-button {
 
 .tools-row {
   justify-content: space-between;
-}
-
-.source .help {
-  padding: 6px 8px;
-  font-size: 12px;
-  color: #715222;
-  background: #fff7e4;
-  border-radius: 6px;
 }

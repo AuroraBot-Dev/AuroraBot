@@ -9,6 +9,7 @@ from pathlib import Path
 
 import tomlkit
 from aurora_config.templates import checked_path
+from aurora_core.lifecycle import CLEAN, CONFIG, PREPARE, START, STOP
 from aurora_host.assembly import AssemblyPlan
 from aurora_host.catalog import installed_plugins
 from aurora_host.inspection import describe_plan
@@ -59,6 +60,7 @@ def query(selection: str, request: dict | None = None) -> dict:
     snapshot = {
         "root": str(ROOT),
         "python": sys.executable,
+        "lifecycle": [str(phase) for phase in (CONFIG, PREPARE, START, STOP, CLEAN)],
         "files": files,
         "plugins": {},
     }

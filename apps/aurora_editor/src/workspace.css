@@ -1,0 +1,378 @@
+.blueprint {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.blueprint > .board {
+  position: absolute;
+  inset: 0;
+}
+
+.covered {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.blueprint-tools,
+.layers,
+.ref-target,
+.port-row,
+.branch-name,
+.inspector summary {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+}
+
+.blueprint-tools {
+  padding: 7px 12px;
+  font-size: 13px;
+  border-bottom: 1px solid var(--line);
+}
+
+.blueprint-tools button {
+  padding: 6px;
+  color: var(--hint);
+}
+
+.layers {
+  padding: 3px;
+  margin-left: auto;
+  background: var(--fog);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+
+.layers button {
+  padding: 5px 11px;
+}
+
+.layers [aria-pressed='true'],
+.branch-card .active,
+.port-row.active {
+  color: var(--blue);
+  background: var(--tint);
+}
+
+.board-tools {
+  height: 46px;
+}
+
+.board-tools button {
+  font-size: 13px;
+}
+
+.board-tools select {
+  padding: 3px 10px;
+  font-size: 13px;
+}
+
+.inspector summary {
+  padding: 8px 15px;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--fog);
+  border-block: 1px solid var(--line);
+}
+
+.inspector summary::before {
+  font-size: 16px;
+  line-height: 1;
+  color: var(--hint);
+  content: '›';
+}
+
+.inspector details[open] > summary::before {
+  transform: rotate(90deg);
+}
+
+.inspector summary small,
+.dock-tabs button:last-child,
+.port-row small {
+  margin-left: auto;
+}
+
+.inspector .role {
+  padding-block: 8px;
+}
+
+.inspector .role p {
+  font-size: 12px;
+}
+
+.inspector .source {
+  padding-block: 14px;
+}
+
+.inspector .source h3 {
+  font-size: 19px;
+}
+
+.plugin-dialog {
+  max-height: 84vh;
+  padding: 0;
+}
+
+.close-info {
+  position: sticky;
+  top: 15px;
+  float: right;
+  padding: 6px 10px;
+  margin: 14px;
+  color: var(--blue);
+  background: var(--tint);
+}
+
+.plugin-dialog .badge {
+  margin-right: 60px;
+}
+
+.plugin .muted {
+  margin-top: 10px;
+}
+
+.plugin details {
+  margin-top: 10px;
+}
+
+.plugin pre {
+  padding: 14px;
+  background: var(--fog);
+}
+
+footer {
+  position: relative;
+  min-height: 36px;
+  max-height: calc(100dvh - 420px);
+}
+
+.resize-bar {
+  position: absolute;
+  top: -5px;
+  right: 0;
+  left: 0;
+  z-index: 9;
+  height: 10px;
+  touch-action: none;
+  cursor: ns-resize;
+}
+
+.resize-bar::before {
+  position: absolute;
+  inset: 4px 48%;
+  content: '';
+  background: var(--hint);
+  border-radius: 4px;
+  opacity: 0.55;
+}
+
+.resize-bar:hover::before,
+.resize-bar:active::before,
+.resize-bar:focus-visible::before {
+  inset-inline: 0;
+  background: var(--blue);
+  opacity: 1;
+}
+
+.refs {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.ref-target small {
+  flex: none;
+}
+
+.refs b {
+  min-width: 60px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.rail .asset-help {
+  padding: 4px 6px;
+  font-size: 12px;
+  color: var(--hint);
+}
+
+.palette {
+  --category: #7393f8;
+}
+
+.palette[data-package='aurora-bot'] {
+  --category: #a488ed;
+}
+
+.palette[data-package='aurora-world'] {
+  --category: #28b799;
+}
+
+.palette[data-package='aurora-tools'],
+.palette[data-package='aurora-mcp'] {
+  --category: #e69948;
+}
+
+.palette[data-package='aurora-control'] {
+  --category: #df7284;
+}
+
+.palette[data-package='aurora-model'] {
+  --category: #34add3;
+}
+
+.palette summary {
+  color: color-mix(in srgb, var(--category) 60%, var(--ink));
+}
+
+.tree .asset {
+  position: relative;
+  gap: 10px;
+  width: calc(100% - 8px);
+  padding: 7px 10px;
+  margin: 4px 4px 9px;
+  cursor: grab;
+  background: color-mix(in srgb, var(--category) 17%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--category) 55%, var(--line));
+  border-left: 4px solid var(--category);
+  border-radius: 8px;
+}
+
+.tree .asset::after {
+  position: absolute;
+  bottom: -5px;
+  left: 34px;
+  width: 22px;
+  height: 5px;
+  content: '';
+  background: var(--category);
+  border-radius: 0 0 5px 5px;
+}
+
+.tree .asset svg {
+  color: var(--category);
+}
+
+.tree .asset:hover {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--category) 30%, var(--surface));
+  border-color: var(--category);
+}
+
+.asset code {
+  display: block;
+  margin-top: 1px;
+  font-size: 12px;
+  color: var(--hint);
+}
+
+.drop-hint,
+.wire-actions {
+  position: absolute;
+  z-index: 10;
+}
+
+.drop-hint {
+  top: 14px;
+  left: 50%;
+  padding: 7px 15px;
+  color: var(--blue);
+  pointer-events: none;
+  background: var(--tint);
+  border-radius: 7px;
+  transform: translateX(-50%);
+}
+
+.dropping {
+  outline: 2px dashed var(--blue);
+  outline-offset: -5px;
+}
+
+.port-root {
+  padding-bottom: 5px;
+}
+
+.port-row {
+  position: relative;
+  width: 100%;
+  height: 42px;
+  padding: 0 18px;
+}
+
+.port-row .vue-flow__handle,
+.branch-card .vue-flow__handle {
+  width: 12px;
+  height: 12px;
+  background: var(--edge);
+  border: 2px solid var(--surface);
+}
+
+.branch-card {
+  width: 322px;
+}
+
+.branch-name {
+  width: 100%;
+  height: 63px;
+  padding: 13px;
+}
+
+.branch-name b {
+  flex: none;
+}
+
+.branch-name span {
+  margin-left: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  color: var(--hint);
+  white-space: nowrap;
+}
+
+.branch-name[aria-expanded='true'] {
+  color: var(--blue);
+  background: var(--tint);
+}
+
+.branch-name[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+
+.target-list {
+  height: 176px;
+  padding: 6px;
+  overflow: auto;
+}
+
+.target-list > code {
+  padding: 0 6px;
+  font-size: 12px;
+  color: var(--teal);
+}
+
+.target-list button {
+  display: grid;
+  gap: 3px;
+  width: 100%;
+  padding: 7px 6px;
+  overflow-wrap: anywhere;
+  border-top: 1px solid var(--line);
+}
+
+.target-list button span {
+  font-size: 12px;
+}
+
+.target-list button code {
+  font-size: 12px;
+  color: var(--hint);
+}
+
+.target-list strong {
+  font-size: 14px;
+}
+
+.target-list small {
+  float: right;
+}

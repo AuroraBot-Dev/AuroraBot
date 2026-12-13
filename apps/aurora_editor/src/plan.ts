@@ -83,12 +83,13 @@ export interface Snapshot {
   python: string;
   files: Record<string, string>;
   plugins: Record<string, Plugin>;
+  lifecycle: string[];
   revision?: string;
   plan?: Plan;
   error?: string;
 }
 
-export const kinds = { resource: '资源', call: '执行', state: '共享状态', dependency: '生命周期', collection: '集合' };
+export const kinds = { resource: '资源', call: '执行', state: '共享状态', dependency: '依赖', collection: '集合' };
 export type Kind = keyof typeof kinds;
 export interface Point {
   name: string;
@@ -106,17 +107,12 @@ export interface Group {
 export function same(a: Point, b: Point) {
   return a.name === b.name && a.side === b.side && a.port === b.port && a.member === b.member;
 }
-export function ends(group: Group) {
-  const targets = group.targets.map((item) => item.to);
-  return group.from ? [group.from, ...targets] : targets;
-}
-
 export function optionSchema(instance: Instance, plugin?: Plugin) {
   const key = instance.contract.options;
   return key ? plugin?.manifest.contracts?.[key]?.content : undefined;
 }
 
-export function indexPlan(plan?: Plan, catalog?: Map<string, Plugin>) {
+export function indexPlan(plan?: Plan, catalog?: Map<string, Plugin>, lifecycle: string[] = []) {
   const groups = new Map<string, Group>();
   const problems: string[] = [];
   const instances = new Map(Object.entries(plan?.instances ?? {}));
@@ -131,11 +127,7 @@ export function indexPlan(plan?: Plan, catalog?: Map<string, Plugin>) {
         problems.push(`${to.name}.resources.${to.port} 引用了不存在的导出 ${point.name}.${point.port}`);
       else if (point.side === 'plug' && !spec.plugs.includes(point.port))
         problems.push(`${point.name} 未声明插头 ${point.port}`);
-      else if (
-        point.side === 'slot' &&
-        !spec.slots.includes(point.port) &&
-        !/^org\.aurora\.core:lifecycle\/(?:config|prepare|start|stop|clean)$/u.test(point.port)
-      )
+      else if (point.side === 'slot' && !spec.slots.includes(point.port) && !lifecycle.includes(point.port))
         problems.push(`${point.name} 未声明插槽 ${point.port}`);
     }
   }
@@ -218,10 +210,6 @@ function adjacent(groups: Group[], matches: (point: Point) => boolean): Group[] 
   return result;
 }
 
-export function related(groups: Group[], name: string, point?: Point, depth = 1) {
-  if (depth === 0) return groups;
-  const near = adjacent(groups, (end) => (point ? same(end, point) : name === end.name));
-  if (depth === 1) return near;
-  const neighbors = new Set(near.flatMap((group) => ends(group)).map((end) => end.name));
-  return adjacent(groups, (end) => neighbors.has(end.name));
+export function related(groups: Group[], name: string, point?: Point) {
+  return adjacent(groups, (end) => (point ? same(end, point) : name === end.name));
 }
