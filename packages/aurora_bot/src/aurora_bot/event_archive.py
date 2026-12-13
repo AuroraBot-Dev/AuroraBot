@@ -6,7 +6,7 @@ from importlib.resources import files
 from typing import cast
 
 from aurora_config import ConfigSchema
-from aurora_control import ExecutionRequest
+from aurora_control import CallFrame
 from aurora_core import plug
 from aurora_core.json_data import encode_json
 from aurora_tools.execution import ToolExecutionError
@@ -87,10 +87,10 @@ class EventArchive:
 
 class BoundTool(ServiceTool):
     @plug(EXECUTE)
-    async def execute(self, request: ExecutionRequest) -> None:
-        arguments = self.read_call(request, "offset")["arguments"]
+    async def execute(self, frame: CallFrame) -> None:
+        arguments = self.read_call(frame, "offset")["arguments"]
         result = self.service.read(arguments)
-        self.output_state.set(self.ctx, request, result)
+        frame.output = result
 
 
 create_reader = BoundTool.factory(COMPONENT, "archive")

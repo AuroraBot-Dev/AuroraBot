@@ -143,19 +143,14 @@
         },
         "collection": {
           "plugin": "tools",
-          "inject": ["ctx", "registry", "storage", "instance_id", "states", "options", "publish_members"],
+          "inject": ["ctx", "registry", "storage", "instance_id", "options", "publish_members"],
           "plugs": ["COLLECT", "CLEAN"],
           "options": "collection",
           "resources": ["catalog"],
           "optional_inputs": ["catalog"],
           "resource_maps": ["tools"],
-          "states": ["input", "output"],
           "slots": [],
           "role_descriptions": {
-            "states": {
-              "input": "按成员实例名定位单次工具调用",
-              "output": "按成员实例名定位单次工具结果"
-            },
             "resources": {
               "catalog": "提供选中成员的工具 ID 和定义，集合负责逆序关闭成员"
             },
@@ -190,17 +185,13 @@
           "content": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["owner", "instance_pattern", "location_field"],
+            "required": ["owner", "instance_pattern"],
             "properties": {
               "owner": {
                 "type": "string",
                 "minLength": 1
               },
               "instance_pattern": {
-                "type": "string",
-                "minLength": 1
-              },
-              "location_field": {
                 "type": "string",
                 "minLength": 1
               },

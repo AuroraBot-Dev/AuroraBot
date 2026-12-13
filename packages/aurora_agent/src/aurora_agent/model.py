@@ -5,9 +5,8 @@ from typing import Literal, NotRequired, TypedDict, cast
 from uuid import uuid4
 
 import aurora_core as aurora
-from aurora_control import ExecutionPlug, ExecutionRequest, InstanceStateBinding, StateBinding
+from aurora_control import CallFrame, ExecutionPlug, InstanceStateBinding, StateBinding
 from aurora_core.ctx import Context
-from aurora_core.declarations import plug_id
 from aurora_model import (
     ChatClient,
     ChatRequest,
@@ -76,16 +75,18 @@ class ModelCall:
 
     @property
     def plug(self) -> ExecutionPlug:
-        return ExecutionPlug(
+        return ExecutionPlug.from_function(
             self.definition_id,
             self.execute,
-            {"input": self.request_state, "output": self.output_state},
+            states={"input": self.request_state, "output": self.output_state},
+            ctx=self.ctx,
             instance_id=self.instance_id,
-            port_id=plug_id(self.execute),
+            use_frame=True,
         )
 
     @aurora.plug(EXECUTE)
-    async def execute(self, execution: ExecutionRequest) -> None:
+    async def execute(self, frame: CallFrame) -> None:
+        execution = frame.request
         buffer = ResponseBuffer()
 
         def write(
@@ -109,7 +110,7 @@ class ModelCall:
         write("running")
         with usage_scope("inference", run_id=execution.run_id, execution_id=execution.execution_id):
             try:
-                value = self.request_state.get(self.ctx, execution)
+                value = frame.input or self.request_state.get(self.ctx, execution)
                 if not isinstance(value, dict):
                     raise TypeError("模型输入必须为 ChatRequest 字典")
                 # 地址的具体结构由装配或 StateKey 校验器约定，不建立全局 schema 匹配系统。
@@ -120,7 +121,6 @@ class ModelCall:
                         async for chunk in chunks:
                             buffer.append(chunk)
                             write("running")
-                        buffer.result()
                 else:
                     response = await self.client.complete(request)
                     buffer.text = response["text"]
@@ -128,7 +128,7 @@ class ModelCall:
                     buffer.thinking_blocks = response.get("thinking_blocks", [])
                     buffer.tool_calls = response["tool_calls"]
                     buffer.finish_reason = response["finish_reason"]
-                    buffer.result()
+                output = buffer.result()
             except asyncio.CancelledError:
                 write("cancelled")
                 raise
@@ -137,3 +137,4 @@ class ModelCall:
                 raise
             else:
                 write("completed")
+                frame.output = output

@@ -1367,7 +1367,7 @@ def test_compaction_failure_preserves_execution_failure_and_releases_ownership(t
             raise cleanup
 
         with monkeypatch.context() as patch:
-            patch.setattr(host.bot.agent, "execute", execute)
+            patch.setattr(host.bot.agent, "_run", execute)
             patch.setattr(host.bot.owner, "_compact", compact)
             expected = cleanup if outcome == "completed" else original
             with pytest.raises(type(expected)) as raised:

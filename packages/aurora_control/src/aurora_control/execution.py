@@ -7,9 +7,12 @@ from uuid import uuid4
 
 from aurora_core._meta import HOOK_HANDLERS, HOOK_SLOTS
 from aurora_core.ctx import Context, StateAddress
+from aurora_core.declarations import plug_id
 from aurora_core.hooks import HookConnection, HookConnections, HookSlot
 from aurora_core.ids import Id
 from aurora_core.registry import RegistryEntry
+
+from .calls import CallFrame, CallHandler
 
 _logger = logging.getLogger(__name__)
 
@@ -58,7 +61,8 @@ def _accept_execution(entry: RegistryEntry) -> str | None:
     plug = entry.target
     if not isinstance(plug, ExecutionPlug):
         return "需要绑定执行插头实例"
-    if entry.interface != plug.definition_id or entry.id != plug.execute_id:
+    definition = entry.id if entry.interface is None and plug.is_function else entry.interface
+    if definition != plug.definition_id or entry.id != plug.execute_id:
         return "执行插头与登记的组件定义不符"
     return None
 
@@ -122,10 +126,10 @@ class InstanceStateBinding(StateBinding):
 
 @dataclass(frozen=True)
 class ExecutionPlug:
-    """实例执行插头；定义显式指定，实例默认生成 UUID，调用只传递执行身份。"""
+    """实例执行插头。函数插头按执行身份隔离输入和返回值。"""
 
     definition_id: Id
-    execute: Callable[[ExecutionRequest], Awaitable[None]]
+    execute: Callable[[ExecutionRequest], Awaitable[None]] | CallHandler
     states: Mapping[str, StateBinding] = field(default_factory=dict)
     schema: object | None = None
     instance_id: str = field(default_factory=lambda: uuid4().hex, kw_only=True)
@@ -134,6 +138,32 @@ class ExecutionPlug:
         _check_identity(self.definition_id, self.instance_id)
 
     port_id: Id | None = field(default=None, kw_only=True)
+
+    @staticmethod
+    def from_function(
+        definition_id: Id,
+        target: Callable[..., object],
+        *,
+        ctx: Context,
+        instance_id: str,
+        use_frame: bool = False,
+        check_ready: Callable[[], None] | None = None,
+        states: Mapping[str, StateBinding] | None = None,
+        schema: object | None = None,
+    ) -> "ExecutionPlug":
+        """导出 @plug 函数或绑定方法。默认接收具名参数，use_frame 显式接收 CallFrame。"""
+        return ExecutionPlug(
+            definition_id,
+            CallHandler(ctx, target, use_frame, check_ready),
+            states=states or {},
+            schema=schema,
+            instance_id=instance_id,
+            port_id=plug_id(target),
+        )
+
+    @property
+    def is_function(self) -> bool:
+        return isinstance(self.execute, CallHandler)
 
     @property
     def execute_id(self) -> Id:
@@ -144,8 +174,20 @@ class ExecutionPlug:
         """用于展示的实例引用；定义与实例仍以独立字段参与寻址。"""
         return f"{self.definition_id}.{self.instance_id}"
 
-    async def __call__(self, request: ExecutionRequest) -> None:
-        await self.execute(request)
+    async def __call__(
+        self,
+        request: ExecutionRequest,
+        *,
+        source: HookConnection | None = None,
+        inputs: dict[str, object] | None = None,
+    ) -> object:
+        """直接激活和槽内调用共用帧管理，只有槽内调用携带来源连接。"""
+        if isinstance(self.execute, CallHandler):
+            frame = CallFrame(self.execute.ctx, request, self)
+            return await frame._invoke(self.execute, str(self.execute_id), source, inputs or {})
+        if inputs:
+            raise TypeError("仅函数插头可接收具名参数")
+        return await self.execute(request)
 
 
 @dataclass(frozen=True)
@@ -220,4 +262,20 @@ class ExecutionSlot:
         return tuple(self._links[item] for item in self.hooks.for_slot(self.children_id, self.instance_id))
 
     async def invoke(self, link: ExecutionLink, request: ExecutionRequest) -> None:
-        await self.hooks.invoke(link.connection, request)
+        """控制组件使用已经分配的执行身份，函数插头接收空参数，调用方不消费输出。"""
+        await self.hooks.invoke(link.connection, request, source=link.connection)
+
+    async def call(self, parent: ExecutionRequest, /, **inputs: object) -> object:
+        """匿名调用唯一的函数插头，等待子调用结束后取回其独立结果。"""
+        links = self.links()
+        if len(links) != 1:
+            raise ValueError(f"匿名调用需要唯一连接，插槽 {self.slot_id} 当前有 {len(links)} 个连接")
+        return await self.call_link(links[0], parent, **inputs)
+
+    async def call_link(self, link: ExecutionLink, parent: ExecutionRequest, /, **inputs: object) -> object:
+        """对本槽明确选中的连接创建子调用，支持工具目录等多目标槽。"""
+        if self._links.get(link.connection) is not link:
+            raise ValueError("目标连接不属于当前插槽")
+        if not link.plug.is_function:
+            raise TypeError(f"插头 {link.plug.execute_id} 未声明函数调用契约")
+        return await self.hooks.invoke(link.connection, parent.child(), source=link.connection, inputs=inputs)

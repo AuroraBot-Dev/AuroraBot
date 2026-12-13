@@ -8,7 +8,7 @@ from time import time
 from typing import cast
 
 from aurora_config import ConfigSchema
-from aurora_control import ExecutionRequest, InstanceStateBinding
+from aurora_control import CallFrame, ExecutionRequest, InstanceStateBinding
 from aurora_core import plug
 from aurora_core.components import ComponentFactory, InstanceExport
 from aurora_core.ctx import Context, StateKey
@@ -165,16 +165,16 @@ class WorkNotes:
 
 class BoundTool(ServiceTool):
     @plug(EXECUTE)
-    async def execute(self, request: ExecutionRequest) -> None:
-        call = self.read_call(request, "expected_revision", "limit")
+    async def execute(self, frame: CallFrame) -> None:
+        call = self.read_call(frame, "expected_revision", "limit")
         arguments = call["arguments"]
         if self.action == "write":
-            result = self.service.write(arguments, request, call["id"])
+            result = self.service.write(arguments, frame.request, call["id"])
         elif self.action == "read":
             result = self.service.read(arguments["note_id"])
         else:
             result = self.service.list(**arguments)
-        self.output_state.set(self.ctx, request, result)
+        frame.output = result
 
 
 def plugin():

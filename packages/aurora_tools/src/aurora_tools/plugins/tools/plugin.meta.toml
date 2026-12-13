@@ -117,7 +117,6 @@ inject = [
     "registry",
     "storage",
     "instance_id",
-    "states",
     "options",
     "publish_members",
 ]
@@ -135,10 +134,6 @@ catalog = "按 include 和 exclude 选择额外成员的动态目录"
 
 [components.collection.resource_maps]
 tools = "按名称传递给工具工厂的借用资源"
-
-[components.collection.states]
-input = "按成员实例名定位单次工具调用"
-output = "按成员实例名定位单次工具结果"
 
 [contracts.executor]
 format = "json-schema"

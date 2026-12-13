@@ -88,7 +88,7 @@ class RuntimeOwner:
         self._last_request = request
         failure: BaseException | None = None
         try:
-            await self.agent.execute(request)
+            await self.agent.plug(request)
         except BaseException as error:
             failure = error
             raise

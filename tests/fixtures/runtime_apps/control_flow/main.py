@@ -24,7 +24,7 @@ from aurora_control import (
 )
 from aurora_core import Id
 from aurora_core.bootstrap import bootstrap
-from aurora_core.ctx import Context, StateChange, StateKey
+from aurora_core.ctx import Context, StateChange, StateKey, install_context
 from aurora_core.discovery import register_plugins
 from aurora_core.hooks import HookConnections
 from aurora_core.lifecycle import Lifecycle, LifecycleComponent, install_lifecycle_slots
@@ -178,7 +178,7 @@ async def run(data_dir: Path, steps: int, delay: float) -> None:
     register_plugins(registry, (plugin(),))
     registry.register(RegistryEntry(VALUE, "state_key", StateKey(), "control_flow"))
     install_lifecycle_slots(registry)
-    ctx = Context(registry)
+    ctx = install_context(registry)
     hooks = HookConnections(registry)
     root = assemble(registry, ctx, hooks, steps, delay)
     storage = StorageService(data_dir)
@@ -201,7 +201,7 @@ async def run(data_dir: Path, steps: int, delay: float) -> None:
     outcome: dict[str, object] = {"status": "failed"}
     try:
         print(f"运行 ID: {request.run_id}", flush=True)
-        await host.run(root.execute, request)
+        await host.run(root.plug, request)
         result = state("summary").get(ctx, request)
         outcome = {"status": "completed", "result": result}
         print(f"结果: {json.dumps(result, ensure_ascii=False)}", flush=True)

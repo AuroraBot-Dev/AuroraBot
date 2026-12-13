@@ -5,7 +5,6 @@ from collections.abc import Callable
 
 import aurora_core as aurora
 from aurora_core.ctx import Context
-from aurora_core.declarations import plug_id
 
 from ._meta import (
     BRANCH,
@@ -25,6 +24,7 @@ from ._meta import (
     WHILE_CHILDREN,
     WHILE_EXECUTE,
 )
+from .calls import CallFrame
 from .execution import ExecutionLink, ExecutionPlug, ExecutionRequest, ExecutionSlot
 
 
@@ -46,13 +46,14 @@ class Controller:
 
     @property
     def plug(self) -> ExecutionPlug:
-        return ExecutionPlug(
+        return ExecutionPlug.from_function(
             self.definition_id,
             self.execute,
-            self.slot.states,
-            self.slot.schema,
+            states=self.slot.states,
+            schema=self.slot.schema,
+            ctx=self.ctx,
             instance_id=self.slot.instance_id,
-            port_id=plug_id(self.execute),
+            use_frame=True,
         )
 
     def _location(self, request: ExecutionRequest) -> dict[str, str]:
@@ -70,8 +71,9 @@ class Controller:
         self.ctx.set(CONTROL_STATE, {**record, **changes}, location=location)
 
     @aurora.plug(CONTROL_EXECUTE)
-    async def execute(self, request: ExecutionRequest) -> None:
+    async def execute(self, frame: CallFrame) -> None:
         """发布 running 与终态后清理本次状态；异常与取消继续传播给调用方。"""
+        request = frame.request
         self.ctx.set(
             CONTROL_STATE,
             {"status": "running", "parent_execution_id": request.parent_execution_id},
@@ -87,6 +89,7 @@ class Controller:
             raise
         else:
             self._update(request, status="completed")
+            frame.output = None
         finally:
             self.ctx.delete(CONTROL_STATE, location=self._location(request))
 
@@ -104,8 +107,8 @@ class Serial(Controller):
     children_id = SERIAL_CHILDREN
 
     @aurora.plug(SERIAL_EXECUTE)
-    async def execute(self, request: ExecutionRequest) -> None:
-        await super().execute(request)
+    async def execute(self, frame: CallFrame) -> None:
+        await super().execute(frame)
 
     async def _run(self, request: ExecutionRequest) -> None:
         for link in self.slot.links():
@@ -133,8 +136,8 @@ class Branch(Controller):
         self.select = select
 
     @aurora.plug(BRANCH_EXECUTE)
-    async def execute(self, request: ExecutionRequest) -> None:
-        await super().execute(request)
+    async def execute(self, frame: CallFrame) -> None:
+        await super().execute(frame)
 
     async def _run(self, request: ExecutionRequest) -> None:
         selected = self.select(request)
@@ -181,8 +184,8 @@ class While(Controller):
         self.condition = condition
 
     @aurora.plug(WHILE_EXECUTE)
-    async def execute(self, request: ExecutionRequest) -> None:
-        await super().execute(request)
+    async def execute(self, frame: CallFrame) -> None:
+        await super().execute(frame)
 
     async def _run(self, request: ExecutionRequest) -> None:
         links = self.slot.links()
@@ -216,8 +219,8 @@ class Parallel(Controller):
         self.concurrency = concurrency
 
     @aurora.plug(PARALLEL_EXECUTE)
-    async def execute(self, request: ExecutionRequest) -> None:
-        await super().execute(request)
+    async def execute(self, frame: CallFrame) -> None:
+        await super().execute(frame)
 
     async def _run(self, request: ExecutionRequest) -> None:
         semaphore = asyncio.Semaphore(self.concurrency)

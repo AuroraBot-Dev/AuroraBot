@@ -152,7 +152,6 @@ depends_on = [
 [instances.collection.options]
 owner = "main"
 instance_pattern = "{collection}/{name}"
-location_field = "member"
 tools = [
     { id = "org.aurora.memory:tools/write" },
     { id = "org.aurora.memory:tools/search" },
@@ -174,22 +173,6 @@ tools = [
 include = [
     "org.aurora.mcp:tools/*",
 ]
-
-[instances.collection.states.input]
-key = "org.aurora.bot:state/react_work"
-scope = "run"
-
-[instances.collection.states.input.location]
-instance_id = "main"
-part = "tool_input"
-
-[instances.collection.states.output]
-key = "org.aurora.bot:state/react_work"
-scope = "run"
-
-[instances.collection.states.output.location]
-instance_id = "main"
-part = "tool_output"
 
 [instances.collection.resources.catalog]
 instance = "mcp_catalog"

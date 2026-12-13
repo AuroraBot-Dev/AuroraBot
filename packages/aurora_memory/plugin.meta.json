@@ -176,13 +176,11 @@
           "plugs": ["PREPARE", "CLEAN", "EXECUTE"],
           "options": "tool",
           "inputs": ["embedding"],
-          "states": ["config", "input", "output"],
+          "states": ["config"],
           "slots": [],
           "role_descriptions": {
             "states": {
-              "config": "读取分块、重叠和索引版本配置",
-              "input": "读取工具调用参数",
-              "output": "写入当前记忆操作结果"
+              "config": "读取分块、重叠和索引版本配置"
             },
             "inputs": {
               "embedding": "借用向量模型计算向量并识别索引空间"

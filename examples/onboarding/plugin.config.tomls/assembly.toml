@@ -69,11 +69,8 @@ component = "collection"
 depends_on = ["tools", "mcp_catalog", "chat"]
 options.owner = "onboarding"
 options.instance_pattern = "{collection}/{name}"
-options.location_field = "member"
 options.tools = []
 options.include = ["org.aurora.mcp:tools/*"]
-states.input = { key = "org.aurora.bot:state/react_work", scope = "run", location = { instance_id = "onboarding", part = "tool_input" } }
-states.output = { key = "org.aurora.bot:state/react_work", scope = "run", location = { instance_id = "onboarding", part = "tool_output" } }
 resources.catalog = { instance = "mcp_catalog", export = "catalog" }
 resources.tools.clients = { instance = "mcp_clients", export = "clients" }
 

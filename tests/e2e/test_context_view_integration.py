@@ -9,6 +9,7 @@ import pytest
 from aurora_bot.conversation import CONVERSATION, ConversationEndpoint
 from aurora_bot.runtime import MESSAGES, WORK
 from aurora_control import ExecutionPlug
+from aurora_core import plug as declare_plug
 from aurora_tools.execution import ToolInstance, ToolSpec
 from aurora_world.configuration import plugin as configuration_plugin
 from aurora_world.records import plugin as records_plugin
@@ -30,18 +31,14 @@ def test_tool_changes_refresh_view_without_persisting_snapshots_and_restore(tmp_
         assert records is not None
         records.select("weather", "weather")
 
-        async def factory(*, ctx, storage, instance_id, input_state, output_state, owner, resources, config):
-            async def execute(request):
-                call = input_state.get(ctx, request)
+        async def factory(*, ctx, storage, instance_id, owner, resources, config):
+            @declare_plug(f"{COMPONENT}/execute")
+            async def execute(call):
                 records.append(source_id="workshop", message_id="checked", payload="检查完成")
                 records.append(source_id="weather", message_id="after", payload={"temperature": 20})
-                output_state.set(ctx, request, config["prefix"] + call["arguments"]["text"])
+                return config["prefix"] + call["arguments"]["text"]
 
-            return ToolInstance(
-                ExecutionPlug(
-                    COMPONENT, execute, {"input": input_state, "output": output_state}, instance_id=instance_id
-                )
-            )
+            return ToolInstance(ExecutionPlug.from_function(COMPONENT, execute, ctx=ctx, instance_id=instance_id))
 
         entry = host.registry.get(TOOL)
         spec = entry.target

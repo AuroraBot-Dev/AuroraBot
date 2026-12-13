@@ -6,6 +6,7 @@ import pytest
 from aurora_control import (
     CONTROL_STATE,
     Branch,
+    CallFrame,
     ExecutionPlug,
     ExecutionRequest,
     ExecutionSlot,
@@ -17,8 +18,10 @@ from aurora_control import (
     component_entries,
     plugin,
 )
+from aurora_core import plug
+from aurora_core._meta import CTX_CALL
 from aurora_core.bootstrap import bootstrap
-from aurora_core.ctx import Context, StateKey
+from aurora_core.ctx import StateKey, install_context
 from aurora_core.discovery import register_plugins
 from aurora_core.hooks import HookConnections
 from aurora_core.ids import Id
@@ -38,7 +41,7 @@ def runtime():
     registry = bootstrap()
     register_plugins(registry, (plugin(),))
     registry.register(RegistryEntry(DATA, "state_key", StateKey(), "example"))
-    ctx = Context(registry)
+    ctx = install_context(registry)
     hooks = HookConnections(registry)
     yield registry, ctx, hooks
     hooks.close()
@@ -112,6 +115,77 @@ def test_handshake_exchanges_addresses_without_executing_and_accepts_compatible_
     assert called == [request]
 
 
+def test_anonymous_calls_isolate_nested_frames_and_cancel_one_sibling(runtime):
+    registry, ctx, hooks = runtime
+    outer = ExecutionSlot(Serial.definition_id, hooks)
+    inner = ExecutionSlot(Serial.definition_id, hooks)
+    calculate = Id("dev.control_test:handlers/calculate")
+    forward = Id("dev.control_test:handlers/forward")
+    entered = asyncio.Event()
+    changes = []
+    ctx.subscribe(changes.append, key=CTX_CALL)
+
+    @plug(Id(f"{calculate}/execute"))
+    async def double(target: int) -> int:
+        if target == 1:
+            entered.set()
+            await asyncio.Event().wait()
+        return 2 * target
+
+    @plug(Id(f"{forward}/execute"))
+    async def delegate(frame: CallFrame):
+        frame.output = await inner.call(frame.request, target=frame.input["value"])
+
+    registry.register_many(component_entries(calculate, double, double, provider="example"))
+    registry.register_many(component_entries(forward, delegate, delegate, provider="example"))
+    inner.connect(ExecutionPlug.from_function(calculate, double, ctx=ctx, instance_id="double"))
+    outer.connect(ExecutionPlug.from_function(forward, delegate, ctx=ctx, instance_id="forward", use_frame=True))
+    parent = ExecutionRequest("same-run")
+
+    async def scenario():
+        task = asyncio.create_task(outer.call(parent, value=1))
+        await asyncio.wait_for(entered.wait(), 1)
+        pending = ctx.list(key=CTX_CALL)
+        assert len(pending) == 2 and ctx.snapshot(persistent_only=True).records == ()
+        assert await outer.call(parent, value=3) == 6
+        assert ctx.list(key=CTX_CALL) == pending
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    asyncio.run(scenario())
+    terminal = [change for change in changes if change.action == "delete"]
+    assert [item.previous["status"] for item in terminal] == ["completed", "completed", "cancelled", "cancelled"]
+    assert terminal[0].previous["parent_execution_id"] == dict(terminal[1].address.location)["execution_id"]
+    assert terminal[1].previous["parent_execution_id"] == parent.execution_id
+    assert ctx.list(key=CTX_CALL) == ()
+
+
+def test_anonymous_call_waits_for_handler_even_if_output_was_written(runtime):
+    registry, ctx, hooks = runtime
+    slot = ExecutionSlot(Serial.definition_id, hooks)
+    definition = Id("dev.control_test:handlers/compute")
+    changes = []
+    ctx.subscribe(changes.append, key=CTX_CALL)
+
+    @plug(Id(f"{definition}/execute"))
+    def compute(frame: CallFrame):
+        frame.output = None
+        if frame.input.get("fail"):
+            raise ArithmeticError
+
+    registry.register_many(component_entries(definition, compute, compute, provider="example"))
+    slot.connect(ExecutionPlug.from_function(definition, compute, ctx=ctx, instance_id="compute", use_frame=True))
+    parent = ExecutionRequest("run")
+    with pytest.raises(ArithmeticError):
+        asyncio.run(slot.call(parent, fail=True))
+    assert changes[-1].previous["status"] == "failed"
+    assert ctx.list(key=CTX_CALL) == ()
+    asyncio.run(Serial(ctx, slot).plug(parent))
+    assert changes[-1].previous["status"] == "completed"
+    assert ctx.list() == ()
+
+
 def test_serial_order_waits_and_does_not_forward_results(runtime):
     registry, ctx, hooks = runtime
     slot = ExecutionSlot(Serial.definition_id, hooks, instance_id="root")
@@ -133,7 +207,7 @@ def test_serial_order_waits_and_does_not_forward_results(runtime):
     request = ExecutionRequest("run")
     changes = []
     ctx.subscribe(changes.append, key=CONTROL_STATE)
-    assert asyncio.run(controller.execute(request)) is None
+    assert asyncio.run(controller.plug(request)) is None
     assert result.get(ctx, request) == 7
     assert len({item.execution_id for item in requests}) == 2
     assert all(item.parent_execution_id == request.execution_id for item in requests)
@@ -158,7 +232,7 @@ def test_serial_failure_does_not_start_next_child(runtime):
     slot.connect(make_plug(registry, "later", later))
     request = ExecutionRequest("run")
     with pytest.raises(ValueError, match="业务失败"):
-        asyncio.run(Serial(ctx, slot).execute(request))
+        asyncio.run(Serial(ctx, slot).plug(request))
     assert not called
     assert terminals[("root", request.execution_id)]["status"] == "failed"
     assert ctx.list(key=CONTROL_STATE) == ()
@@ -190,10 +264,10 @@ def test_branch_uses_ctx_selection(runtime, selected):
     selection.set(ctx, request, selected)
     if selected == "missing":
         with pytest.raises(ValueError, match="分支未连接"):
-            asyncio.run(controller.execute(request))
+            asyncio.run(controller.plug(request))
         assert not called
     else:
-        asyncio.run(controller.execute(request))
+        asyncio.run(controller.plug(request))
         assert called == ([] if selected is None else [selected])
 
 
@@ -222,8 +296,8 @@ def test_nested_loop_reads_updated_ctx_and_assigns_fresh_invocations(runtime):
     first, second = ExecutionRequest("first"), ExecutionRequest("second")
     count.set(ctx, first, 0)
     count.set(ctx, second, 3)
-    asyncio.run(loop.execute(first))
-    asyncio.run(loop.execute(second))
+    asyncio.run(loop.plug(first))
+    asyncio.run(loop.plug(second))
     assert count.get(ctx, first) == count.get(ctx, second) == 3
     assert len({request.execution_id for request in calls}) == 3
     assert terminals[("loop", first.execution_id)]["iterations"] == 3
@@ -244,14 +318,14 @@ def test_loop_limit_fails_and_immediate_body_can_be_cancelled(runtime):
     loop = While(ctx, slot, lambda request: True, max_iterations=2)
     request = ExecutionRequest("limit")
     with pytest.raises(LoopLimitExceeded):
-        asyncio.run(loop.execute(request))
+        asyncio.run(loop.plug(request))
     assert len(calls) == 2
     assert terminals[("loop", request.execution_id)]["status"] == "failed"
     assert ctx.list(key=CONTROL_STATE) == ()
 
     async def cancel():
         request = ExecutionRequest("cancel")
-        task = asyncio.create_task(While(ctx, slot, lambda request: True, max_iterations=10000).execute(request))
+        task = asyncio.create_task(While(ctx, slot, lambda request: True, max_iterations=10000).plug(request))
         await asyncio.sleep(0)
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
@@ -290,7 +364,7 @@ def test_parallel_bounds_concurrency_and_keeps_results_in_ctx(runtime):
         for name in ("a", "b", "c"):
             slot.connect(worker(name))
         request = ExecutionRequest("run")
-        task = asyncio.create_task(Parallel(ctx, slot, concurrency=2).execute(request))
+        task = asyncio.create_task(Parallel(ctx, slot, concurrency=2).plug(request))
         await asyncio.wait_for(two_started.wait(), 1)
         assert not task.done() and active == 2
         release.set()
@@ -331,7 +405,7 @@ def test_parallel_waits_for_sibling_cleanup_before_terminal_state(runtime, outco
         slot = ExecutionSlot(Parallel.definition_id, hooks, instance_id="parallel")
         slot.connect(make_plug(registry, "sibling", sibling))
         slot.connect(make_plug(registry, "trigger", trigger))
-        task = asyncio.create_task(Parallel(ctx, slot, concurrency=2).execute(request))
+        task = asyncio.create_task(Parallel(ctx, slot, concurrency=2).plug(request))
         await asyncio.wait_for(entered.wait(), 1)
         if outcome == "parent_cancel":
             task.cancel()
@@ -356,7 +430,7 @@ def test_disconnected_child_is_not_executed(runtime):
 
     link = slot.connect(make_plug(registry, "removed", removed))
     hooks.disconnect(link.connection)
-    asyncio.run(Serial(ctx, slot).execute(ExecutionRequest("run")))
+    asyncio.run(Serial(ctx, slot).plug(ExecutionRequest("run")))
 
 
 @pytest.mark.parametrize("limit", [0, -1, 1.5, True])
@@ -386,7 +460,7 @@ def test_loop_keeps_only_active_control_state(runtime):
     loop_slot = ExecutionSlot(While.definition_id, hooks, instance_id="loop")
     loop_slot.connect(Serial(ctx, body_slot).plug)
     loop = While(ctx, loop_slot, lambda request: calls < 100, max_iterations=100)
-    asyncio.run(loop.execute(ExecutionRequest("run")))
+    asyncio.run(loop.plug(ExecutionRequest("run")))
     assert calls == 100 and peak == 2
     assert ctx.list(key=CONTROL_STATE) == ()
 
@@ -406,8 +480,8 @@ def test_finishing_one_call_does_not_remove_other_active_call(runtime):
         slot.connect(make_plug(registry, "wait", wait))
         root = Serial(ctx, slot)
         first, second = ExecutionRequest("first"), ExecutionRequest("second")
-        first_task = asyncio.create_task(root.execute(first))
-        second_task = asyncio.create_task(root.execute(second))
+        first_task = asyncio.create_task(root.plug(first))
+        second_task = asyncio.create_task(root.plug(second))
         await asyncio.wait_for(asyncio.gather(*(event.wait() for event in entered.values())), 1)
         assert len(ctx.list(key=CONTROL_STATE)) == 2
         release["first"].set()

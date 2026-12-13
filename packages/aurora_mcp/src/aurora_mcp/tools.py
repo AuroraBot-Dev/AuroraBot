@@ -2,7 +2,7 @@
 
 import asyncio
 
-from aurora_control import ExecutionPlug, StateBinding
+from aurora_control import ExecutionPlug
 from aurora_core import Id, plug
 from aurora_core.components import ComponentFactory, bind_by_name
 from aurora_core.ctx import Context
@@ -31,21 +31,15 @@ class _Factory:
         ctx: Context,
         storage: StorageService,
         instance_id: str,
-        input_state: StateBinding,
-        output_state: StateBinding,
         owner,
         resources,
         config: dict[str, JsonValue],
     ) -> ToolInstance:
         if config:
             raise ValueError("MCP 工具实例不接受额外配置；连接与远程名称由 MCP 声明选择")
-        tool = MCPTool(
-            resources["clients"], self.connection_id, self.remote_name, self.timeout, ctx, input_state, output_state
-        )
+        tool = MCPTool(resources["clients"], self.connection_id, self.remote_name, self.timeout)
         return ToolInstance(
-            ExecutionPlug(
-                COMPONENT, tool.execute, {"input": input_state, "output": output_state}, instance_id=instance_id
-            ),
+            ExecutionPlug.from_function(COMPONENT, tool.execute, ctx=ctx, instance_id=instance_id),
             tool.close,
         )
 

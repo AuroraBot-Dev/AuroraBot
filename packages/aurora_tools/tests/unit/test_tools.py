@@ -5,8 +5,10 @@ from typing import cast
 
 import pytest
 from aurora_control import ExecutionPlug, ExecutionRequest, StateBinding, component_entries
+from aurora_core import plug as declare_plug
+from aurora_core._meta import CTX_CALL
 from aurora_core.bootstrap import bootstrap
-from aurora_core.ctx import Context, StateKey
+from aurora_core.ctx import StateKey, install_context
 from aurora_core.discovery import register_plugins
 from aurora_core.hooks import HookConnections
 from aurora_core.ids import Id
@@ -35,7 +37,7 @@ def runtime():
     registry = bootstrap()
     register_plugins(registry, (plugin(),))
     registry.register(RegistryEntry(STATE, "state_key", StateKey(), "test"))
-    ctx, hooks = Context(registry), HookConnections(registry)
+    ctx, hooks = install_context(registry), HookConnections(registry)
     yield registry, ctx, hooks
     hooks.close()
     ctx.close()
@@ -56,12 +58,13 @@ def assemble(runtime, *, behavior="success", timeout=1.0):
         current_state=binding("current"),
         timeout=timeout,
     )
-    input_state, output_state = binding("input"), binding("output")
     invocations, cleanups = [], []
     entered = asyncio.Event()
 
-    async def execute(request):
-        call = input_state.get(ctx, request)
+    @declare_plug(f"{COMPONENT}/execute")
+    async def execute(frame):
+        request = frame.request
+        call = frame.input["call"]
         assert isinstance(call, dict)
         invocations.append((call, request))
         if behavior == "fail":
@@ -74,13 +77,11 @@ def assemble(runtime, *, behavior="success", timeout=1.0):
                 cleanups.append(call["id"])
         if behavior == "missing":
             return
-        output_state.set(
-            ctx, request, object() if behavior == "invalid" else call["arguments"]["a"] + call["arguments"]["b"]
-        )
+        frame.output = object() if behavior == "invalid" else call["arguments"]["a"] + call["arguments"]["b"]
 
     registry.register_many(component_entries(COMPONENT, execute, execute, provider="test"))
     registry.register(RegistryEntry(TOOL, "tool", ToolSpec(COMPONENT, DEFINITION), "test", register_to=TOOLS))
-    executor.connect(TOOL, ExecutionPlug(COMPONENT, execute, {"input": input_state, "output": output_state}))
+    executor.connect(TOOL, ExecutionPlug.from_function(COMPONENT, execute, ctx=ctx, instance_id="add", use_frame=True))
     return executor, invocations, cleanups, entered
 
 
@@ -105,7 +106,7 @@ def test_connected_definitions_are_copied_and_execution_uses_ctx(runtime):
     definitions[0]["parameters"]["type"] = "string"
     assert executor.definitions() == [DEFINITION]
     request = submit(executor, ctx, [call("one"), call("two")])
-    asyncio.run(executor.execute(request))
+    asyncio.run(executor.plug(request))
     result = state(executor, ctx, request)
     assert result["status"] == "completed" and result["turn_id"] == "turn"
     assert [row.get("value") for row in result["results"]] == [5, 5]
@@ -116,7 +117,7 @@ def test_connected_definitions_are_copied_and_execution_uses_ctx(runtime):
     assert len({child.execution_id for _, child in invocations}) == 2
     hooks.disconnect(executor.slot.links()[0].connection)
     assert executor.definitions() == []
-    asyncio.run(executor.execute(request))
+    asyncio.run(executor.plug(request))
     assert all(row.get("error", {})["code"] == "unknown_tool" for row in state(executor, ctx, request)["results"])
 
 
@@ -125,7 +126,7 @@ def test_invalid_arguments_do_not_execute(runtime, arguments):
     _, ctx, _ = runtime
     executor, calls, _, _ = assemble(runtime)
     request = submit(executor, ctx, [call(arguments=arguments)])
-    asyncio.run(executor.execute(request))
+    asyncio.run(executor.plug(request))
     assert calls == []
     assert state(executor, ctx, request)["results"][0].get("error", {})["code"] == "invalid_arguments"
 
@@ -138,14 +139,14 @@ def test_tool_errors_become_observations(runtime, behavior, code):
     _, ctx, _ = runtime
     executor, invocations, cleanups, _ = assemble(runtime, behavior=behavior, timeout=0.01)
     request = submit(executor, ctx, [call()])
-    # 未写出结果时不能消费上次成功调用留下的值。
-    executor.slot.links()[0].plug.states["output"].set(ctx, request, "旧结果")
-    asyncio.run(executor.execute(request))
+    ctx.set(CTX_CALL, {"output": "旧结果"}, location={"run_id": request.run_id, "execution_id": "earlier"})
+    asyncio.run(executor.plug(request))
     result = state(executor, ctx, request)
     assert result["status"] == "completed"
     assert result["results"][0].get("error", {})["code"] == code
     assert len(invocations) == 1
     assert cleanups == (["call"] if behavior == "wait" else [])
+    assert len(ctx.list(key=CTX_CALL)) == 1
     assert encode_json([record.value for record in ctx.snapshot().records])
 
 
@@ -165,7 +166,7 @@ def test_before_rejection_and_after_observation(runtime):
         registry.register_many(component_entries(identity, handler, handler, provider="test"))
         slot.connect(ExecutionPlug(identity, handler))
     request = submit(executor, ctx, [call()])
-    asyncio.run(executor.execute(request))
+    asyncio.run(executor.plug(request))
     assert calls == []
     assert observed[0]["result"]["error"]["code"] == "rejected"
     assert state(executor, ctx, request)["results"][0].get("error", {})["message"] == "当前条件不允许执行"
@@ -177,10 +178,10 @@ def test_cancel_preserves_results_and_does_not_start_later_calls(runtime):
     request = submit(executor, ctx, [call("one"), call("two")])
 
     async def scenario():
-        task = asyncio.create_task(executor.execute(request))
+        task = asyncio.create_task(executor.plug(request))
         await entered.wait()
         with pytest.raises(RuntimeError, match="正在运行"):
-            await executor.execute(request)
+            await executor.plug(request)
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
             await task
@@ -199,7 +200,7 @@ def test_duplicate_call_ids_reject_entire_batch(runtime):
     executor, calls, _, _ = assemble(runtime)
     request = submit(executor, ctx, [call(), call()])
     with pytest.raises(ValueError):
-        asyncio.run(executor.execute(request))
+        asyncio.run(executor.plug(request))
     assert calls == []
 
 
@@ -215,7 +216,7 @@ def test_after_hook_failure_keeps_completed_side_effect_and_stops_batch(runtime)
     executor.after.connect(ExecutionPlug(identity, broken))
     request = submit(executor, ctx, [call("one"), call("two")])
     with pytest.raises(RuntimeError, match="观察扩展失败"):
-        asyncio.run(executor.execute(request))
+        asyncio.run(executor.plug(request))
     result = state(executor, ctx, request)
     assert result["status"] == "failed" and len(calls) == 1
     assert result["results"] == [{"call_id": "one", "name": "add", "status": "completed", "value": 5}]
@@ -278,10 +279,10 @@ def test_recorder_failure_stops_side_effects_and_preserves_original_results(runt
     request = submit(executor, ctx, [call("one"), call("two")])
     if failure_at:
         with pytest.raises(RuntimeError if failure_at == "start" else OSError):
-            asyncio.run(executor.execute(request))
+            asyncio.run(executor.plug(request))
         assert len(calls) == (1 if failure_at == "finish" else 0)
     else:
-        asyncio.run(executor.execute(request))
+        asyncio.run(executor.plug(request))
         assert len(calls) == 2
         assert [item["value"] for item in state(executor, ctx, request)["results"]] == [5, 5]
         assert events == ["begin", "start", "finish", "start", "finish"]
@@ -306,7 +307,7 @@ def test_recorder_captures_cancellation_and_reserves_unexecuted_calls(runtime):
 
         executor.recorder = Recorder()
         request = submit(executor, ctx, [call("one"), call("two")])
-        task = asyncio.create_task(executor.execute(request))
+        task = asyncio.create_task(executor.plug(request))
         await entered.wait()
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
@@ -335,7 +336,7 @@ def test_recorder_start_errors_are_not_tool_timeout_or_rejection(runtime, error)
     executor.recorder = Recorder()
     request = submit(executor, ctx, [call("one"), call("two")])
     with pytest.raises(RuntimeError, match="记录失败") as failure:
-        asyncio.run(executor.execute(request))
+        asyncio.run(executor.plug(request))
     assert failure.value.__cause__ is error and calls == []
     assert state(executor, ctx, request)["results"] == []
 
@@ -354,10 +355,11 @@ def test_collection_merges_selections_and_releases_members_without_closing_borro
     close_error = OSError()
     fail_close = failure_at == "rollback"
 
-    async def execute(request):
+    @declare_plug(f"{COMPONENT}/execute")
+    async def execute(call):
         pass
 
-    async def factory(*, instance_id, input_state, output_state, resources, config, **kwargs):
+    async def factory(*, instance_id, resources, config, **kwargs):
         assert resources["shared"] is borrowed
         if failure_at == "create" and created:
             raise prepare_error
@@ -372,7 +374,7 @@ def test_collection_merges_selections_and_releases_members_without_closing_borro
             closed.append(instance_id)
 
         return ToolInstance(
-            ExecutionPlug(COMPONENT, execute, {"input": input_state, "output": output_state}, instance_id=instance_id),
+            ExecutionPlug.from_function(COMPONENT, execute, ctx=ctx, instance_id=instance_id),
             close,
         )
 
@@ -399,14 +401,9 @@ def test_collection_merges_selections_and_releases_members_without_closing_borro
         registry,
         None,
         instance_id="collection",
-        states={
-            "input": StateBinding(STATE, (("part", "input"),)),
-            "output": StateBinding(STATE, (("part", "output"),)),
-        },
         options={
             "owner": "test",
             "instance_pattern": "{collection}/{name}",
-            "location_field": "tool",
             "tools": [{"id": str(identities[0]), "config": {"prefix": "显式"}}],
             "include": ["dev.tools:tools/*"],
             "exclude": [],

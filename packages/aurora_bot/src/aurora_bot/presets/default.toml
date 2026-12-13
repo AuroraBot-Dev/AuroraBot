@@ -78,11 +78,8 @@ component = "collection"
 depends_on = ["tools", "mcp_catalog", "chat"]
 options.owner = "main"
 options.instance_pattern = "{collection}/{name}"
-options.location_field = "member"
 options.tools = []
 options.include = ["org.aurora.mcp:tools/*"]
-states.input = { key = "org.aurora.bot:state/react_work", scope = "run", location = { instance_id = "main", part = "tool_input" } }
-states.output = { key = "org.aurora.bot:state/react_work", scope = "run", location = { instance_id = "main", part = "tool_output" } }
 resources.catalog = { instance = "mcp_catalog", export = "catalog" }
 resources.tools.clients = { instance = "mcp_clients", export = "clients" }
 
@@ -183,7 +180,36 @@ options.owner = "main"
 resources.runtime = { instance = "runtime", export = "runtime" }
 resources.records = { instance = "records", export = "records" }
 
-# 生命周期回调。启动与关闭顺序由实例的 depends_on 决定。
+# 先开放运行入口和记录服务，再订阅节律，最后启动世界来源。
+[instances.startup]
+plugin = "aurora_control"
+component = "serial"
+
+[[connections]]
+slot = { instance = "startup", id = "org.aurora.core:lifecycle/start" }
+plug = { instance = "startup", id = "org.aurora.control:handlers/control/serial/execute" }
+
+[[connections]]
+slot = { instance = "startup", id = "org.aurora.control:handlers/control/serial/children" }
+plug = { instance = "runtime", id = "org.aurora.bot:handlers/runtime/start" }
+priority = 0
+
+[[connections]]
+slot = { instance = "startup", id = "org.aurora.control:handlers/control/serial/children" }
+plug = { instance = "records", id = "org.aurora.world:handlers/records/start" }
+priority = 10
+
+[[connections]]
+slot = { instance = "startup", id = "org.aurora.control:handlers/control/serial/children" }
+plug = { instance = "cadence", id = "org.aurora.bot:handlers/cadence/start" }
+priority = 20
+
+[[connections]]
+slot = { instance = "startup", id = "org.aurora.control:handlers/control/serial/children" }
+plug = { instance = "sources", id = "org.aurora.world:handlers/sources/start" }
+priority = 30
+
+# 其余阶段由宿主按实例依赖推进，停止和清理顺序与启动相反。
 [[connections]]
 slot = { instance = "configuration", id = "org.aurora.core:lifecycle/config" }
 plug = { instance = "configuration", id = "org.aurora.config:handlers/load" }
@@ -232,11 +258,6 @@ priority = 0
 [[connections]]
 slot = { instance = "runtime", id = "org.aurora.core:lifecycle/prepare" }
 plug = { instance = "runtime", id = "org.aurora.bot:handlers/runtime/prepare" }
-priority = 0
-
-[[connections]]
-slot = { instance = "runtime", id = "org.aurora.core:lifecycle/start" }
-plug = { instance = "runtime", id = "org.aurora.bot:handlers/runtime/start" }
 priority = 0
 
 [[connections]]
@@ -308,11 +329,6 @@ plug = { instance = "records", id = "org.aurora.world:handlers/records/prepare" 
 priority = 0
 
 [[connections]]
-slot = { instance = "records", id = "org.aurora.core:lifecycle/start" }
-plug = { instance = "records", id = "org.aurora.world:handlers/records/start" }
-priority = 0
-
-[[connections]]
 slot = { instance = "records", id = "org.aurora.core:lifecycle/stop" }
 plug = { instance = "records", id = "org.aurora.world:handlers/records/stop" }
 priority = 0
@@ -325,11 +341,6 @@ priority = 0
 [[connections]]
 slot = { instance = "sources", id = "org.aurora.core:lifecycle/prepare" }
 plug = { instance = "sources", id = "org.aurora.world:handlers/sources/prepare" }
-priority = 0
-
-[[connections]]
-slot = { instance = "sources", id = "org.aurora.core:lifecycle/start" }
-plug = { instance = "sources", id = "org.aurora.world:handlers/sources/start" }
 priority = 0
 
 [[connections]]
@@ -354,10 +365,6 @@ plug = { instance = "view", id = "org.aurora.bot:handlers/world_view/prepare" }
 [[connections]]
 slot = { instance = "cadence", id = "org.aurora.core:lifecycle/prepare" }
 plug = { instance = "cadence", id = "org.aurora.bot:handlers/cadence/prepare" }
-
-[[connections]]
-slot = { instance = "cadence", id = "org.aurora.core:lifecycle/start" }
-plug = { instance = "cadence", id = "org.aurora.bot:handlers/cadence/start" }
 
 [[connections]]
 slot = { instance = "cadence", id = "org.aurora.core:lifecycle/stop" }

@@ -67,10 +67,7 @@ component = "collection"
 depends_on = ["tools", "chat"]
 options.owner = "main"
 options.instance_pattern = "{collection}/{name}"
-options.location_field = "member"
 options.tools = []
-states.input = { key = "org.aurora.bot:state/react_work", scope = "run", location = { instance_id = "main", part = "tool_input" } }
-states.output = { key = "org.aurora.bot:state/react_work", scope = "run", location = { instance_id = "main", part = "tool_output" } }
 
 # 模型、默认阶段与运行所有者
 [instances.chat]

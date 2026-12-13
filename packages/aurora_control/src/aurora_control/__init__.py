@@ -7,6 +7,7 @@ from aurora_core.hooks import HookSlot
 
 from . import _meta
 from ._meta import CONTROL_STATE
+from .calls import CallFrame, MissingCallOutput
 from .components import Branch, Controller, LoopLimitExceeded, Parallel, Serial, While
 from .execution import (
     ExecutionLink,
@@ -37,7 +38,7 @@ def _factory(component, *, parameters=(), bind=None):
 
 def plugin() -> Plugin:
     """导出四种控制组件，分支选择与循环条件借用显式资源。"""
-    targets = {CONTROL_STATE: StateKey(), _meta.CONTROL_EXECUTE: Controller.execute}
+    targets = {CONTROL_STATE: StateKey(persistent=False), _meta.CONTROL_EXECUTE: Controller.execute}
     for component in (Controller, Serial, Branch, While, Parallel):
         targets[component.definition_id] = component
         targets[component.children_id] = HookSlot(_accept_execution)
@@ -55,6 +56,7 @@ def plugin() -> Plugin:
 __all__ = [
     "CONTROL_STATE",
     "Branch",
+    "CallFrame",
     "Controller",
     "ExecutionLink",
     "ExecutionPlug",
@@ -62,6 +64,7 @@ __all__ = [
     "ExecutionSlot",
     "InstanceStateBinding",
     "LoopLimitExceeded",
+    "MissingCallOutput",
     "Parallel",
     "Serial",
     "StateBinding",

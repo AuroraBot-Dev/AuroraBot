@@ -7,6 +7,7 @@ from importlib.resources import files
 
 from aurora_bot.runtime import AGENTS
 from aurora_control import ExecutionPlug, component_entries
+from aurora_core import plug as declare_plug
 from aurora_core.bootstrap import bootstrap
 from aurora_core.discovery import load_plugins, register_plugins
 from aurora_core.ids import Id
@@ -110,11 +111,11 @@ def setup(
         host.clients.append(client)
         return client
 
-    async def tool_factory(*, ctx, storage, instance_id, input_state, output_state, owner, resources, config):
+    async def tool_factory(*, ctx, storage, instance_id, owner, resources, config):
         host.events.append("tool.created")
 
-        async def execute(request):
-            call = input_state.get(ctx, request)
+        @declare_plug(f"{COMPONENT}/execute")
+        async def execute(call):
             assert isinstance(call, dict)
             host.events.append("tool.executed")
             if behavior == "tool_failure":
@@ -125,7 +126,7 @@ def setup(
                     await asyncio.Event().wait()
                 finally:
                     host.events.append("tool.cancelled")
-            output_state.set(ctx, request, config["prefix"] + call["arguments"]["text"])
+            return config["prefix"] + call["arguments"]["text"]
 
         async def close():
             host.events.append("tool.closed")
@@ -133,7 +134,7 @@ def setup(
             ctx.set(AGENTS, "工具最后写入", location={"instance_id": "main", "part": "last_close"})
 
         return ToolInstance(
-            ExecutionPlug(COMPONENT, execute, {"input": input_state, "output": output_state}, instance_id=instance_id),
+            ExecutionPlug.from_function(COMPONENT, execute, ctx=ctx, instance_id=instance_id),
             close,
         )
 

@@ -8,7 +8,7 @@ from importlib.resources import files
 from typing import cast
 
 from aurora_config import ConfigSchema, ConfigSpec, ConfigTemplate
-from aurora_control import ExecutionRequest
+from aurora_control import CallFrame, ExecutionRequest
 from aurora_core import plug
 from aurora_core.components import ComponentFactory
 from aurora_core.json_data import decode_json, encode_json
@@ -288,10 +288,10 @@ class ActionEvidence:
 
 class BoundTool(ServiceTool):
     @plug(EXECUTE)
-    async def execute(self, request: ExecutionRequest) -> None:
-        arguments = self.read_call(request, "offset")["arguments"]
+    async def execute(self, frame: CallFrame) -> None:
+        arguments = self.read_call(frame, "offset")["arguments"]
         result = self.service.read(**arguments)
-        self.output_state.set(self.ctx, request, result)
+        frame.output = result
 
 
 create_reader = BoundTool.factory(COMPONENT, "evidence")

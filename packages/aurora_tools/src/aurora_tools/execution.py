@@ -10,11 +10,13 @@ from typing import Literal, Protocol, cast
 from uuid import uuid4
 
 from aurora_control import (
+    CallFrame,
     ExecutionLink,
     ExecutionPlug,
     ExecutionRequest,
     ExecutionSlot,
     InstanceStateBinding,
+    MissingCallOutput,
     StateBinding,
     execution_slot_entry,
 )
@@ -117,7 +119,7 @@ class ToolInstance:
 class ToolFactory(Protocol):
     """异步创建显式工具实例；返回前失败或取消时，工厂负责释放自身部分资源。
 
-    插头须沿用装配分配的 instance_id 与 input/output 地址，config 为该工具的 JSON 配置。
+    函数插头沿用装配分配的 instance_id，config 为该工具的 JSON 配置。
     owner 明确指定业务所有者；resources 是已解析的资源引用，借用资源由提供方关闭。
     与模型一样，共享 storage 由宿主关闭，不由工具工厂关闭。
     """
@@ -128,8 +130,6 @@ class ToolFactory(Protocol):
         ctx: Context,
         storage: StorageService,
         instance_id: str,
-        input_state: StateBinding,
-        output_state: StateBinding,
         owner: str,
         resources: Mapping[str, object],
         config: dict[str, JsonValue],
@@ -140,7 +140,7 @@ class ToolSpec:
     """工具定义引用组件身份；运行时实例在 ToolExecutor 中显式连接。
 
     参数按 JSON Schema Draft 2020-12 校验；format 为注释，不获取外部 schema。
-    工具通过 input 地址读取完整 ToolCall，通过 output 写入 JSON 结果。
+    工具通过调用帧接收完整的 call 参数，返回 JSON 结果。
     """
 
     def __init__(self, component: Id, definition: ToolDefinition, *, factory: ToolFactory | None = None) -> None:
@@ -222,7 +222,7 @@ class ToolExecutor:
     两者通过 current 地址读取 call/result，不隐式修改实际参数或结果。
     扩展处理器故障、不可用 schema 等装配错误传播，不伪装成工具业务失败。
     timeout 限制一次 before_call 和工具执行，以及一次 after_call；同步阻塞无法被抢占。
-    工具 input/output 为本次调用的临时工作地址，结果复制到批次后清理；持久业务数据另存。
+    工具的临时参数和返回值由调用帧隔离，批次保存已接纳的结果。
     工具不得留下未托管的后台任务；本组件不做自动重试或动作去重。
     """
 
@@ -272,9 +272,21 @@ class ToolExecutor:
         if self.configuration is not None:
             self.timeout = cast(dict, self.configuration.get(self.ctx))["timeout"]
 
+    def _check_ready(self) -> None:
+        if self._active:
+            raise RuntimeError("工具执行器正在运行")
+
     @property
     def plug(self) -> ExecutionPlug:
-        return ExecutionPlug(self.definition_id, self.execute, self.states, instance_id=self.instance_id)
+        return ExecutionPlug.from_function(
+            self.definition_id,
+            self.execute,
+            states=self.states,
+            ctx=self.ctx,
+            instance_id=self.instance_id,
+            use_frame=True,
+            check_ready=self._check_ready,
+        )
 
     def connect(self, identity: Id, plug: ExecutionPlug) -> ExecutionLink:
         """选择登记工具并绑定实例；模型名称在同一执行器内唯一。"""
@@ -285,12 +297,8 @@ class ToolExecutor:
         if entry.kind != "tool" or entry.register_to != TOOLS or not isinstance(entry.target, ToolSpec):
             raise ValueError("目标不是已登记工具")
         spec = entry.target
-        if plug.definition_id != spec.component or not {"input", "output"} <= plug.states.keys():
-            raise ValueError("工具插头须匹配组件并提供 input/output 地址")
-        probe = ExecutionRequest("binding-check")
-        working = {plug.states[name].address(probe) for name in ("input", "output")}
-        if len(working) != 2 or working.intersection(binding.address(probe) for binding in self.states.values()):
-            raise ValueError("工具工作地址不得互相重叠或覆盖批次状态")
+        if plug.definition_id != spec.component or not plug.is_function:
+            raise ValueError("工具插头须匹配组件并使用函数调用契约")
         name = spec.definition["name"]
         if name in self._tools:
             raise ValueError(f"工具名称重复：{name}")
@@ -319,16 +327,15 @@ class ToolExecutor:
         try:
             async with asyncio.timeout(self.timeout):
                 await self._hooks(self.before, request)
-                output = link.plug.states["output"].address(request)
-                self.ctx.delete(output.key, location=dict(output.location))
-                link.plug.states["input"].set(self.ctx, request, call)
                 if self.recorder is not None:
                     try:
                         self.recorder.start(request, deepcopy(call))
                     except Exception as error:
                         raise RuntimeError("工具执行记录失败，未调用工具") from error
                 try:
-                    await self.slot.invoke(link, request.child())
+                    value = await self.slot.call_link(link, request, call=call)
+                except MissingCallOutput:
+                    return failure(call, "invalid_result", "工具未提供有效 JSON 结果")
                 except ToolExecutionError as error:
                     result = failure(call, error.code, error.message)
                     if error.value is not None:
@@ -340,7 +347,6 @@ class ToolExecutor:
                     _logger.exception("工具 %s 执行失败", call["name"])
                     return failure(call, "tool_failed", type(error).__name__)
                 try:
-                    value = link.plug.states["output"].get(self.ctx, request)
                     encode_json(value)
                 except (KeyError, TypeError, ValueError):
                     return failure(call, "invalid_result", "工具未提供有效 JSON 结果")
@@ -354,16 +360,11 @@ class ToolExecutor:
             return failure(call, "timeout", "工具执行超时，动作结果需核实")
         except ToolRejected as error:
             return failure(call, "rejected", str(error))
-        finally:
-            for name in ("input", "output"):
-                address = link.plug.states[name].address(request)
-                self.ctx.delete(address.key, location=dict(address.location))
 
     @declare_plug(EXECUTE)
-    async def execute(self, request: ExecutionRequest) -> None:
-        if self._active:
-            raise RuntimeError("工具执行器正在运行")
-        batch = read_request(self.request_state.get(self.ctx, request))
+    async def execute(self, frame: CallFrame) -> None:
+        request = frame.request
+        batch = read_request(frame.input or self.request_state.get(self.ctx, request))
         self._active = True
         results: list[ToolResult] = []
 
@@ -398,6 +399,7 @@ class ToolExecutor:
                 async with asyncio.timeout(self.timeout):
                     await self._hooks(self.after, request)
             write("completed")
+            frame.output = results
         except asyncio.CancelledError:
             for call in batch["calls"][len(results) :]:
                 results.append(failure(call, "not_executed", "本次取消前尚未执行"))
