@@ -1,4 +1,5 @@
 export interface Component {
+  options?: string;
   summary?: string;
   resources?: string[];
   inputs?: string[];
@@ -11,6 +12,9 @@ export interface Component {
   role_descriptions?: Record<string, Record<string, string>>;
 }
 
+interface Contract {
+  content?: { properties?: Record<string, { type?: string }>; required?: string[] };
+}
 interface Declaration {
   title: string;
   entry_point: string;
@@ -24,7 +28,7 @@ export interface Plugin {
   distribution: { name: string; version: string };
   manifest: {
     components?: Record<string, Component>;
-    contracts?: Record<string, unknown>;
+    contracts?: Record<string, Contract>;
     definitions: Record<string, { id: string; kind: string; summary?: string }>;
     dynamic?: Record<string, unknown>;
     plugins: Record<string, Declaration>;
@@ -40,7 +44,7 @@ export function declaration(plugin: Plugin) {
   );
 }
 
-interface Resource {
+export interface Resource {
   instance: string;
   export: string;
 }
@@ -49,7 +53,7 @@ interface Address {
   scope: string;
   location: Record<string, string>;
 }
-interface Instance {
+export interface Instance {
   plugin: string;
   component: string;
   contract: Component;
@@ -79,6 +83,7 @@ export interface Snapshot {
   python: string;
   files: Record<string, string>;
   plugins: Record<string, Plugin>;
+  revision?: string;
   plan?: Plan;
   error?: string;
 }
@@ -106,7 +111,12 @@ export function ends(group: Group) {
   return group.from ? [group.from, ...targets] : targets;
 }
 
-export function indexPlan(plan?: Plan) {
+export function optionSchema(instance: Instance, plugin?: Plugin) {
+  const key = instance.contract.options;
+  return key ? plugin?.manifest.contracts?.[key]?.content : undefined;
+}
+
+export function indexPlan(plan?: Plan, catalog?: Map<string, Plugin>) {
   const groups = new Map<string, Group>();
   const problems: string[] = [];
   const instances = new Map(Object.entries(plan?.instances ?? {}));
@@ -130,6 +140,10 @@ export function indexPlan(plan?: Plan) {
     }
   }
   for (const [name, spec] of instances) {
+    const schema = optionSchema(spec, catalog?.get(spec.plugin));
+    for (const key of schema?.required ?? []) {
+      if (!Object.hasOwn(spec.options, key)) problems.push(`${name}.options.${key} 缺少必需选项`);
+    }
     for (const role of spec.contract.inputs ?? []) {
       if (!Object.hasOwn(spec.resources, role)) problems.push(`${name}.resources.${role} 缺少必需输入`);
     }

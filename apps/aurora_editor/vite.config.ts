@@ -15,7 +15,7 @@ function inspections(): Plugin {
     name: 'aurora-editor-inspection',
     configureServer(server) {
       server.middlewares.use((request, response, next) => {
-        const route = request.url?.match(/^\/__editor\/(catalog|default|simple|onboarding|custom)$/u);
+        const route = request.url?.match(/^\/__editor\/(catalog|default|simple|onboarding|custom)(\/preview)?$/u);
         if (!route?.[1]) return next();
         const host = request.headers.host;
         if (
@@ -42,7 +42,15 @@ function inspections(): Plugin {
           'apps/aurora_editor/dev/query.py',
           route[1],
         ];
-        execFile(
+        if (route[2]) {
+          const size = Number(request.headers['content-length']);
+          if (!Number.isSafeInteger(size) || size <= 0 || size > 512 * 1024) {
+            response.writeHead(413).end();
+            return;
+          }
+          args.push('--preview');
+        }
+        const child = execFile(
           'uv',
           args,
           { cwd: root, timeout: 15_000, maxBuffer: 16 * 1024 * 1024, windowsHide: true },
@@ -53,6 +61,7 @@ function inspections(): Plugin {
             } else response.end(stdout);
           },
         );
+        if (route[2] && child.stdin) request.pipe(child.stdin);
       });
     },
   };
