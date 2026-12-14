@@ -2,6 +2,7 @@
 
 - 日期：2026-12-14
 - 贡献者：Aurore
+- 关联 PR：[#115](https://github.com/AuroraBot-Dev/AuroraBot/pull/115)
 
 ## 行为变化
 
