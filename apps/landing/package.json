@@ -5,7 +5,17 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build --base ./",
+    "build": "vite build",
     "preview": "vite preview"
+  },
+  "dependencies": {
+    "@kungal/ui-tokens": "catalog:",
+    "@kungal/ui-vue": "catalog:",
+    "vue": "catalog:"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "catalog:",
+    "tailwindcss": "catalog:",
+    "vite": "catalog:"
   }
 }

@@ -29,44 +29,41 @@
 
     <main id="main" class="sheet">
       <section class="hero" aria-labelledby="hero-title">
-        <div>
-          <p class="kicker">开源自主智能体运行时</p>
-          <h1 id="hero-title"><span>一个有自己生活的</span> <span>Agent。</span></h1>
-          <p class="hero-lede">
-            她不只在收到消息时醒来。时间流逝，应用有了变化，之前的工作有了结果，这些都可以进入她所处的世界。
-          </p>
-          <div class="actions">
-            <a class="button primary" href="#start">从源码开始 <span aria-hidden="true">↘</span></a>
-            <a class="text-link" href="https://aurorabot-dev.github.io/AuroraBot/guide/getting-started.html"
-              >阅读文档 <span aria-hidden="true">↗</span></a
-            >
-          </div>
+        <p class="kicker">开源自主智能体运行时</p>
+        <h1 id="hero-title">AuroraBot<span aria-hidden="true">.</span></h1>
+        <p class="hero-tagline">一个有自己生活的 Agent。</p>
+        <p class="hero-lede">她不只回应消息，也能按你设定的节律，在时间到来或应用发生变化时决定是否行动。</p>
+        <div class="actions">
+          <span id="start-action"><a class="button primary" href="#start">从源码开始</a></span>
+          <a class="text-link" href="https://aurorabot-dev.github.io/AuroraBot/guide/getting-started.html">
+            阅读文档 <span aria-hidden="true">↗</span>
+          </a>
         </div>
-
-        <figure class="trace">
-          <figcaption>
-            <span>Aurora / Life Process</span>
-            <span>运行示意</span>
-          </figcaption>
-          <ol>
-            <li>
-              <p class="trace-label">01 / EVENT</p>
-              <h2>世界发生了变化</h2>
-              <p>一条消息、一个时间信号，或应用发来的事件。</p>
-            </li>
-            <li>
-              <p class="trace-label">02 / ATTENTION</p>
-              <h2>判断什么值得关注</h2>
-              <p>启用主动节律后，按配置决定何时唤醒，不必每次都回应。</p>
-            </li>
-            <li>
-              <p class="trace-label">03 / ACTION</p>
-              <h2>把行动留下来</h2>
-              <p>使用已启用的工具；需要追踪时，可配置动作记录。</p>
-            </li>
-          </ol>
-        </figure>
       </section>
+
+      <figure class="trace" aria-labelledby="trace-title">
+        <figcaption>
+          <span id="trace-title">一次计划唤醒</span>
+          <span>运行示意</span>
+        </figcaption>
+        <ol>
+          <li>
+            <p class="trace-label">01 / EVENT</p>
+            <h2>到了约定的时间</h2>
+            <p>计划触发时，不用等人先发消息。</p>
+          </li>
+          <li>
+            <p class="trace-label">02 / ATTENTION</p>
+            <h2>看看有没有变化</h2>
+            <p>根据当前上下文，判断是否有事值得处理。</p>
+          </li>
+          <li>
+            <p class="trace-label">03 / ACTION</p>
+            <h2>有必要才行动</h2>
+            <p>调用已启用的工具，按配置留下行动记录。</p>
+          </li>
+        </ol>
+      </figure>
 
       <section id="about" class="section about" aria-labelledby="about-title">
         <div>
@@ -76,7 +73,7 @@
         <dl class="notes">
           <div>
             <dt>事件</dt>
-            <dd>除了人发来的消息，也可接入时间信号和 MCP 事件来源。</dd>
+            <dd>消息、时间信号和 MCP 事件都可以接入。</dd>
           </div>
           <div>
             <dt>行动</dt>
@@ -102,7 +99,7 @@
         <div class="snippet">
           <div class="snippet-bar">
             <span>在终端运行</span>
-            <button id="copy" type="button" hidden>复制命令</button>
+            <span id="copy-action"></span>
           </div>
           <pre><code id="commands">git clone https://github.com/AuroraBot-Dev/AuroraBot.git
 cd AuroraBot
