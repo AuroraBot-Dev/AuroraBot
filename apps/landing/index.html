@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0b1020" />
+    <meta
+      name="description"
+      content="AuroraBot 是开源、自托管的 AI 助手。用自己的模型和工具，在终端或浏览器里开始对话。"
+    />
+    <title>AuroraBot · 把 AI 助手带到自己的环境</title>
+    <link rel="icon" href="./src/mark.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./src/style.css" />
+    <script type="module" src="./src/main.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">跳到正文</a>
+    <header class="top">
+      <div class="frame bar">
+        <a class="brand" href="./">
+          <img src="./src/mark.svg" alt="" width="32" height="32" />
+          AuroraBot
+        </a>
+        <nav aria-label="主导航">
+          <a href="#capabilities">功能</a>
+          <a href="#start">快速开始</a>
+          <a class="repo" href="https://github.com/AuroraBot-Dev/AuroraBot">GitHub ↗</a>
+        </nav>
+      </div>
+    </header>
+    <main id="main">
+      <section class="hero">
+        <div class="frame hero-layout">
+          <div class="hero-copy">
+            <p class="eyebrow"><span></span> 开源 · 自托管 · 模块化</p>
+            <h1>你的 AI 助手，<br /><em>运行在你的环境。</em></h1>
+            <p class="lead">
+              用你选的模型，接上自己的工具。AuroraBot 可以在终端或浏览器里与你协作，对话和配置由你管理。
+            </p>
+            <div class="actions">
+              <a class="button primary" href="#start">开始使用 <span aria-hidden="true">↓</span></a>
+              <a class="button secondary" href="https://aurorabot-dev.github.io/AuroraBot/">
+                阅读文档 <span aria-hidden="true">↗</span>
+              </a>
+            </div>
+          </div>
+          <div class="hero-stage">
+            <div class="light" aria-hidden="true"></div>
+            <figure class="terminal">
+              <figcaption class="terminal-bar">
+                <span class="window-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span>AuroraBot / TUI</span>
+                <span class="example">对话示意</span>
+              </figcaption>
+              <div class="terminal-body">
+                <p class="terminal-id"><b>✦</b> onboarding</p>
+                <p class="terminal-prompt"><b>›</b> 帮我检查首次启动需要准备什么。</p>
+                <p class="terminal-response">
+                  先检查 Python 和 uv，再核对模型配置。需要修改文件时，我们可以先确认改哪里。
+                </p>
+                <p class="terminal-input" aria-hidden="true">› <span></span></p>
+              </div>
+            </figure>
+            <p class="stage-label" aria-hidden="true">01 / 从一条对话开始</p>
+          </div>
+        </div>
+      </section>
+
+      <section id="capabilities" class="frame section">
+        <p class="eyebrow"><span></span> 为什么是 AuroraBot</p>
+        <h2>按你的方式搭起来</h2>
+        <div class="features">
+          <article>
+            <span class="feature-index" aria-hidden="true">01 / MODELS</span>
+            <h3>模型由你选</h3>
+            <p>设置模型提供方、模型和服务地址，在自己的运行环境中管理凭证。</p>
+          </article>
+          <article>
+            <span class="feature-index" aria-hidden="true">02 / TOOLS</span>
+            <h3>接上你需要的工具</h3>
+            <p>通过 MCP 接入本地或远程服务，只启用你为助手选定的工具。</p>
+          </article>
+          <article>
+            <span class="feature-index" aria-hidden="true">03 / CLIENTS</span>
+            <h3>终端和浏览器都能用</h3>
+            <p>喜欢键盘就用 TUI，想浏览对话和运行状态就打开 Web Panel。</p>
+          </article>
+        </div>
+      </section>
+
+      <section id="start" class="frame section">
+        <div class="start">
+          <div>
+            <p class="eyebrow"><span></span> 快速开始</p>
+            <h2>先在本机初始化</h2>
+            <p>准备 Git、Python 3.12+ 和 uv。初始化只补齐缺失配置，不会调用模型；实际对话前需要配置模型和凭证。</p>
+            <a class="text-link" href="https://aurorabot-dev.github.io/AuroraBot/guide/getting-started.html">
+              查看完整启动指南 <span aria-hidden="true">↗</span>
+            </a>
+          </div>
+          <div class="snippet">
+            <div class="snippet-bar">
+              <span>在终端运行</span>
+              <button id="copy" type="button" hidden>复制命令</button>
+            </div>
+            <pre><code id="commands">git clone https://github.com/AuroraBot-Dev/AuroraBot.git
+cd AuroraBot
+uv sync --locked --all-packages
+uv run --locked python examples/onboarding/main.py --init</code></pre>
+            <p id="copy-status" class="copy-status" role="status"></p>
+          </div>
+        </div>
+      </section>
+    </main>
+    <footer class="frame footer">
+      <span>AuroraBot <span class="footer-copy">/ 开源 AI 助手</span></span>
+      <a href="https://github.com/AuroraBot-Dev/AuroraBot/releases">历史发行版 ↗</a>
+    </footer>
+  </body>
+</html>
