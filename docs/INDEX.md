@@ -27,6 +27,7 @@
 
 ## 开发参考
 
+- [以 Bot 为中心的开发路线](architecture/bot.md#开发路线)列出建议阶段、下一阶段的开发顺序和双 Bot 隔离验收场景。
 - [Aurora Editor](architecture/editor.md)按 Agent 管理工作流程、ID 和资产，可编辑提示词与执行参数文件、检查共享关系，或进入项目蓝图调整装配草稿。
 - [插件清单](reference/plugin-manifest.md)：声明区域、组件角色与真实示例。
 - [装配文件](reference/assembly-file.md)：版本 2 字段、绑定和连接。
