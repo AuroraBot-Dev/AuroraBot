@@ -90,12 +90,25 @@ export interface Plan {
   collections: { collection: string; priority: number; slot: Endpoint; status: 'pending' }[];
 }
 
+export interface AssetFile {
+  id: string;
+  path: string;
+  template: boolean;
+  exists: boolean;
+  ui: {
+    description?: string;
+    fields: Record<string, { title: string; widget?: string }>;
+    title: string;
+  };
+}
+
 export interface Snapshot {
   root: string;
   python: string;
   files: Record<string, string>;
   plugins: Record<string, Plugin>;
   lifecycle: string[];
+  assets?: Record<string, AssetFile>;
   revision?: string;
   plan?: Plan;
   error?: string;

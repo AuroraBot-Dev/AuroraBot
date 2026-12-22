@@ -8,7 +8,7 @@ import { Check, Search, X } from '@lucide/vue';
 import { useWorkspace } from './workspace';
 
 const props = defineProps<{ index?: number; initial?: Endpoint; owner: string; slotId: string }>();
-const emit = defineEmits<{ close: [] }>();
+const emit = defineEmits<{ close: []; connected: [slot: string, plug: Endpoint] }>();
 const w = useWorkspace();
 const dialog = ref<HTMLDialogElement>();
 const owner = ref(props.owner);
@@ -89,6 +89,7 @@ function save() {
     priority: priority.value,
   });
   w.wire(owner.value, props.slotId, value);
+  emit('connected', props.slotId, plug);
   dialog.value?.close();
 }
 onMounted(() => dialog.value?.showModal());
