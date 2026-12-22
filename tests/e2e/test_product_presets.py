@@ -7,6 +7,7 @@ from importlib.resources import files
 from pathlib import Path
 from typing import cast
 
+import pytest
 import tomli_w
 from aurora_core import Id
 from aurora_core.discovery import Plugin
@@ -246,6 +247,36 @@ def _two_agents():
                     link[endpoint]["instance"] = names.get(original, original)
                 document["connections"].append(link)
     return document
+
+
+def test_editor_saves_only_the_selected_prompt_at_its_read_revision(tmp_path):
+    """两份内容相同的提示词也不能互用保存凭据，外部编辑后保留磁盘版本。"""
+    from apps.aurora_editor.dev.assets import asset_files, edit_asset, fingerprint
+
+    assembly = tmp_path / "assembly.toml"
+    assembly.write_bytes(tomli_w.dumps(_two_agents()).encode())
+    files = asset_files(tmp_path, tmp_path, read_assembly(assembly), templates=False)
+    alice, bob = files["alice_defaults"], files["bob_defaults"]
+    original = b'# prompt\nsystem_prompt = ""\n'
+    for owner in ("alice", "bob"):
+        path = tmp_path / f"instances/{owner}/org.aurora.agent/react_defaults.toml"
+        path.parent.mkdir(parents=True)
+        path.write_bytes(original)
+    request = {
+        "revision": fingerprint(assembly, assembly.read_bytes()),
+        "assetRevision": edit_asset(alice, assembly, {})["revision"],
+        "changes": {"system_prompt": '第一行\n"第二行"'},
+    }
+    with pytest.raises(ValueError):
+        edit_asset(bob, assembly, request)
+    edit_asset(alice, assembly, request)
+    assert tomllib.loads(alice.path.read_text(encoding="utf-8")) == request["changes"]
+    assert alice.path.read_bytes().startswith(b"# prompt\n")
+    assert bob.path.read_bytes() == original
+    alice.path.write_bytes(b'system_prompt = "external"')
+    with pytest.raises(ValueError):
+        edit_asset(alice, assembly, request)
+    assert tomllib.loads(alice.path.read_text(encoding="utf-8")) == {"system_prompt": "external"}
 
 
 def test_two_agents_share_one_model_with_separate_prompt_files(tmp_path):
