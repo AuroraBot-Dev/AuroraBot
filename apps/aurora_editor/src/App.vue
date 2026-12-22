@@ -16,6 +16,8 @@ import {
   Workflow,
 } from '@lucide/vue';
 
+import AgentWorkspace from './agent/AgentWorkspace.vue';
+import { useAgents } from './agent/store';
 import Ports from './assembly/calls/Ports.vue';
 import Explorer from './assembly/Explorer.vue';
 import Inspector from './assembly/Inspector.vue';
@@ -27,9 +29,11 @@ import Dock from './shell/Dock.vue';
 import Preview from './shell/Preview.vue';
 
 const w = useWorkspace();
+const agents = useAgents();
 const left = usePaneWidth('left', 236, 176, 350);
 const right = usePaneWidth('right', 310, 232, 460);
 const labels: Record<string, string> = {
+  project: '本地项目 · data/config',
   default: '正式预设 · default.toml',
   simple: '基础对话 · simple.toml',
   onboarding: '安装助手 · assembly.toml',
@@ -92,17 +96,22 @@ onUnmounted(() => {
   <header>
     <img src="./aurora.svg" width="28" alt="" />
     <strong>Aurora Editor</strong>
+    <button v-if="w.project && agents.current" class="back-agent" @click="w.project = false">
+      <ArrowLeft /> 返回 {{ agents.current.name }}
+    </button>
     <div class="project" :title="w.snapshot?.root"><FolderOpen />{{ w.snapshot?.root.split(/[\\/]/u).at(-1) }}</div>
     <div class="actions">
-      <button aria-label="撤销" title="撤销 Ctrl+Z" :disabled="!w.canUndo" @click="w.step(true)"><Undo2 /></button>
-      <button aria-label="重做" title="重做 Ctrl+Y" :disabled="!w.canRedo" @click="w.step(false)"><Redo2 /></button>
-      <button title="重置草稿" aria-label="重置草稿" :disabled="!w.canUndo && !w.canRedo" @click="replace()">
-        <RotateCcw />
-      </button>
-      <button class="draft-count" @click="w.showDock('changes')">
-        {{ w.changes.length ? `草稿 · ${w.changes.length} 项修改` : '装配草稿' }}
-      </button>
-      <Preview />
+      <template v-if="!agents.visible || w.canUndo || w.canRedo">
+        <button aria-label="撤销" title="撤销 Ctrl+Z" :disabled="!w.canUndo" @click="w.step(true)"><Undo2 /></button>
+        <button aria-label="重做" title="重做 Ctrl+Y" :disabled="!w.canRedo" @click="w.step(false)"><Redo2 /></button>
+        <button title="重置草稿" aria-label="重置草稿" :disabled="!w.canUndo && !w.canRedo" @click="replace()">
+          <RotateCcw />
+        </button>
+        <button class="draft-count" @click="w.showDock('changes')">
+          {{ w.changes.length ? `草稿 · ${w.changes.length} 项修改` : '装配草稿' }}
+        </button>
+        <Preview />
+      </template>
     </div>
     <select
       aria-label="装配文件"
@@ -138,7 +147,9 @@ onUnmounted(() => {
       ><button class="preview-button" @click="discard(pending)">放弃草稿</button>
     </div>
   </dialog>
+  <AgentWorkspace v-if="agents.visible && agents.current" :key="agents.current.name" :agent="agents.current" />
   <KunSplitPane
+    v-else
     class="work-area"
     v-model:size="left"
     :min-size="176"

@@ -3,11 +3,13 @@ import { computed, ref, watch } from 'vue';
 
 import { ChevronDown, ChevronUp, CircleAlert, CornerDownRight, FileDiff, Terminal, X } from '@lucide/vue';
 
+import { useAgents } from '../agent/store';
 import { describe } from '../shared/draft';
 import { kinds } from '../shared/plan';
 import { useWorkspace } from '../shared/workspace';
 
 const w = useWorkspace();
+const agents = useAgents();
 const footer = ref<HTMLElement>();
 const height = ref(Number(localStorage.getItem('editor.height')) || 182);
 const dragging = ref(false);
@@ -15,9 +17,15 @@ let start = 0;
 const tabs = computed(() => [
   { key: 'changes', title: '改动', count: w.changes.length, icon: FileDiff },
   { key: 'problems', title: '问题', count: w.problems.length, icon: CircleAlert },
-  { key: 'references', title: '引用', count: w.references.length, icon: CornerDownRight },
+  ...(agents.visible ? [] : [{ key: 'references', title: '引用', count: w.references.length, icon: CornerDownRight }]),
   { key: 'output', title: '输出', icon: Terminal },
 ]);
+watch(
+  () => agents.visible,
+  (active) => {
+    if (active && w.dock === 'references') w.dock = 'changes';
+  },
+);
 watch(
   () => w.collapsed,
   (v) => localStorage.setItem('editor.collapsed', String(v)),

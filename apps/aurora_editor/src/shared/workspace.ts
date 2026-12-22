@@ -21,6 +21,7 @@ function initial(): Location {
 export const useWorkspace = defineStore('workspace', () => {
   const snapshot = shallowRef<Snapshot>();
   const file = ref('default');
+  const project = ref(false);
   const loading = ref(false);
   const error = ref('');
   const notice = ref('');
@@ -85,6 +86,7 @@ export const useWorkspace = defineStore('workspace', () => {
     revealSlot(slot);
   }
   function inspect(point: Point) {
+    project.value = true;
     if (point.side === 'slot') {
       revealSlot(point);
       return;
@@ -129,6 +131,7 @@ export const useWorkspace = defineStore('workspace', () => {
     go({ plugin: spec.plugin, component: spec.component, instance: name, point: undefined });
   }
   function add(plugin: string, component: string, position?: { x: number; y: number }) {
+    project.value = true;
     ports.value = false;
     let name = component;
     let suffix = 2;
@@ -206,6 +209,7 @@ export const useWorkspace = defineStore('workspace', () => {
     }
   }
   function locate(name: string) {
+    project.value = true;
     ports.value = false;
     canvas(name);
   }
@@ -258,6 +262,7 @@ export const useWorkspace = defineStore('workspace', () => {
     const previous = snapshot.value;
     const old = current.value;
     const changed = key !== file.value;
+    if (changed) project.value = false;
     file.value = key;
     loading.value = true;
     error.value = '';
@@ -306,7 +311,7 @@ export const useWorkspace = defineStore('workspace', () => {
       }
       const first = index.value.instances.keys().next().value;
       if (first) {
-        focus.value = key === 'default' && index.value.instances.has('cadence') ? 'cadence' : first;
+        focus.value = first;
         if (instance.value) focus.value = current.value.instance;
         if (changed || !previous || !retain) {
           canvas(focus.value);
@@ -328,6 +333,7 @@ export const useWorkspace = defineStore('workspace', () => {
     }
   }
   return {
+    project,
     canvas,
     callsFor,
     preview,
