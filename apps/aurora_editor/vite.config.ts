@@ -11,11 +11,14 @@ const root = fileURLToPath(new URL('../../', import.meta.url));
 const port = 5174;
 
 function inspections(): Plugin {
+  let editing = false;
   return {
     name: 'aurora-editor-inspection',
     configureServer(server) {
       server.middlewares.use((request, response, next) => {
-        const route = request.url?.match(/^\/__editor\/(catalog|default|simple|onboarding|custom)(\/preview)?$/u);
+        const route = request.url?.match(
+          /^\/__editor\/(catalog|default|simple|onboarding|custom|project)(?:\/(preview|asset))?$/u,
+        );
         if (!route?.[1]) return next();
         const host = request.headers.host;
         if (
@@ -39,7 +42,7 @@ function inspections(): Plugin {
           '-B',
           '-X',
           'utf8',
-          'apps/aurora_editor/dev/query.py',
+          'apps/aurora_editor/dev',
           route[1],
         ];
         if (route[2]) {
@@ -48,13 +51,21 @@ function inspections(): Plugin {
             response.writeHead(413).end();
             return;
           }
-          args.push('--preview');
+          if (route[2] === 'asset') {
+            if (editing) {
+              response.writeHead(409).end(JSON.stringify({ error: '正在处理另一个资产请求，请稍后重试' }));
+              return;
+            }
+            editing = true;
+          }
+          args.push(`--${route[2]}`);
         }
         const child = execFile(
           'uv',
           args,
           { cwd: root, timeout: 15_000, maxBuffer: 16 * 1024 * 1024, windowsHide: true },
           (error, stdout, stderr) => {
+            if (route[2] === 'asset') editing = false;
             if (error) {
               response.statusCode = 500;
               response.end(JSON.stringify({ error: stderr || error.message }));

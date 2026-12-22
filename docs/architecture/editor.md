@@ -35,7 +35,7 @@ pnpm editor
 Remove-Item Env:AURORA_EDITOR_ASSEMBLY
 ```
 
-只选择可在开发界面展示的装配文件。预览包含完整 TOML 和注释。目录查询由 [Vite 本机服务](../../apps/aurora_editor/vite.config.ts)调用[静态查询脚本](../../apps/aurora_editor/dev/query.py)。浏览器通过预设标识选择文件，预览时另提交文件指纹和改动。单独部署前端构建产物无法提供查询服务。
+只选择可在开发界面展示的装配文件。预览包含完整 TOML 和注释。目录查询由 [Vite 本机服务](../../apps/aurora_editor/vite.config.ts)调用[工作区查询入口](../../apps/aurora_editor/dev/__main__.py)。浏览器通过预设标识选择文件，预览时另提交文件指纹和改动。单独部署前端构建产物无法提供查询服务。
 
 ## 试排一条调用链
 

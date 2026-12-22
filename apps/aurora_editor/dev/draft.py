@@ -1,16 +1,9 @@
-"""仅在当前工作区查询已安装清单与显式选定的装配。"""
+"""在内存中预览装配草稿或试排串行调用。"""
 
-import asyncio
-import hashlib
-import json
-import os
-import sys
 import tomllib
-from pathlib import Path
 from uuid import uuid4
 
 import tomlkit
-from aurora_config.templates import checked_path
 from aurora_control import ExecutionPlug, ExecutionRequest, ExecutionSlot, Serial
 from aurora_control import plugin as control_plugin
 from aurora_core import Id, plug
@@ -22,13 +15,9 @@ from aurora_core.hooks import HookConnections
 from aurora_core.lifecycle import CLEAN, CONFIG, PREPARE, START, STOP
 from aurora_core.registry import RegistryEntry
 from aurora_host.assembly import AssemblyPlan
-from aurora_host.catalog import installed_plugins
 from aurora_host.inspection import describe_plan
-from tomlkit.exceptions import TOMLKitError
 from tomlkit.items import AoT, Comment, Whitespace
 
-ROOT = Path(__file__).resolve().parents[3]
-PRESETS = "packages/aurora_bot/src/aurora_bot/presets"
 PHASES = tuple(str(phase) for phase in (CONFIG, PREPARE, START, STOP, CLEAN))
 
 
@@ -194,60 +183,3 @@ async def rehearse(plan: dict, owner: str, fail: str | None) -> list[dict]:
     finally:
         hooks.close()
         ctx.close()
-
-
-def query(selection: str, request: dict | None = None) -> dict:
-    files = {
-        "default": f"{PRESETS}/default.toml",
-        "simple": f"{PRESETS}/simple.toml",
-        "onboarding": "examples/onboarding/plugin.config.tomls/assembly.toml",
-    }
-    if custom := os.getenv("AURORA_EDITOR_ASSEMBLY"):
-        files["custom"] = custom
-
-    snapshot = {
-        "root": str(ROOT),
-        "python": sys.executable,
-        "lifecycle": list(PHASES),
-        "files": files,
-        "plugins": {},
-    }
-    try:
-        snapshot["plugins"] = installed_plugins()
-    except (OSError, KeyError, ValueError, TypeError) as error:
-        snapshot["error"] = f"{sys.executable}\n{error}"
-        return snapshot
-    if selection == "catalog":
-        return snapshot
-    if not (source := files.get(selection)):
-        snapshot["error"] = "未指定该装配文件"
-        return snapshot
-    try:
-        path = checked_path(ROOT / source)
-        if not path.is_relative_to(ROOT) or path.suffix != ".toml" or not path.is_file():
-            raise ValueError("只允许工作区内已有的 TOML 装配文件")
-        content = path.read_bytes()
-        revision = hashlib.sha256(content).hexdigest()
-        text = content.decode("utf-8-sig")
-        if request is not None:
-            if request["revision"] != revision:
-                raise ValueError("装配文件已变更，请先核对草稿并刷新工作区")
-            result, plan = preview(text, request["changes"])
-            if "rehearsal" in request:
-                options = request["rehearsal"]
-                return {"frames": asyncio.run(rehearse(plan, options["owner"], options.get("fail")))}
-            return {"toml": result}
-        # 保留解析器提供的行列信息，装配校验与具名地址展开交给宿主。
-        data = tomllib.loads(text)
-        plan = describe_plan(AssemblyPlan.parse(data))
-        json.dumps(plan["instances"], default=str, allow_nan=False)
-        snapshot["plan"] = {**plan, "plugins": list(plan["plugins"])}
-        snapshot["revision"] = revision
-    except (OSError, KeyError, ValueError, TypeError, RecursionError, TOMLKitError) as error:
-        snapshot["error"] = f"{source}\n{error}"
-    return snapshot
-
-
-if __name__ == "__main__":
-    request = json.load(sys.stdin) if "--preview" in sys.argv else None
-    print(json.dumps(query(sys.argv[1], request), ensure_ascii=False, default=str, allow_nan=False))
