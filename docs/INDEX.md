@@ -26,7 +26,7 @@
 
 ## 开发参考
 
-- [Aurora Editor](architecture/editor.md)提供本地装配画布，可试接资源、预览并下载 TOML 草稿，也能查询插件声明、调用顺序和共享状态。
+- [Aurora Editor](architecture/editor.md)按 Agent 管理工作流程、ID 和资产，可编辑提示词与执行参数文件、检查共享关系，或进入项目蓝图调整装配草稿。
 - [插件清单](reference/plugin-manifest.md)：声明区域、组件角色与真实示例。
 - [装配文件](reference/assembly-file.md)：版本 2 字段、绑定和连接。
 - [配置模板与表单](reference/configuration-forms.md)：从插件模板提供配置标题、字段说明和控件提示。
