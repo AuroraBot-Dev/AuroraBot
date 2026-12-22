@@ -12,7 +12,7 @@ import { computed, ref, watch } from 'vue';
 
 import { Play, X } from '@lucide/vue';
 
-import { useWorkspace } from './workspace';
+import { useWorkspace } from '../../shared/workspace';
 
 const props = defineProps<{ owner: string; slotId: string }>();
 const emit = defineEmits<{ inspect: [frame: Frame] }>();

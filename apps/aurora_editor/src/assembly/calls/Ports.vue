@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Connection, Edge, Node } from '@xyflow/vue';
 
-import type { Endpoint } from './plan';
+import type { Endpoint } from '../../shared/plan';
 import type { Frame } from './Rehearsal.vue';
 
 import { computed, nextTick, ref, watch, watchEffect } from 'vue';
@@ -9,12 +9,12 @@ import { computed, nextTick, ref, watch, watchEffect } from 'vue';
 import { ArrowLeft, Cpu, Maximize, Minus, Plus } from '@lucide/vue';
 import { Background, MarkerType, setupVueFlow, VueFlow } from '@xyflow/vue';
 
+import { serialSlot } from '../../shared/plan';
+import PlugPicker from '../../shared/PlugPicker.vue';
+import { useWorkspace } from '../../shared/workspace';
+import { usePositions } from '../layout';
 import { arrangeCalls, callGraph, coreId, toolSlot } from './callGraph';
 import CallNode from './CallNode.vue';
-import { usePositions } from './layout';
-import { serialSlot } from './plan';
-import PlugPicker from './PlugPicker.vue';
-import { useWorkspace } from './workspace';
 
 const w = useWorkspace();
 const flow = setupVueFlow();

@@ -16,15 +16,15 @@ import {
   Workflow,
 } from '@lucide/vue';
 
-import Dock from './Dock.vue';
-import Explorer from './Explorer.vue';
-import Inspector from './Inspector.vue';
-import { usePaneWidth } from './layout';
-import PluginView from './PluginView.vue';
-import Ports from './Ports.vue';
-import Preview from './Preview.vue';
-import ResourceCanvas from './ResourceCanvas.vue';
-import { useWorkspace } from './workspace';
+import Ports from './assembly/calls/Ports.vue';
+import Explorer from './assembly/Explorer.vue';
+import Inspector from './assembly/Inspector.vue';
+import { usePaneWidth } from './assembly/layout';
+import PluginView from './assembly/PluginView.vue';
+import ResourceCanvas from './assembly/resources/ResourceCanvas.vue';
+import { useWorkspace } from './shared/workspace';
+import Dock from './shell/Dock.vue';
+import Preview from './shell/Preview.vue';
 
 const w = useWorkspace();
 const left = usePaneWidth('left', 236, 176, 350);

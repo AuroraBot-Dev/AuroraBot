@@ -4,9 +4,9 @@ import { computed } from 'vue';
 import { Box, GripHorizontal } from '@lucide/vue';
 import { Handle, Position } from '@xyflow/vue';
 
-import { binding, inputs } from './draft';
-import { declaration } from './plan';
-import { useWorkspace } from './workspace';
+import { binding, inputs } from '../../shared/draft';
+import { declaration } from '../../shared/plan';
+import { useWorkspace } from '../../shared/workspace';
 
 const props = defineProps<{ name: string }>();
 const w = useWorkspace();

@@ -48,7 +48,7 @@ export interface Resource {
   instance: string;
   export: string;
 }
-interface Address {
+export interface Address {
   key: string;
   scope: string;
   location: Record<string, string>;
@@ -136,6 +136,16 @@ export function slotTargets(groups: Group[], source: null | string, slot: string
 export function serialSlot(spec?: Instance) {
   if (spec?.plugin === 'aurora_control' && spec.component === 'serial') return spec.slots[0];
   return undefined;
+}
+
+export function collectionRules(options: Record<string, unknown> = {}) {
+  const rows = [];
+  if (Array.isArray(options.tools)) {
+    for (const tool of options.tools) if (typeof tool?.id === 'string') rows.push(`指定工具 · ${tool.id}`);
+  }
+  if (Array.isArray(options.include)) for (const pattern of options.include) rows.push(`匹配 · ${pattern}`);
+  if (Array.isArray(options.exclude)) for (const pattern of options.exclude) rows.push(`排除 · ${pattern}`);
+  return rows;
 }
 
 export function same(a: Point, b: Point) {

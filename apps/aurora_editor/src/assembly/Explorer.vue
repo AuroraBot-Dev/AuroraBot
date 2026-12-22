@@ -3,8 +3,8 @@ import { computed } from 'vue';
 
 import { Box, ChevronDown, GripVertical, Package, Search } from '@lucide/vue';
 
-import { declaration } from './plan';
-import { useWorkspace } from './workspace';
+import { declaration } from '../shared/plan';
+import { useWorkspace } from '../shared/workspace';
 
 const w = useWorkspace();
 const assets = computed(() =>

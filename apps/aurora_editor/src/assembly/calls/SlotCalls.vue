@@ -1,6 +1,6 @@
 <script setup lang="ts">
+import type { Target } from '../../shared/plan';
 import type { Slot } from './callGraph';
-import type { Target } from './plan';
 import type { Frame } from './Rehearsal.vue';
 
 import { computed, nextTick, ref, shallowRef } from 'vue';
@@ -8,11 +8,11 @@ import { computed, nextTick, ref, shallowRef } from 'vue';
 import { ChevronDown, ChevronUp, GripVertical, Pencil, Plus, Unplug } from '@lucide/vue';
 import { Handle, Position } from '@xyflow/vue';
 
+import { serialSlot } from '../../shared/plan';
+import PlugPicker from '../../shared/PlugPicker.vue';
+import { useWorkspace } from '../../shared/workspace';
 import { toolSlot } from './callGraph';
-import { serialSlot } from './plan';
-import PlugPicker from './PlugPicker.vue';
 import Rehearsal from './Rehearsal.vue';
-import { useWorkspace } from './workspace';
 
 const props = defineProps<{ branch: Slot; frames: Frame[]; source: null | string }>();
 const emit = defineEmits<{ focus: [id: string]; result: [frames: Frame[]] }>();

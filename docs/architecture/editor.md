@@ -139,7 +139,7 @@ flowchart LR
 
 静态查询只读工作区内选定的装配和发行目录。浏览器不能提交任意命令或读取任意路径。查询不导入能力实现，不创建业务数据目录，不读取凭证，不启动模型、MCP 或世界来源。源码清单和已安装目录可能不同，界面标明当前环境及目录来源，提供重新查询入口。
 
-界面复用 KUN 分栏。[资源画布](../../apps/aurora_editor/src/ResourceCanvas.vue)使用 Vue Flow，同一实例只显示一个节点。[草稿](../../apps/aurora_editor/src/draft.ts)与原计划分离，资源画布、[插槽视图](../../apps/aurora_editor/src/Ports.vue)、检查器和底栏共用[关系索引](../../apps/aurora_editor/src/plan.ts)。引用按端口或状态地址分组，同一实例可能出现在多组中。
+界面复用 KUN 分栏。[资源画布](../../apps/aurora_editor/src/assembly/resources/ResourceCanvas.vue)使用 Vue Flow，同一实例只显示一个节点。[草稿](../../apps/aurora_editor/src/shared/draft.ts)与原计划分离，资源画布、[插槽视图](../../apps/aurora_editor/src/assembly/calls/Ports.vue)、检查器和底栏共用[关系索引](../../apps/aurora_editor/src/shared/plan.ts)。引用按端口或状态地址分组，同一实例可能出现在多组中。
 
 「问题」覆盖装配解析、必需输入和状态、端点与资源引用等静态检查。实例选项的完整校验、工厂实际导出、动态集合成员和运行结果仍由宿主确认。
 

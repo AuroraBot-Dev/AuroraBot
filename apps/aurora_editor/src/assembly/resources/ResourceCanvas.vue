@@ -6,10 +6,10 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { Maximize, Minus, Plus, Unplug } from '@lucide/vue';
 import { Background, MarkerType, setupVueFlow, VueFlow } from '@xyflow/vue';
 
-import { inputs } from './draft';
-import { usePositions } from './layout';
+import { inputs } from '../../shared/draft';
+import { useWorkspace } from '../../shared/workspace';
+import { usePositions } from '../layout';
 import ResourceNode from './ResourceNode.vue';
-import { useWorkspace } from './workspace';
 
 const w = useWorkspace();
 const flow = setupVueFlow();

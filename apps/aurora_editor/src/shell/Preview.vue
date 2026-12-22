@@ -3,8 +3,8 @@ import { ref } from 'vue';
 
 import { Download, FileCode2, X } from '@lucide/vue';
 
-import { describe } from './draft';
-import { useWorkspace } from './workspace';
+import { describe } from '../shared/draft';
+import { useWorkspace } from '../shared/workspace';
 
 const w = useWorkspace();
 const dialog = ref<HTMLDialogElement>();

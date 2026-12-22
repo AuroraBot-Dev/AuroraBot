@@ -7,9 +7,9 @@ import { computed, ref } from 'vue';
 import { Box, Cpu, GitFork, GripHorizontal, ListOrdered } from '@lucide/vue';
 import { Handle, Position } from '@xyflow/vue';
 
-import { declaration, serialSlot } from './plan';
+import { collectionRules, declaration, serialSlot } from '../../shared/plan';
+import { useWorkspace } from '../../shared/workspace';
 import SlotCalls from './SlotCalls.vue';
-import { useWorkspace } from './workspace';
 const props = defineProps<{ card: Card; frames: Frame[] }>();
 const emit = defineEmits<{ focus: [id: string]; result: [frames: Frame[]] }>();
 const w = useWorkspace();
@@ -27,15 +27,6 @@ const plugs = computed(() => {
     return { id, label, summary: defs.find((d) => d.id === id)?.summary };
   });
 });
-function collectionRules(options: Record<string, unknown> = {}) {
-  const rows = [];
-  if (Array.isArray(options.tools)) {
-    for (const tool of options.tools) if (typeof tool?.id === 'string') rows.push(`指定工具 · ${tool.id}`);
-  }
-  if (Array.isArray(options.include)) for (const pattern of options.include) rows.push(`匹配 · ${pattern}`);
-  if (Array.isArray(options.exclude)) for (const pattern of options.exclude) rows.push(`排除 · ${pattern}`);
-  return rows;
-}
 
 function open(id?: string) {
   if (props.card.name) w.canvas(props.card.name);

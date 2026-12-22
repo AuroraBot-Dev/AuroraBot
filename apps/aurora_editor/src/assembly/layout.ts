@@ -2,7 +2,7 @@ import type { Node, NodeChangeset } from '@xyflow/vue';
 
 import { ref, watch } from 'vue';
 
-import { useWorkspace } from './workspace';
+import { useWorkspace } from '../shared/workspace';
 
 function read(key: string): unknown {
   try {

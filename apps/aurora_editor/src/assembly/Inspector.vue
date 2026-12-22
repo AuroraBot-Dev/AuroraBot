@@ -3,9 +3,9 @@ import { computed } from 'vue';
 
 import { ArrowUpRight, ScanEye } from '@lucide/vue';
 
-import { binding } from './draft';
-import { optionSchema } from './plan';
-import { useWorkspace } from './workspace';
+import { binding } from '../shared/draft';
+import { optionSchema } from '../shared/plan';
+import { useWorkspace } from '../shared/workspace';
 const w = useWorkspace();
 const editing = computed(() => !!w.instance);
 const instance = computed(() => w.instance);

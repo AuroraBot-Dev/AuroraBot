@@ -1,6 +1,6 @@
-import type { Group, Instance, Target } from './plan';
+import type { Group, Instance, Target } from '../../shared/plan';
 
-import { serialSlot, slotTargets } from './plan';
+import { serialSlot, slotTargets } from '../../shared/plan';
 
 export interface Slot {
   id: string;

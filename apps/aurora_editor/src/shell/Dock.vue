@@ -3,9 +3,9 @@ import { computed, ref, watch } from 'vue';
 
 import { ChevronDown, ChevronUp, CircleAlert, CornerDownRight, FileDiff, Terminal, X } from '@lucide/vue';
 
-import { describe } from './draft';
-import { kinds } from './plan';
-import { useWorkspace } from './workspace';
+import { describe } from '../shared/draft';
+import { kinds } from '../shared/plan';
+import { useWorkspace } from '../shared/workspace';
 
 const w = useWorkspace();
 const footer = ref<HTMLElement>();

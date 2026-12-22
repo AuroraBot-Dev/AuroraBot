@@ -3,8 +3,8 @@ import { computed } from 'vue';
 
 import { ArrowUpRight, Box, FileCode2, Puzzle } from '@lucide/vue';
 
-import { declaration } from './plan';
-import { useWorkspace } from './workspace';
+import { declaration } from '../shared/plan';
+import { useWorkspace } from '../shared/workspace';
 const w = useWorkspace();
 const plugin = computed(() => w.catalog.get(w.detail) ?? w.plugin);
 const instances = computed(() => [...w.index.instances].filter(([, s]) => s.plugin === plugin.value?.name));
