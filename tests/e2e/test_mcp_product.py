@@ -1,4 +1,4 @@
-"""正式 CLI/API 宿主使用 MCP 预设与假模型，不手工拼装客户端或工具桥。"""
+"""正式 CLI/API 宿主使用默认预设与假模型，不手工拼装客户端或工具桥。"""
 
 import asyncio
 import json
@@ -13,7 +13,7 @@ import httpx
 import pytest
 import tomli_w
 import uvicorn
-from aurora_bot.mcp_preset import initialize
+from aurora_bot.preset import initialize
 from aurora_cli.commander import run_cli as execute_cli
 from aurora_cli.parsing import root_parser
 from aurora_core import Id
@@ -71,11 +71,11 @@ async def service(root, transport):
 
 
 def seed(root, server, *, explicit=False):
-    assert initialize(root, api=True, output=StringIO()) == 0
+    assert initialize(root, output=StringIO()) == 0
     assembly = root / "config/assembly.toml"
     import tomllib
 
-    declaration = tomllib.loads(assembly.read_text())
+    declaration = tomllib.loads(assembly.read_text(encoding="utf-8"))
     declaration["plugins"].append("test.product")
     declaration["instances"]["chat"]["options"]["profile"] = "test"
     name = automatic_name("sample", "echo")

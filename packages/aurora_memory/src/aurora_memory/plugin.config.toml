@@ -3,3 +3,13 @@ embedding_id = "primary"
 chunk_chars = 800
 overlap_chars = 120
 index_version = "1"
+[__ui__]
+title = "索引"
+group = "memory"
+description = "更换向量空间或分块方式后，还需要手动重建记忆索引。"
+
+[__ui__.fields]
+embedding_id = "向量空间标识"
+chunk_chars = "分块大小"
+overlap_chars = "相邻块重叠"
+index_version = "索引版本"

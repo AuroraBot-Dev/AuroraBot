@@ -13,7 +13,7 @@ from aurora_control import (
     component_entries,
 )
 from aurora_core.bootstrap import bootstrap
-from aurora_core.ctx import Context, StateKey
+from aurora_core.ctx import StateKey, install_context
 from aurora_core.discovery import register_plugins
 from aurora_core.hooks import HookConnections
 from aurora_core.ids import Id
@@ -27,7 +27,7 @@ def runtime():
     registry = bootstrap()
     register_plugins(registry, (plugin(),))
     registry.register(RegistryEntry(STATE, "state_key", StateKey(), "test"))
-    ctx = Context(registry)
+    ctx = install_context(registry)
     hooks = HookConnections(registry)
     yield registry, ctx, hooks
     hooks.close()
@@ -105,7 +105,7 @@ def test_unbounded_run_accepts_guidance_and_cancellation_after_many_iterations(r
             agent.decision.set(ctx, current, "continue")
 
         replace("infer", infer)
-        task = asyncio.create_task(agent.execute(request))
+        task = asyncio.create_task(agent.plug(request))
         await asyncio.wait_for(reached.wait(), 1)
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
@@ -128,7 +128,7 @@ def test_repeat_activation_retains_progress_and_uses_independent_execution_ids(r
     agent, seen, calls, _, _ = assemble(runtime)
     first, second = ExecutionRequest("first"), ExecutionRequest("second")
     agent.inbox.set(ctx, first, [guidance(1)])
-    asyncio.run(agent.execute(first))
+    asyncio.run(agent.plug(first))
     agent.inbox.set(ctx, second, [guidance(1), guidance(2)])
     asyncio.run(agent.plug(second))
     assert seen == [guidance(1), guidance(2)]
@@ -152,7 +152,7 @@ def test_empty_activation_can_finish_without_action_or_output(runtime):
     _, ctx, _ = runtime
     agent, seen, calls, _, _ = assemble(runtime)
     request = ExecutionRequest("idle")
-    asyncio.run(agent.execute(request))
+    asyncio.run(agent.plug(request))
     assert seen == [] and [phase for phase, _ in calls] == ["prepare", "infer"]
     assert record(agent, ctx, request)["status"] == "completed"
     assert len(ctx.list()) == 1
@@ -187,7 +187,7 @@ def test_requested_finish_settles_observation_and_preserves_new_guidance(runtime
     connect("observe", observe)
     connect("finish", finish)
     agent.inbox.set(ctx, request, [guidance(1)])
-    asyncio.run(agent.execute(request))
+    asyncio.run(agent.plug(request))
     assert phases == ["act", "observe", "finish"]
     assert seen == [guidance(1)] and agent.pending(request) == [guidance(2)]
     assert record(agent, ctx, request)["status"] == "completed"
@@ -218,7 +218,7 @@ def test_guidance_during_execution_is_consumed_in_current_run(runtime, during):
 
         replace(during, handler)
         agent.inbox.set(ctx, request, [guidance(1)])
-        task = asyncio.create_task(agent.execute(request))
+        task = asyncio.create_task(agent.plug(request))
         await entered.wait()
         agent.inbox.set(ctx, request, [guidance(1), guidance(2)])
         release.set()
@@ -241,9 +241,9 @@ def test_finish_boundary_input_remains_available_for_next_activation(runtime):
             agent.inbox.set(ctx, request, [guidance(1)])
 
     connect("finish", finish)
-    asyncio.run(agent.execute(first))
+    asyncio.run(agent.plug(first))
     assert seen == [] and agent.pending(first) == [guidance(1)]
-    asyncio.run(agent.execute(ExecutionRequest("second")))
+    asyncio.run(agent.plug(ExecutionRequest("second")))
     assert seen == [guidance(1)] and agent.pending(first) == []
 
 
@@ -261,11 +261,11 @@ def test_busy_call_is_rejected_without_disturbing_active_run(runtime):
 
         replace("infer", infer)
         first = ExecutionRequest("first")
-        task = asyncio.create_task(agent.execute(first))
+        task = asyncio.create_task(agent.plug(first))
         await entered.wait()
         before = ctx.snapshot()
         with pytest.raises(AgentBusyError):
-            await agent.execute(ExecutionRequest("second"))
+            await agent.plug(ExecutionRequest("second"))
         assert ctx.snapshot() == before
         release.set()
         await task
@@ -299,7 +299,7 @@ def test_cancel_waits_for_tool_cleanup_and_allows_later_activation(runtime):
         connect("act", act)
         connect("observe", observe)
         request = ExecutionRequest("cancel")
-        task = asyncio.create_task(agent.execute(request))
+        task = asyncio.create_task(agent.plug(request))
         await entered.wait()
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
@@ -307,7 +307,7 @@ def test_cancel_waits_for_tool_cleanup_and_allows_later_activation(runtime):
         assert cleaned == ["cancel"]
         assert record(agent, ctx, request)["status"] == "cancelled"
         assert len(ctx.list()) == 1
-        await agent.execute(ExecutionRequest("retry"))
+        await agent.plug(ExecutionRequest("retry"))
         assert record(agent, ctx, request)["status"] == "completed"
 
     asyncio.run(scenario())
@@ -332,7 +332,7 @@ def test_prepare_failure_does_not_acknowledge_guidance_and_preserves_both_errors
     replace("prepare", prepare)
     connect("error", error)
     with pytest.raises(ExceptionGroup) as caught:
-        asyncio.run(agent.execute(request))
+        asyncio.run(agent.plug(request))
     assert [type(error) for error in caught.value.exceptions] == [ValueError, RuntimeError]
     assert agent.pending(request) == [guidance(1)]
     assert record(agent, ctx, request)["status"] == "failed"
@@ -352,7 +352,7 @@ def test_loop_limit_and_missing_actions_fail_explicitly(runtime, decision):
 
     replace("infer", infer)
     with pytest.raises(LoopLimitExceeded if decision == "continue" else ValueError):
-        asyncio.run(agent.execute(request))
+        asyncio.run(agent.plug(request))
     assert record(agent, ctx, request)["status"] == "failed"
 
 
@@ -364,7 +364,7 @@ def test_instances_do_not_share_guidance_or_progress(runtime):
     first.inbox.set(ctx, request, [guidance(1)])
 
     async def scenario():
-        await asyncio.gather(first.execute(request), second.execute(request))
+        await asyncio.gather(first.plug(request), second.plug(request))
 
     asyncio.run(scenario())
     assert first_seen == [guidance(1)] and second_seen == []
@@ -381,5 +381,5 @@ def test_invalid_inbox_is_rejected_before_prepare(runtime, value):
     request = ExecutionRequest("invalid")
     agent.inbox.set(ctx, request, value)
     with pytest.raises((ValueError, TypeError)):
-        asyncio.run(agent.execute(request))
+        asyncio.run(agent.plug(request))
     assert seen == [] and calls == []

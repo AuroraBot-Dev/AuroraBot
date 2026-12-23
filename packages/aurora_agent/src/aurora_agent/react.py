@@ -6,6 +6,7 @@ from typing import Literal, TypedDict, cast
 from uuid import uuid4
 
 from aurora_control import (
+    CallFrame,
     ExecutionPlug,
     ExecutionRequest,
     ExecutionSlot,
@@ -79,6 +80,7 @@ class ReActAgent:
         batch: StateBinding,
         decision: StateBinding,
         max_iterations: int | None = None,
+        configuration: InstanceStateBinding | None = None,
         instance_id: str | None = None,
     ) -> None:
         if max_iterations is not None and (type(max_iterations) is not int or max_iterations < 1):
@@ -91,7 +93,7 @@ class ReActAgent:
         self.batch = batch
         self.decision = decision
         self.max_iterations = max_iterations
-        self.configuration: InstanceStateBinding | None = None
+        self.configuration = configuration
         self._active = False
         self._finish_requested = False
         self.states = {"inbox": inbox, "progress": progress, "runtime": runtime, "batch": batch, "decision": decision}
@@ -115,12 +117,24 @@ class ReActAgent:
     @declare_plug(CONFIGURE)
     def configure(self):
         if self.configuration is not None:
-            values = self.configuration.get(self.ctx, ExecutionRequest("config"))
+            values = cast(dict, self.configuration.get(self.ctx))
             self.max_iterations = values.get("max_iterations")
+
+    def _check_ready(self) -> None:
+        if self._active:
+            raise AgentBusyError(f"ReActAgent 正在运行：{self.instance_id}")
 
     @property
     def plug(self) -> ExecutionPlug:
-        return ExecutionPlug(self.definition_id, self.execute, self.states, instance_id=self.instance_id)
+        return ExecutionPlug.from_function(
+            self.definition_id,
+            self.execute,
+            states=self.states,
+            ctx=self.ctx,
+            instance_id=self.instance_id,
+            use_frame=True,
+            check_ready=self._check_ready,
+        )
 
     @property
     def finish_requested(self) -> bool:
@@ -131,7 +145,7 @@ class ReActAgent:
         """仅结束匹配的活动运行；不取消本轮工具、不消费新输入或停止调度所有者。"""
         if not self._active:
             return False
-        state = self.runtime.get(self.ctx, ExecutionRequest(run_id))
+        state = self.runtime.get(self.ctx)
         if not isinstance(state, dict) or state.get("run_id") != run_id or state.get("phase") == "finish":
             return False
         self._finish_requested = True
@@ -215,10 +229,9 @@ class ReActAgent:
                 return
 
     @declare_plug(EXECUTE)
-    async def execute(self, request: ExecutionRequest) -> None:
+    async def execute(self, frame: CallFrame) -> None:
         """串行执行一次激活；异常与取消传播，runtime 保留唯一终态及当前运行身份。"""
-        if self._active:
-            raise AgentBusyError(f"ReActAgent 正在运行：{self.instance_id}")
+        request = frame.request
         self._active = True
         self._finish_requested = False
         try:
@@ -250,6 +263,7 @@ class ReActAgent:
                 raise
             else:
                 self._update(request, status="completed")
+                frame.output = None
         finally:
             self._active = False
             self._finish_requested = False
@@ -261,15 +275,14 @@ class ReActAgent:
 def _create(*, ctx, hooks, instance_id, states, options):
     if "config" in states and options:
         raise ValueError("ReAct 参数须选择配置状态或显式 options")
-    instance = ReActAgent(
+    return ReActAgent(
         ctx,
         hooks,
         instance_id=instance_id,
+        configuration=states.get("config"),
         **{key: states[key] for key in ("inbox", "progress", "runtime", "batch", "decision")},
         **options,
     )
-    instance.configuration = states.get("config")
-    return instance
 
 
 def plugin() -> Plugin:

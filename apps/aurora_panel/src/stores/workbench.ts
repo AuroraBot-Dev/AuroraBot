@@ -14,7 +14,9 @@ export const useWorkbenchStore = defineStore('workbench', () => {
   const service = new PanelWorkbench();
   const state = shallowRef(service.state);
   const unlisten = service.listen(() => triggerRef(state));
-  const connectionVisible = ref(false);
+  const settings = ref<'appearance' | 'connection'>();
+  const findOpen = ref(false);
+  const jumpTo = ref<string>();
   const connecting = ref(false);
   const drafts = reactive<Record<string, string>>({});
   const fileDrafts = reactive<Record<string, ConversationAttachment[]>>({});
@@ -27,9 +29,9 @@ export const useWorkbenchStore = defineStore('workbench', () => {
     },
   });
   const draft = computed({
-    get: () => drafts[`${state.value.url}/${state.value.instance}`] ?? '',
+    get: () => drafts[draftKey.value] ?? '',
     set: (value: string) => {
-      drafts[`${state.value.url}/${state.value.instance}`] = value;
+      drafts[draftKey.value] = value;
     },
   });
 
@@ -38,7 +40,7 @@ export const useWorkbenchStore = defineStore('workbench', () => {
     connecting.value = true;
     try {
       await service.connect(url, readToken());
-      if (state.value.ready) connectionVisible.value = false;
+      if (state.value.ready) settings.value = undefined;
     } finally {
       connecting.value = false;
     }
@@ -68,7 +70,7 @@ export const useWorkbenchStore = defineStore('workbench', () => {
 
   async function connectDefault(): Promise<void> {
     await service.connectDefault();
-    if (!state.value.ready && state.value.notice) connectionVisible.value = true;
+    if (!state.value.ready && state.value.notice) settings.value = 'connection';
   }
 
   onScopeDispose(() => {
@@ -87,7 +89,10 @@ export const useWorkbenchStore = defineStore('workbench', () => {
       files.value = files.value.filter((_, i) => i !== index);
     },
     connecting,
-    connectionVisible,
+    settings,
+    findOpen,
+    jumpTo,
+    configuration: () => service.configuration,
     connect,
     connectDefault,
     submit,

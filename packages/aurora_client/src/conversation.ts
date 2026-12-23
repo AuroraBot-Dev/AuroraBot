@@ -22,8 +22,8 @@ export class ConversationClient {
     return this.transport.request('conversationInfo', {}, signal);
   }
 
-  query(request: ConversationQueryRequest, signal?: AbortSignal) {
-    return this.transport.request('conversationQuery', request, signal);
+  query({ session_id, instance_id, request_id }: ConversationQueryRequest, signal?: AbortSignal) {
+    return this.transport.request('conversationQuery', { session_id, instance_id, request_id }, signal);
   }
 
   /** accepted 只表示引导已接纳；运行结果须通过 query 核对。 */

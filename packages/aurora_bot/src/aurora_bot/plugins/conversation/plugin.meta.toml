@@ -3,13 +3,12 @@ schema_version = 2
 [plugins.conversation]
 entry_point = "aurora_bot.conversation"
 title = "直接交流"
-summary = "导出本能力的定义、端口和资源，由宿主显式装配"
+summary = "将会话请求交给绑定的运行操作，并提供可显式启用的 HTTP 端点。"
 requires = [
     "aurora_bot.runtime",
 ]
 
 [definitions.CONVERSATION]
-plugin = "conversation"
 id = "org.aurora.bot:endpoints/conversation"
 kind = "endpoint"
 summary = "直接交流入口"
@@ -21,15 +20,9 @@ id = "org.aurora.api:registries/endpoints"
 inject = [
     "registry",
 ]
-plugs = []
-slots = []
-states = []
-optional_states = []
-inputs = [
-    "operations",
-]
-optional_inputs = []
-resources = [
-    "endpoint",
-]
-plugin = "conversation"
+
+[components.endpoint.resources]
+endpoint = "接收直接交流请求的端点实例"
+
+[components.endpoint.inputs]
+operations = "把请求路由到指定的调度所有者"

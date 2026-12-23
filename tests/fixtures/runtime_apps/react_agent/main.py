@@ -22,8 +22,9 @@ from aurora_agent.react_defaults import plugin as defaults_plugin
 from aurora_agent.runtime import AgentRuntime
 from aurora_control import ExecutionPlug, ExecutionRequest, InstanceStateBinding, StateBinding, component_entries
 from aurora_core import Id, entry_from, plug
+from aurora_core import plug as declare_plug
 from aurora_core.bootstrap import bootstrap
-from aurora_core.ctx import Context, StateChange, StateKey
+from aurora_core.ctx import StateChange, StateKey, install_context
 from aurora_core.discovery import register_plugins
 from aurora_core.hooks import HookConnections
 from aurora_core.lifecycle import CLEAN, STOP, Lifecycle, LifecycleComponent, install_lifecycle_slots
@@ -58,7 +59,7 @@ async def run(args: argparse.Namespace) -> None:
     register_plugins(registry, (react_plugin(), model_plugin(), tools_plugin(), defaults_plugin()))
     install_lifecycle_slots(registry)
     registry.register(RegistryEntry(STATE, "state_key", StateKey(), "react_example"))
-    ctx, hooks = Context(registry), HookConnections(registry)
+    ctx, hooks = install_context(registry), HookConnections(registry)
     request = ExecutionRequest("maintenance")
 
     def fixed(name):
@@ -117,15 +118,14 @@ async def run(args: argparse.Namespace) -> None:
         current_state=transient("tool_current"),
         timeout=args.timeout,
     )
-    tool_input, tool_output = transient("add_input"), transient("add_output")
 
-    async def add(execution: ExecutionRequest) -> None:
-        value = tool_input.get(ctx, execution)
-        assert isinstance(value, dict)
+    @declare_plug(f"{ADD}/execute")
+    async def add(call):
+        assert isinstance(call, dict)
         await asyncio.sleep(args.tool_delay)
         if args.tool_error:
             raise ValueError("模拟本地工具失败")
-        tool_output.set(ctx, execution, value["arguments"]["a"] + value["arguments"]["b"])
+        return call["arguments"]["a"] + call["arguments"]["b"]
 
     registry.register_many(component_entries(ADD, add, add, provider="react_example"))
     tool_id = Id("dev.example.react:tools/add")
@@ -150,7 +150,7 @@ async def run(args: argparse.Namespace) -> None:
             register_to=TOOLS,
         )
     )
-    tools.connect(tool_id, ExecutionPlug(ADD, add, {"input": tool_input, "output": tool_output}, instance_id="add"))
+    tools.connect(tool_id, ExecutionPlug.from_function(ADD, add, ctx=ctx, instance_id="add"))
     defaults = ReActDefaults(
         agent.ctx,
         instance_id=f"{agent.instance_id}/defaults",
@@ -179,7 +179,7 @@ async def run(args: argparse.Namespace) -> None:
         nonlocal executing
         executing = True
         try:
-            await agent.execute(execution)
+            await agent.plug(execution)
         finally:
             executing = False
 

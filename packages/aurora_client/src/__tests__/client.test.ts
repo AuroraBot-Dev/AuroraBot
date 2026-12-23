@@ -206,9 +206,16 @@ describe('直接交流回执', () => {
     request.mockResolvedValueOnce(response({ session_id: 'session', instance_ids: ['main'] }));
     expect(await instance.conversation.info()).toEqual({ session_id: 'session', instance_ids: ['main'] });
     request.mockResolvedValueOnce(response(receipt));
-    expect(await instance.conversation.submit({ ...query, text: '你好' })).toEqual(receipt);
+    const submission = {
+      ...query,
+      text: '你好',
+      files: [{ name: 'sample.pdf', media_type: 'application/pdf' as const, data: 'eA==' }],
+    };
+    expect(await instance.conversation.submit(submission)).toEqual(receipt);
+    expect(JSON.parse(String(request.mock.calls[1]?.[1]?.body))).toEqual(submission);
     request.mockResolvedValueOnce(response({ ...receipt, run_status: 'pending', error: null }));
-    const pending = await instance.conversation.query(query);
+    const pending = await instance.conversation.query(submission);
+    expect(JSON.parse(String(request.mock.calls[2]?.[1]?.body))).toEqual(query);
     expect(pending.run_status).toBe('pending');
     const run = { ...scope, run_id: 'run' };
     request.mockResolvedValueOnce(response({ ...run, cancelled: false }));

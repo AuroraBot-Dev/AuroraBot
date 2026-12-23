@@ -1,0 +1,39 @@
+:root {
+  --color-primary: #466ed4;
+  --color-primary-text: #335ebb;
+  --color-primary-foreground: white;
+}
+
+:root.kun-dark-mode {
+  --color-primary-foreground: #131d33;
+  --color-primary: #82a4fc;
+  --color-primary-text: #9ebaff;
+}
+
+/* 输入框与工具栏共用外框和焦点提示。高度由浏览器或 KunTextarea 自动测量。 */
+.composer-input textarea {
+  display: block;
+  min-height: var(--input-min-height);
+  max-height: var(--input-max-height);
+  padding: 0 5px;
+  overflow-y: auto;
+  font: inherit;
+  font-size: var(--input-font-size);
+  line-height: var(--input-line-height);
+  color: var(--ink);
+  outline: none;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  transition: none;
+}
+
+.composer-input.native-sizing textarea {
+  field-sizing: content;
+  transition: min-height var(--motion-standard);
+}
+
+.composer-input textarea::placeholder {
+  color: var(--muted);
+}

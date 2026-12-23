@@ -27,6 +27,7 @@ from aurora_config import ConfigSpec, ConfigTemplate
 from aurora_control import CONTROL_STATE, ExecutionPlug, component_entries
 from aurora_control import plugin as control_plugin
 from aurora_core import Id, entry_from, plug
+from aurora_core import plug as declare_plug
 from aurora_core.ctx import StateKey
 from aurora_core.discovery import Plugin
 from aurora_core.lifecycle import CLEAN, PREPARE, START, STOP, LifecycleComponent
@@ -143,9 +144,11 @@ async def create_model(config, *, api_key=None, ctx=None):
     return model
 
 
-async def create_reporter(*, ctx, storage, instance_id, input_state, output_state, owner, resources, config):
-    async def execute(request):
-        arguments = input_state.get(ctx, request)["arguments"]
+async def create_reporter(*, ctx, storage, instance_id, owner, resources, config):
+    @declare_plug(f"{REPORT}/execute")
+    async def execute(frame):
+        request = frame.request
+        arguments = frame.input["call"]["arguments"]
         try:
             ledger = storage.get(NAMESPACE, "reports")
         except KeyError:
@@ -155,12 +158,10 @@ async def create_reporter(*, ctx, storage, instance_id, input_state, output_stat
         # SQLite 台账是报告的持久化来源，ctx 提供可观察视图。
         storage.set(NAMESPACE, "reports", ledger)
         ctx.set(REPORTS, ledger)
-        output_state.set(ctx, request, {"published": ledger["total"]})
+        frame.output = {"published": ledger["total"]}
         logger.info("报告 #%s：%s（%s）", ledger["total"], arguments["text"], arguments["result"]["status"])
 
-    return ToolInstance(
-        ExecutionPlug(REPORT, execute, {"input": input_state, "output": output_state}, instance_id=instance_id)
-    )
+    return ToolInstance(ExecutionPlug.from_function(REPORT, execute, ctx=ctx, instance_id=instance_id, use_frame=True))
 
 
 class Workshop:

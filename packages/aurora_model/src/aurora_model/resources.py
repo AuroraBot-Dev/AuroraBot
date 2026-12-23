@@ -29,8 +29,7 @@ class ModelResource:
     async def _prepare(self):
         values = self.options
         if "profiles" in self.states:
-            binding = self.states["profiles"]
-            values = self.ctx.get(binding.key, location=dict(binding.location))[values["profile"]]
+            values = self.states["profiles"].get(self.ctx)[values["profile"]]
         adapter = self.registry.get(Id(values["adapter"])).target
         if adapter.kind != self.kind:
             raise TypeError(f"模型资源需要 {self.kind} 适配器")

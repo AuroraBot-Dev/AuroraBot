@@ -11,10 +11,17 @@ export type ConfigurationDocument = {
   revision: string;
 };
 
+export type ConfigurationField = {
+  description?: string;
+  title?: string;
+  widget?: string;
+};
+
 export type ConfigurationFile = {
   id: StateId;
   path: string;
   state: StateId;
+  ui?: ConfigurationUI;
 };
 
 export type ConfigurationGetRequest = {
@@ -38,6 +45,14 @@ export type ConfigurationSaveResponse = {
     id: StateId;
     restart_required: true;
   };
+};
+
+export type ConfigurationUI = {
+  description?: string;
+  fields: { [key: string]: ConfigurationField };
+  group?: string;
+  named_tables: boolean;
+  title?: string;
 };
 
 export type ConversationAttachment = {

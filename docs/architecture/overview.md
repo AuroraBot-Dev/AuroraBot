@@ -2,6 +2,8 @@
 
 Aurora 通过公共 ID、共享 ctx 和显式连接组合能力。插件提供定义和组件，宿主创建实例并连接端口；产品层组合执行、模型、工具与长期运行能力。
 
+产品设计以 **Bot** 为独立运行个体。一个 Bot 可以使用多个 Agent 执行任务，拥有自己的世界、计划、行动和记忆。个体之间的逻辑边界及数据目录规划见 [Bot 个体与独立空间](bot.md)。
+
 ## 依赖方向
 
 执行主线为 `bot → agent → tools → control → core`。agent 同时使用 core/model，host 仅依赖 core/config/control，按装配文件创建选定能力。

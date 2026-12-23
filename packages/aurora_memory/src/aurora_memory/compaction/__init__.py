@@ -5,7 +5,7 @@ import logging
 
 from aurora_agent.compaction import CompactionRecord
 from aurora_core import plug
-from aurora_core.components import ComponentFactory, InstanceExport
+from aurora_core.components import ComponentFactory, bind_by_name
 from aurora_model.usage import usage_scope
 
 from .. import MemoryResource
@@ -87,14 +87,11 @@ def plugin():
     return compaction_plugin(
         targets={},
         components={
-            "recorder": ComponentFactory(
+            "recorder": ComponentFactory.from_methods(
                 CompactionMemory,
-                lambda instance: InstanceExport(
-                    plugs={START: instance.start, STOP: instance.stop, CLEAN: instance.clean},
-                    resources={"recorder": instance},
-                ),
                 plugs=(CompactionMemory.start, CompactionMemory.stop, CompactionMemory.clean),
-                bind=lambda instance, resources: instance.bind(**resources),
+                resources=lambda instance: {"recorder": instance},
+                bind=bind_by_name,
             )
         },
     )

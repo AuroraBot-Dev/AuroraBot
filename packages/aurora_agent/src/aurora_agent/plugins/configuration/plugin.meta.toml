@@ -12,7 +12,6 @@ requires = [
 ]
 
 [definitions.REACT]
-plugin = "configuration"
 id = "org.aurora.agent:configs/react"
 kind = "config"
 summary = "react 的行为参数"
@@ -22,13 +21,11 @@ contract = "react"
 id = "org.aurora.config:registries/configs"
 
 [definitions.REACT_STATE]
-plugin = "configuration"
 id = "org.aurora.agent:state/react/config"
 kind = "state_key"
 summary = "react 的非持久配置状态"
 
 [definitions.MODEL_CALL]
-plugin = "configuration"
 id = "org.aurora.agent:configs/model_call"
 kind = "config"
 summary = "model_call 的行为参数"
@@ -38,13 +35,11 @@ contract = "model_call"
 id = "org.aurora.config:registries/configs"
 
 [definitions.MODEL_CALL_STATE]
-plugin = "configuration"
 id = "org.aurora.agent:state/model_call/config"
 kind = "state_key"
 summary = "model_call 的非持久配置状态"
 
 [definitions.REACT_DEFAULTS]
-plugin = "configuration"
 id = "org.aurora.agent:configs/react_defaults"
 kind = "config"
 summary = "react_defaults 的行为参数"
@@ -54,13 +49,11 @@ contract = "react_defaults"
 id = "org.aurora.config:registries/configs"
 
 [definitions.REACT_DEFAULTS_STATE]
-plugin = "configuration"
 id = "org.aurora.agent:state/react_defaults/config"
 kind = "state_key"
 summary = "react_defaults 的非持久配置状态"
 
 [definitions.INPUT_BUDGET]
-plugin = "configuration"
 id = "org.aurora.agent:configs/input_budget"
 kind = "config"
 summary = "input_budget 的行为参数"
@@ -70,13 +63,11 @@ contract = "input_budget"
 id = "org.aurora.config:registries/configs"
 
 [definitions.INPUT_BUDGET_STATE]
-plugin = "configuration"
 id = "org.aurora.agent:state/input_budget/config"
 kind = "state_key"
 summary = "input_budget 的非持久配置状态"
 
 [definitions.COMPACTION]
-plugin = "configuration"
 id = "org.aurora.agent:configs/compaction"
 kind = "config"
 summary = "compaction 的行为参数"
@@ -86,7 +77,6 @@ contract = "compaction"
 id = "org.aurora.config:registries/configs"
 
 [definitions.COMPACTION_STATE]
-plugin = "configuration"
 id = "org.aurora.agent:state/compaction/config"
 kind = "state_key"
 summary = "compaction 的非持久配置状态"

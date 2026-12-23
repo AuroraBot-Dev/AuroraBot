@@ -148,7 +148,7 @@ pnpm exec uv run --locked aurora check --full  # 完整质量检查
 
 ## TypeScript 配置与应用结构
 
-应用源码位于 `src/`，构建产物位于 `dist/`；需要原样复制的静态文件放在 `public/`，没有这类文件时无需保留空目录。Panel 与 TUI 分别位于 `apps/aurora_panel` 和 `apps/aurora_tui`，共享客户端位于 `packages/aurora_client`。构建、TypeScript 与检查配置包位于根 `tooling/`。当前文档位于 `docs/`；`apps/docsite` 和 `apps/landing` 仅保留包声明，没有构建或部署入口。
+应用源码位于 `src/`，构建产物位于 `dist/`；需要原样复制的静态文件放在 `public/`，没有这类文件时无需保留空目录。Panel 与 TUI 分别位于 `apps/aurora_panel` 和 `apps/aurora_tui`，共享客户端位于 `packages/aurora_client`。构建、TypeScript 与检查配置包位于根 `tooling/`。当前文档位于 `docs/`。`apps/docsite` 维护使用指南，`apps/landing` 维护落地页。在根目录运行 `pnpm --filter @aurorabot/landing dev` 预览，运行 `pnpm --filter @aurorabot/landing build` 生成静态站点。
 
 - 根 `tsconfig.json` 检查工程脚本及公共工具配置。
 - 应用 `tsconfig.json` 检查各自源码和工程配置。

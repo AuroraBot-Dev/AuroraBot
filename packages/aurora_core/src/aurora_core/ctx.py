@@ -7,7 +7,16 @@ from dataclasses import dataclass
 from threading import get_ident
 from typing import Literal
 
-from ._meta import CTX_CHANGED, CTX_DELETE, CTX_GET, CTX_LIST, CTX_SET, CTX_SUBSCRIBE, CTX_UNSUBSCRIBE, HOST_DEFINITIONS
+from ._meta import (
+    CTX_CHANGED,
+    CTX_DELETE,
+    CTX_GET,
+    CTX_LIST,
+    CTX_SET,
+    CTX_SUBSCRIBE,
+    CTX_UNSUBSCRIBE,
+    HOST_DEFINITIONS,
+)
 from .declarations import entry_from, operation
 from .events import Event, EventBus
 from .ids import Id
@@ -216,6 +225,9 @@ class Context:
         if key is not None:
             self._definition(key)
         selected = None if location is None else _location(location)
+        if key is not None and selected is not None:
+            address = StateAddress(key, selected)
+            return (address,) if address in self._values else ()
         return tuple(
             sorted(
                 (
@@ -313,7 +325,7 @@ class Context:
 
 
 def install_context(registry: DefinitionRegistry) -> Context:
-    """将当前 ctx 的六个操作和变化事件登记至总表，重复装配报错。"""
+    """登记当前 ctx 的操作和变化事件，重复装配报错。"""
     ctx = Context(registry)
     registry.register_many(
         [

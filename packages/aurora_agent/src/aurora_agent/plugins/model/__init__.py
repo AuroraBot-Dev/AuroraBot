@@ -11,11 +11,14 @@ def _create(*, ctx, instance_id, states, options):
 
     if "config" in states and options:
         raise ValueError("模型调用参数须选择配置状态或显式 options")
-    instance = ModelCall(
-        ctx, instance_id=instance_id, request_state=states["input"], output_state=states["output"], **options
+    return ModelCall(
+        ctx,
+        instance_id=instance_id,
+        configuration=states.get("config"),
+        request_state=states["input"],
+        output_state=states["output"],
+        **options,
     )
-    instance.configuration = states.get("config")
-    return instance
 
 
 def plugin() -> Plugin:

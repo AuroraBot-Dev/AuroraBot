@@ -8,9 +8,11 @@ import type {
 } from '@aurorabot/client';
 
 export type PanelClient = Pick<Client, 'close' | 'subscribe'> & {
+  configuration: Pick<Client['configuration'], 'get' | 'list' | 'save'>;
   conversation: Pick<Client['conversation'], 'cancel' | 'info' | 'query' | 'submit'>;
 };
 export interface Submission {
+  order: number;
   error?: string;
   receipt?: ConversationReceipt;
   request: ConversationSubmitRequest;
@@ -19,6 +21,7 @@ export interface Submission {
 }
 
 export interface Activity {
+  order: number;
   execution: string;
   instance: string;
   run: string;
@@ -30,6 +33,8 @@ export interface Activity {
 }
 
 export interface RunGroup {
+  key: string;
+  order: number;
   id: string;
   session: string;
   messages: Submission[];

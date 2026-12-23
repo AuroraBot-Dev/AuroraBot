@@ -8,6 +8,7 @@ from uuid import uuid4
 
 from aurora_config import CONFIGURATION
 from aurora_control import ExecutionPlug, ExecutionRequest, component_entries
+from aurora_core import plug as declare_plug
 from aurora_core.bootstrap import bootstrap
 from aurora_core.discovery import register_plugins
 from aurora_core.ids import Id
@@ -46,19 +47,15 @@ async def create_model(config: ModelConfig, *, api_key: str | None = None) -> Fa
     return FakeModel(respond)
 
 
-async def create_tool(
-    *, ctx, storage, instance_id, input_state, output_state, owner, resources, config
-) -> ToolInstance:
-    """实例只使用分配的工作地址；可关闭资源通过 aclose 交给装配管理。"""
+async def create_tool(*, ctx, storage, instance_id, owner, resources, config) -> ToolInstance:
+    """工具调用使用独立参数，可关闭资源通过 aclose 交给装配管理。"""
 
-    async def execute(request):
-        call = input_state.get(ctx, request)
+    @declare_plug(f"{COMPONENT}/execute")
+    async def execute(call):
         assert isinstance(call, dict)
-        output_state.set(ctx, request, config.get("prefix", "") + call["arguments"]["text"])
+        return config.get("prefix", "") + call["arguments"]["text"]
 
-    return ToolInstance(
-        ExecutionPlug(COMPONENT, execute, {"input": input_state, "output": output_state}, instance_id=instance_id)
-    )
+    return ToolInstance(ExecutionPlug.from_function(COMPONENT, execute, ctx=ctx, instance_id=instance_id))
 
 
 async def run(args: argparse.Namespace) -> None:

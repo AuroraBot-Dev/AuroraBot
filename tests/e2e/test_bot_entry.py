@@ -83,13 +83,6 @@ def test_full_product_from_explicit_host_config(tmp_path, monkeypatch, edit_conf
     async def scenario():
         async with service(tmp_path, "local") as (server, calls):
             name = seed(tmp_path, server)
-            assembly_path = tmp_path / "config/assembly.toml"
-            from importlib.resources import files
-
-            assembly = __import__("tomllib").loads(files("aurora_bot").joinpath("presets/bot.toml").read_text())
-            assembly["plugins"] = [*assembly["plugins"], "test.product"]
-            assembly["instances"]["chat"]["options"]["profile"] = "test"
-            assembly_path.write_text(tomli_w.dumps(assembly), encoding="utf-8")
             world = tmp_path / "config/org.aurora.world/plugin.config.toml"
             world.parent.mkdir(exist_ok=True)
             sources = [{"source": "org.aurora.world:sources/environment/time", "source_id": "clock"}]

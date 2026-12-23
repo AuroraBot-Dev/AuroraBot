@@ -131,27 +131,10 @@ depends_on = [
 [instances.collection.options]
 owner = "workshop"
 instance_pattern = "{collection}/{name}"
-location_field = "member"
 tools = [
     { id = "dev.example.workshop:tools/inspect", config = {} },
     { id = "dev.example.workshop:tools/report", config = {} },
 ]
-
-[instances.collection.states.input]
-key = "org.aurora.bot:state/react_work"
-scope = "run"
-
-[instances.collection.states.input.location]
-instance_id = "workshop"
-part = "tool_input"
-
-[instances.collection.states.output]
-key = "org.aurora.bot:state/react_work"
-scope = "run"
-
-[instances.collection.states.output.location]
-instance_id = "workshop"
-part = "tool_output"
 
 [instances.collection.resources]
 

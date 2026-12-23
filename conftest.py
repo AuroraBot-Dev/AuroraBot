@@ -12,7 +12,7 @@ def standalone():
     from aurora_agent.runtime import AgentRuntime
     from aurora_control import ExecutionPlug, InstanceStateBinding, StateBinding, component_entries
     from aurora_core.bootstrap import bootstrap
-    from aurora_core.ctx import Context, StateKey
+    from aurora_core.ctx import StateKey, install_context
     from aurora_core.discovery import register_plugins
     from aurora_core.hooks import HookConnections
     from aurora_core.ids import Id
@@ -24,7 +24,7 @@ def standalone():
         register_plugins(registry, (plugin(),))
         state = Id("dev.standalone:state/agent")
         registry.register(RegistryEntry(state, "state_key", StateKey(), "standalone"))
-        ctx, hooks = Context(registry), HookConnections(registry)
+        ctx, hooks = install_context(registry), HookConnections(registry)
         agent = ReActAgent(
             ctx,
             hooks,
@@ -42,7 +42,7 @@ def standalone():
             nonlocal running
             running = True
             try:
-                await agent.execute(request)
+                await agent.plug(request)
             finally:
                 try:
                     if cleanup is not None:

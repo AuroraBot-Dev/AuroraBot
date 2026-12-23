@@ -23,7 +23,7 @@
         "tools": {
           "entry_point": "aurora_tools",
           "title": "工具执行与集合",
-          "summary": "工具执行与集合的公开定义与真实实例导出",
+          "summary": "按显式列表或动态目录创建工具成员，执行批次并记录每次调用结果。",
           "requires": [],
           "factory": "aurora_tools.execution:plugin"
         }
@@ -48,7 +48,7 @@
           "plugin": "tools",
           "id": "org.aurora.tools:components/executor/execute",
           "kind": "hook_handler",
-          "summary": "执行实例的一次调用",
+          "summary": "按 input 中的批次逐项调用工具，持续更新 output 并在退出时清理 current",
           "register_to": {
             "id": "org.aurora.core:registries/hook_handlers"
           },
@@ -62,7 +62,7 @@
           "plugin": "tools",
           "id": "org.aurora.tools:components/executor/children",
           "kind": "hook_slot",
-          "summary": "接收所选工具实例的执行槽",
+          "summary": "按工具名称调用一个已连接成员，参数和结果通过成员的状态传递",
           "register_to": {
             "id": "org.aurora.core:registries/hook_slots"
           }
@@ -71,7 +71,7 @@
           "plugin": "tools",
           "id": "org.aurora.tools:executor/before_call",
           "kind": "hook_slot",
-          "summary": "每次工具调用前的执行槽",
+          "summary": "工具和参数有效时，在调用成员前触发，可抛出 ToolRejected 拒绝本次动作",
           "register_to": {
             "id": "org.aurora.core:registries/hook_slots"
           }
@@ -80,7 +80,7 @@
           "plugin": "tools",
           "id": "org.aurora.tools:executor/after_call",
           "kind": "hook_slot",
-          "summary": "每次工具调用后的执行槽",
+          "summary": "结果写入 output 和 current 后触发，可观察失败或被拒绝的结果",
           "register_to": {
             "id": "org.aurora.core:registries/hook_slots"
           }
@@ -119,28 +119,55 @@
           "inject": ["ctx", "registry", "hooks", "instance_id", "states", "options"],
           "plugs": ["EXECUTE", "CONFIGURE"],
           "slots": ["CHILDREN", "BEFORE_CALL", "AFTER_CALL"],
-          "states": ["input", "output", "current"],
-          "optional_inputs": ["recorder"],
-          "resources": ["executor"],
           "options": "executor",
-          "optional_states": ["config"]
+          "resources": ["executor"],
+          "optional_inputs": ["recorder"],
+          "states": ["input", "output", "current"],
+          "optional_states": ["config"],
+          "role_descriptions": {
+            "states": {
+              "input": "读取待执行的工具调用批次",
+              "output": "保存批次进度、各项结果及终态",
+              "current": "调用前后提供当前动作及其结果"
+            },
+            "optional_states": {
+              "config": "读取单次执行超时"
+            },
+            "resources": {
+              "executor": "提供执行器和已连接的工具定义"
+            },
+            "optional_inputs": {
+              "recorder": "记录批次开始、实际调用和结果"
+            }
+          }
         },
         "collection": {
           "plugin": "tools",
-          "inject": ["ctx", "registry", "storage", "instance_id", "states", "options", "publish_members"],
+          "inject": ["ctx", "registry", "storage", "instance_id", "options", "publish_members"],
           "plugs": ["COLLECT", "CLEAN"],
-          "slots": [],
-          "states": ["input", "output"],
+          "options": "collection",
+          "resources": ["catalog"],
           "optional_inputs": ["catalog"],
           "resource_maps": ["tools"],
-          "resources": ["catalog"],
-          "options": "collection"
+          "slots": [],
+          "role_descriptions": {
+            "resources": {
+              "catalog": "提供选中成员的工具 ID 和定义，集合负责逆序关闭成员"
+            },
+            "optional_inputs": {
+              "catalog": "按 include 和 exclude 选择额外成员的动态目录"
+            },
+            "resource_maps": {
+              "tools": "按名称传递给工具工厂的借用资源"
+            }
+          }
         }
       },
       "contracts": {
         "executor": {
           "format": "json-schema",
-          "export": "aurora_tools.parameters:executor_options",
+          "export": "aurora_tools.parameters:executor",
+          "omit_defaults": true,
           "content": {
             "type": "object",
             "additionalProperties": false,
@@ -158,17 +185,13 @@
           "content": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["owner", "instance_pattern", "location_field"],
+            "required": ["owner", "instance_pattern"],
             "properties": {
               "owner": {
                 "type": "string",
                 "minLength": 1
               },
               "instance_pattern": {
-                "type": "string",
-                "minLength": 1
-              },
-              "location_field": {
                 "type": "string",
                 "minLength": 1
               },

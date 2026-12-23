@@ -19,9 +19,9 @@ def render(context: CommandContext, document: dict[str, Any], format: str) -> No
     for link in document["connections"]:
         edges.append(
             (
-                link["plug"]["instance"],
                 link["slot"]["instance"],
-                f"{link['plug']['id']} → {link['slot']['id']} (priority={link['priority']})",
+                link["plug"]["instance"],
+                f"调用 {link['slot']['id']} → {link['plug']['id']} (priority={link['priority']})",
             )
         )
     for name, spec in instances.items():
@@ -39,11 +39,24 @@ def render(context: CommandContext, document: dict[str, Any], format: str) -> No
             edges.append((spec["collection"], name, "member"))
     if document["kind"] == "plan":
         for rule in document["collections"]:
-            edges.append((rule["collection"], rule["slot"]["instance"], f"待展开 → {rule['slot']['id']}"))
+            edges.append(
+                (
+                    rule["slot"]["instance"],
+                    rule["collection"],
+                    f"调用 {rule['slot']['id']} → 待展开成员 (priority={rule['priority']})",
+                )
+            )
     if format == "text":
         print(f"装配 {document['kind']} {document.get('assembly_file', '')}".rstrip(), file=context.output)
         for name, spec in instances.items():
-            print(f"实例 {name}: {json.dumps(spec, ensure_ascii=False)}", file=context.output)
+            component = f"{spec['plugin']}/{spec['component']}" if "plugin" in spec else "集合成员"
+            print(f"实例 {name} · {component}", file=context.output)
+            for key, title in (("options", "参数"), ("states", "状态")):
+                for role, value in spec.get(key, {}).items():
+                    print(f"  {title} {role}  {json.dumps(value, ensure_ascii=False)}", file=context.output)
+            for key, title in (("slots", "发起调用"), ("plugs", "被调用"), ("exports", "提供资源")):
+                if spec.get(key):
+                    print(f"  {title}  {', '.join(spec[key])}", file=context.output)
         for source, target, label in edges:
             print(f"{source} -> {target}: {label}", file=context.output)
         return

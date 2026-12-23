@@ -3,14 +3,13 @@ schema_version = 2
 [plugins.world]
 entry_point = "aurora_mcp.world"
 title = "MCP 世界来源"
-summary = "MCP 世界来源的公开定义与真实实例导出"
+summary = "将 MCP 资源更新作为世界来源，复用宿主已装配的连接。"
 requires = [
     "aurora_mcp",
     "aurora_world.sources",
 ]
 
 [definitions.WORLD_SOURCE]
-plugin = "world"
 id = "org.aurora.mcp:sources/resources"
 kind = "source"
 summary = "MCP 资源更新的世界来源工厂"
@@ -20,24 +19,20 @@ contract = "source"
 id = "org.aurora.world:registries/sources"
 
 [definitions.WORLD_STATUS]
-plugin = "world"
 id = "org.aurora.mcp:state/world"
 kind = "state_key"
 summary = "MCP 世界来源的非持久观察状态"
 
 [components.source_resources]
-plugin = "world"
 inject = [
     "ctx",
 ]
-plugs = []
-slots = []
-inputs = [
-    "clients",
-]
-resources = [
-    "resources",
-]
+
+[components.source_resources.resources]
+resources = "把 ctx 和共享客户端作为资源字典交给来源工厂"
+
+[components.source_resources.inputs]
+clients = "借用服务连接以订阅资源变化"
 
 [contracts.source]
 format = "json-schema"

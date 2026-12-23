@@ -1,0 +1,266 @@
+@font-face {
+  font-family: Inter;
+  font-weight: 100 900;
+  src: url('/fonts/inter.woff2');
+  font-display: swap;
+}
+
+/* 字源 lxgw/BlackSugarPlumCandy，更新三语文案后在 apps/landing 重新提取字形。
+   pyftsubset BlackSugarPlumCandy-Bold.ttf --text-file=src/content/copy.js --unicodes=U+0020-007E --flavor=woff2 --output-file=public/fonts/candy.woff2 */
+@font-face {
+  font-family: Candy;
+  font-weight: 700;
+  src: url('/fonts/candy.woff2') format('woff2');
+  font-display: swap;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+:root {
+  --blue: #285ad3;
+  --night: #101f40;
+  --body: #43546f;
+  --glass: #f5f8ff;
+  --glass-highlight: #fff9;
+  --glass-edge: #ffffff63;
+  --bar-height: 70px;
+  --edge: clamp(24px, 5.4vw, 140px);
+  --display: candy, 'Hiragino Maru Gothic ProN', 'PingFang SC', sans-serif;
+  --ease: cubic-bezier(0.22, 0.65, 0.25, 1);
+  --ease-kun-out: ease;
+
+  scroll-behavior: smooth;
+}
+
+@supports (backdrop-filter: blur(12px)) {
+  :root {
+    --glass: #f8fbffcc;
+  }
+
+  header::before,
+  .illustration {
+    backdrop-filter: blur(12px);
+  }
+}
+
+body {
+  font-family: Inter, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  color: var(--night);
+  background: #f6f9ff;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+a {
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-decoration: none;
+  touch-action: manipulation;
+  cursor: pointer;
+  background: none;
+  border: none;
+}
+
+button,
+.brand,
+.github,
+.btn,
+.actions,
+.lang,
+.ctas,
+.utilities,
+.kicker,
+.sound,
+.wave,
+.play,
+nav,
+header,
+footer {
+  display: flex;
+  align-items: center;
+}
+
+button {
+  justify-content: center;
+}
+
+button:focus-visible,
+a:focus-visible {
+  outline: 3px solid #68ddec;
+  outline-offset: 4px;
+}
+
+p,
+h1,
+h2,
+h3,
+blockquote,
+pre {
+  margin: 0;
+}
+
+::selection {
+  color: var(--night);
+  background: #a0e9f6;
+}
+
+svg {
+  flex-shrink: 0;
+  stroke-width: 1.8;
+}
+
+.kicker {
+  gap: 14px;
+  font-size: 0.78rem;
+  color: var(--blue);
+  text-transform: uppercase;
+  letter-spacing: 0.2em;
+}
+
+.spark {
+  position: relative;
+  width: 19px;
+  height: 19px;
+  background: currentcolor;
+  clip-path: polygon(
+    50% 0,
+    58% 36%,
+    85% 15%,
+    64% 42%,
+    100% 50%,
+    64% 58%,
+    85% 85%,
+    58% 64%,
+    50% 100%,
+    42% 64%,
+    15% 85%,
+    36% 58%,
+    0 50%,
+    36% 42%,
+    15% 15%,
+    42% 36%
+  );
+}
+
+h1,
+h2,
+h3,
+blockquote,
+.brand,
+.kicker,
+.choices button,
+.booklink,
+nav a {
+  font-family: var(--display);
+  font-weight: 700;
+}
+
+.ctas {
+  gap: 16px;
+  margin-top: clamp(26px, 4.3vh, 55px);
+}
+
+.btn {
+  position: relative;
+  gap: 11px;
+  justify-content: center;
+  min-height: 54px;
+  padding: 0 30px;
+  overflow: hidden;
+  font-family: var(--display);
+  font-size: 1.03rem;
+  font-weight: 700;
+  letter-spacing: 0.025em;
+  white-space: nowrap;
+  border-radius: 60px;
+  transition:
+    transform 0.3s,
+    background 0.3s,
+    box-shadow 0.3s;
+}
+
+.btn:hover {
+  transform: translateY(-3px);
+}
+
+/* KunButton 点击时插入的波纹不能参与按钮的 flex 布局。 */
+.btn > .ripple {
+  position: absolute;
+  pointer-events: none;
+  background: #285ad31a;
+  border-radius: 50%;
+}
+
+.primary {
+  color: #123978;
+  background: white;
+  box-shadow: 0 5px 26px #0c28622b;
+}
+
+.primary:hover {
+  box-shadow: 0 12px 28px #06163840;
+}
+
+h2 {
+  margin: 22px 0 28px;
+  font-size: clamp(2.25rem, 3.5vw, 4.5rem);
+  line-height: 1.35;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+section:not(.hero) p {
+  font-size: clamp(1rem, 1.19vw, 1.25rem);
+  line-height: 2;
+  color: var(--body);
+  text-wrap: pretty;
+}
+
+section p + p {
+  margin-top: 1em;
+}
+
+dialog {
+  max-width: 96vw;
+  max-height: 94svh;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+}
+
+body:has(dialog[open]) {
+  overflow: hidden;
+}
+
+dialog::backdrop {
+  background: #061430a6;
+  backdrop-filter: blur(10px);
+}
+
+.exit {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 8px;
+}
+
+@media (max-width: 650px) {
+  .btn {
+    min-height: 47px;
+    padding: 0 22px;
+    font-size: 1rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition: none !important;
+    animation: none !important;
+  }
+}

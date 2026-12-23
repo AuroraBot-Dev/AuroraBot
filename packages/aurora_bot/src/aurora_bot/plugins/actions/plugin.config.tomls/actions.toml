@@ -1,1 +1,7 @@
 max_chars = 8000
+[__ui__]
+title = "动作记录"
+group = "tools"
+
+[__ui__.fields]
+max_chars = "动作记录字符数"

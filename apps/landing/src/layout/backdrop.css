@@ -1,0 +1,138 @@
+/* 天色层固定于视口。 */
+.page {
+  --ink: #14284c;
+  --body: #314564;
+  --accent: #255399;
+  --panel: #ffffff91;
+
+  isolation: isolate;
+}
+
+.atmosphere {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--ambient, #fff9f0);
+}
+
+.afterglow,
+.sky-grain,
+.atmosphere::after {
+  position: absolute;
+  inset: 0;
+}
+
+.afterglow {
+  background:
+    radial-gradient(ellipse 62% 53% at var(--drift) 102%, var(--glow), transparent 96%),
+    radial-gradient(ellipse 45% 58% at 104% -15%, color-mix(in srgb, var(--glow) 42%, transparent), transparent),
+    radial-gradient(ellipse 42% 65% at 5% 10%, #8abfff22, transparent);
+  opacity: var(--bloom);
+}
+
+.atmosphere::after {
+  content: '';
+  background:
+    linear-gradient(#061e60a8, #081845d9),
+    url('/sky.webp?v=2') 50% 49% / cover;
+  opacity: var(--veil, 0);
+}
+
+.sky-grain {
+  opacity: var(--stars, 0);
+}
+
+.sky-grain i {
+  position: absolute;
+  width: 2px;
+  height: 2px;
+  background: #effdff;
+  border-radius: 50%;
+  box-shadow: 0 0 6px #7af5ff;
+  animation: glimmer 4.5s ease-in-out infinite alternate;
+}
+
+.sky-grain i:nth-child(4n) {
+  width: 3px;
+  height: 3px;
+}
+
+@keyframes glimmer {
+  from {
+    opacity: 0.12;
+  }
+
+  to {
+    opacity: 0.74;
+  }
+}
+
+.arc {
+  position: absolute;
+  top: max(70px, 8vh);
+  left: 3vw;
+  width: 49vw;
+  overflow: visible;
+  opacity: var(--arc);
+}
+
+.arc .orbit {
+  stroke: #adf6ff55;
+  stroke-width: 1;
+  stroke-dasharray: 1;
+  stroke-dashoffset: calc(1 - var(--arc));
+}
+
+.arc .orbit-star {
+  opacity: clamp(0, var(--arc) * 9 - var(--index), 1);
+  filter: drop-shadow(0 0 5px #a8f7ff);
+}
+
+.arc .ninth {
+  opacity: clamp(0, var(--arc) * 9 - 8, 1);
+  filter: drop-shadow(0 0 10px #6dfff1);
+  animation: bob 3.8s ease-in-out infinite alternate;
+}
+
+@keyframes bob {
+  to {
+    transform: translate(3px, -8px) rotate(5deg);
+  }
+}
+
+@media (max-width: 800px) {
+  .arc {
+    top: 75px;
+    right: 2vw;
+    left: auto;
+    width: min(60vw, 320px);
+  }
+
+  .afterglow {
+    opacity: calc(var(--bloom) * 0.55);
+  }
+}
+
+.page.twilight {
+  --ink: #fbfcff;
+  --body: #dfe9ff;
+  --accent: #a4f5ff;
+  --panel: #0b224a75;
+}
+
+.page.half-light {
+  --ink: #020713;
+  --body: var(--ink);
+  --accent: var(--ink);
+}
+
+.page.half-light.twilight {
+  --ink: white;
+}
+
+main,
+footer {
+  color: var(--ink);
+}

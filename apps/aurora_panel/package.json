@@ -16,6 +16,7 @@
     "@kungal/ui-vue": "catalog:",
     "@lucide/vue": "catalog:",
     "pinia": "catalog:",
+    "toml-eslint-parser": "catalog:",
     "vue": "catalog:",
     "vue-router": "catalog:"
   },

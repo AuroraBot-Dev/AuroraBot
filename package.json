@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "bot": "uv run --locked python scripts/bot.py",
+    "editor": "vite apps/aurora_editor",
     "panel": "uv run --locked python scripts/panel.py",
     "tui": "uv run --locked python scripts/tui.py",
     "check": "node scripts/check.ts",

@@ -1,17 +1,13 @@
 {
   "type": "object",
   "additionalProperties": false,
-  "required": ["owner", "instance_pattern", "location_field"],
+  "required": ["owner", "instance_pattern"],
   "properties": {
     "owner": {
       "type": "string",
       "minLength": 1
     },
     "instance_pattern": {
-      "type": "string",
-      "minLength": 1
-    },
-    "location_field": {
       "type": "string",
       "minLength": 1
     },

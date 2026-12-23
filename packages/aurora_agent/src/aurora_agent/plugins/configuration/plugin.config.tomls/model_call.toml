@@ -1,1 +1,7 @@
 streaming = true
+[__ui__]
+title = "模型调用"
+group = "context"
+
+[__ui__.fields]
+streaming = "流式输出"

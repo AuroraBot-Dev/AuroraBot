@@ -5,7 +5,7 @@
     "version": "0.1.0",
     "description": "AuroraBot declarative configuration service",
     "requires-python": ">=3.12",
-    "dependencies": ["aurora-core>=0.1.0", "jsonschema>=4.23,<5", "referencing>=0.36,<1"],
+    "dependencies": ["aurora-core>=0.1.0", "jsonschema>=4.23,<5", "referencing>=0.36,<1", "tomlkit>=0.13,<1"],
     "entry-points": {
       "aurora.plugins": {
         "aurora_config": "aurora_config:plugin"
@@ -62,6 +62,47 @@
           "export": "aurora_config.editor_contract:describe_configuration",
           "content": {
             "$defs": {
+              "ConfigurationField": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "widget": {
+                    "type": "string"
+                  }
+                },
+                "required": [],
+                "additionalProperties": false
+              },
+              "ConfigurationUI": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "group": {
+                    "type": "string"
+                  },
+                  "named_tables": {
+                    "type": "boolean"
+                  },
+                  "fields": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "$ref": "#/$defs/ConfigurationField"
+                    }
+                  }
+                },
+                "required": ["named_tables", "fields"],
+                "additionalProperties": false
+              },
               "ConfigurationFile": {
                 "type": "object",
                 "properties": {
@@ -73,6 +114,9 @@
                   },
                   "path": {
                     "type": "string"
+                  },
+                  "ui": {
+                    "$ref": "#/$defs/ConfigurationUI"
                   }
                 },
                 "required": ["id", "state", "path"],
@@ -207,11 +251,16 @@
       "components": {
         "configuration": {
           "plugin": "configuration",
-          "summary": "持有当前宿主的配置加载与编辑服务",
-          "inject": ["registry", "ctx", "storage"],
+          "summary": "按已绑定的实例地址加载共享或独立配置，提供文件编辑服务",
+          "inject": ["registry", "ctx", "storage", "instance_addresses"],
           "plugs": ["LOAD"],
+          "resources": ["configuration"],
           "slots": [],
-          "resources": ["configuration"]
+          "role_descriptions": {
+            "resources": {
+              "configuration": "加载已登记的用户配置并管理当前宿主的配置编辑入口"
+            }
+          }
         }
       }
     }

@@ -1,0 +1,273 @@
+.hero {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 100vh;
+  height: 100svh;
+  min-height: 655px;
+  overflow: hidden;
+  color: white;
+  background: #042978;
+  isolation: isolate;
+}
+
+.hero::before,
+.dust {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.hero::before {
+  content: '';
+  transition: 0.5s;
+}
+
+.dust i {
+  position: absolute;
+  width: 2px;
+  height: 2px;
+  background: #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 5px 1px #b9f5ff8a;
+  animation: pulse 5s ease-in-out infinite alternate;
+}
+
+.dust i:nth-child(4n) {
+  width: 4px;
+  height: 4px;
+  background: #bdfbff;
+}
+
+@keyframes pulse {
+  0% {
+    opacity: 0.12;
+    transform: translateY(7px) scale(0.35);
+  }
+
+  100% {
+    opacity: 0.85;
+    transform: translateY(-8px);
+  }
+}
+
+.intro {
+  position: relative;
+  margin-top: 1.5vh;
+  margin-left: clamp(64px, 9.4vw, 15vw);
+  transition: opacity 0.4s;
+}
+
+.intro .spark {
+  width: 23px;
+  height: 23px;
+  color: #a2fffa;
+}
+
+.intro .kicker {
+  font-size: 1.06rem;
+  color: #e0f6ff;
+  letter-spacing: 0.14em;
+}
+
+.en .intro .kicker {
+  font-size: 0.84rem;
+}
+
+h1 {
+  margin: clamp(14px, 2.4vh, 32px) 0 0;
+  font-size: clamp(48px, min(6.7vw, 10.6vh), 122px);
+  line-height: 1.2;
+  letter-spacing: 0.035em;
+  text-shadow: 0 4px 16px #05235b47;
+}
+
+h1 em {
+  display: inline-block;
+  margin: 0 0.11em;
+  font-size: 1.14em;
+  font-style: normal;
+  line-height: 1;
+  color: #97fff1;
+  letter-spacing: -0.025em;
+  transform: rotate(-4deg);
+}
+
+h1 span {
+  position: relative;
+}
+
+.stardust {
+  position: absolute;
+  right: -0.54em;
+  bottom: -0.27em;
+  width: 1.68em;
+  color: #ffe089;
+  filter: drop-shadow(0 2px 7px #ffc95750);
+}
+
+.en h1 {
+  font-size: min(5.8vw, 10vh);
+  letter-spacing: -0.02em;
+}
+
+.ja h1 {
+  font-size: min(4.6vw, 8vh);
+}
+
+.intro .ctas {
+  margin-top: clamp(38px, 6vh, 82px);
+}
+
+.utilities {
+  position: absolute;
+  right: var(--edge);
+  bottom: clamp(25px, 4vh, 55px);
+  left: var(--edge);
+  justify-content: space-between;
+}
+
+.sound {
+  gap: 14px;
+  min-height: 44px;
+  filter: drop-shadow(0 1px 3px #071842cc);
+}
+
+.play,
+.scenery {
+  justify-content: center;
+  width: 39px;
+  height: 39px;
+  border-radius: 50%;
+  transition: 0.3s;
+}
+
+.play {
+  border: 1px solid #fffb;
+}
+
+.sound[aria-pressed='false'] svg {
+  margin-left: 2px;
+}
+
+.wave {
+  gap: 2px;
+}
+
+.wave i {
+  width: 2px;
+  background: white;
+  border-radius: 2px;
+  opacity: 0.88;
+}
+
+.sound[aria-pressed='true'] i {
+  animation: music 1s ease-in-out infinite alternate;
+}
+
+@keyframes music {
+  from {
+    transform: scaleY(0.25);
+  }
+
+  to {
+    transform: scaleY(1.24);
+  }
+}
+
+.scenery svg {
+  width: 26px;
+  height: 26px;
+}
+
+.photo header,
+.photo .intro,
+.photo .sound,
+.photo .hero::before {
+  pointer-events: none;
+  opacity: 0;
+}
+
+.photo .scenery {
+  background: #0717374f;
+  opacity: 0.6;
+}
+
+@media (max-width: 1120px) {
+  .intro {
+    margin-left: 6vw;
+  }
+}
+
+@media (max-aspect-ratio: 1099/1000) {
+  .hero {
+    min-height: 600px;
+  }
+
+  .intro {
+    position: absolute;
+    left: 0;
+    width: 100%;
+    margin: 0;
+    text-align: center;
+    transform: translateY(-50%);
+  }
+
+  .intro .kicker,
+  .ctas {
+    justify-content: center;
+  }
+
+  .intro .kicker {
+    font-size: clamp(0.9rem, 3.6vw, 1.2rem);
+  }
+
+  .en .intro .kicker {
+    font-size: clamp(0.68rem, 2.8vw, 0.95rem);
+  }
+
+  h1 {
+    margin-top: 1.8svh;
+    font-size: min(13vw, 7.6svh);
+  }
+
+  .en h1 {
+    font-size: min(10.8vw, 7.5svh);
+  }
+
+  .ja h1 {
+    font-size: min(8.7vw, 6svh);
+  }
+
+  .intro .ctas {
+    margin-top: 4.3svh;
+  }
+
+  .utilities {
+    bottom: 19px;
+  }
+
+  .wave i:nth-child(n + 13) {
+    display: none;
+  }
+}
+
+@media (max-height: 600px) and (min-aspect-ratio: 11/10) {
+  .hero {
+    min-height: 480px;
+  }
+
+  h1 {
+    font-size: min(6.4vw, 10vh);
+  }
+
+  .intro .kicker {
+    font-size: 0.8rem;
+  }
+
+  .intro .ctas {
+    margin-top: 28px;
+  }
+}

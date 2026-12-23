@@ -183,8 +183,10 @@ class Lifecycle:
             for component in reversed(self._components):
                 if component.instance_id in self._configured and component.instance_id not in self._cleaned:
                     await self._phase(CLEAN, component)
-                    self._hooks.disconnect_instance(component.instance_id)
                     self._cleaned.add(component.instance_id)
+            # 后续清理流程可能经控制组件调用已遍历的实例，全部完成后再拆线。
+            for component in configured:
+                self._hooks.disconnect_instance(component.instance_id)
             if self._persistence is not None and self._persistence_started:
                 await self._persistence.close()
             self._hooks.close()
