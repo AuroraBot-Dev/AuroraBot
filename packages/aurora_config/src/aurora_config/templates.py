@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from importlib.resources import files
 from pathlib import Path, PurePosixPath
 
+import tomlkit
 from aurora_core.ids import validate_namespace
 
 
@@ -41,6 +42,58 @@ class ConfigTemplate:
         if not source.is_file():
             raise ValueError(f"配置模板不存在：{self.package}/{self.resource}")
         return source
+
+    def initialize(self, path: Path) -> None:
+        """仅将模板的业务部分写入缺失文件，保留注释和原有排版。"""
+        if checked_path(path).exists():
+            return
+        content = self.source().read_bytes()
+        try:
+            document = tomlkit.parse(content.decode("utf-8-sig"))
+        except (ValueError, tomlkit.exceptions.TOMLKitError):
+            raise ValueError(f"TOML 配置模板无法解析：{self.package}/{self.resource}") from None
+        if isinstance(document.get("__ui__"), dict):
+            del document["__ui__"]
+            content = document.as_string().encode("utf-8")
+        copy_missing(path, content)
+
+    def presentation(self) -> dict:
+        """只从发行模板读取展示提示，忽略未知属性和不支持的值。"""
+        try:
+            template = tomllib.loads(self.source().read_text(encoding="utf-8-sig"))
+        except (ValueError, RecursionError):
+            return {}
+        ui = template.get("__ui__", {})
+        if not isinstance(ui, dict):
+            return {}
+        named_tables = ui.get("named_tables") is True
+        declared = ui.get("fields")
+        fields = {}
+        if declared is None and not named_tables:
+            fields = {
+                key: {}
+                for key, value in template.items()
+                if "." not in key and isinstance(value, (str, bool, int, float))
+            }
+        elif isinstance(declared, dict):
+            for key, field in declared.items():
+                if isinstance(field, str):
+                    fields[key] = {"title": field}
+                elif isinstance(field, dict):
+                    fields[key] = _text_fields(field, ("title", "description", "widget"))
+        if not ui and not fields:
+            return {}
+        return {
+            "ui": {
+                **_text_fields(ui, ("title", "description", "group")),
+                "named_tables": named_tables,
+                "fields": fields,
+            }
+        }
+
+
+def _text_fields(source: dict, names: tuple[str, ...]) -> dict[str, str]:
+    return {name: source[name] for name in names if isinstance(source.get(name), str)}
 
 
 def checked_path(path: Path) -> Path:

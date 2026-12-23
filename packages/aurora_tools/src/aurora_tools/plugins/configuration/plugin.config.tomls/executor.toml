@@ -1,1 +1,7 @@
 timeout = 30.0
+[__ui__]
+title = "工具执行"
+group = "tools"
+
+[__ui__.fields]
+timeout = "执行超时（秒）"

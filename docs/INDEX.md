@@ -7,6 +7,7 @@
 | 文档 | 回答的问题 |
 | --- | --- |
 | [系统边界](architecture/overview.md) | 各层负责什么，依赖如何组织 |
+| [Bot 个体与独立空间](architecture/bot.md) | Bot 与 Agent 如何区分，多个 Bot 如何独立管理世界、行为和数据（设计目标） |
 | [装配与生命周期](architecture/assembly.md) | 实例、状态和资源怎样连接与释放 |
 | [执行与状态](architecture/execution.md) | 输入如何变成一次运行，如何取消和恢复 |
 | [上下文与记忆](architecture/context.md) | 模型输入、证据、压缩和长期记忆怎样协作 |
@@ -26,18 +27,24 @@
 
 ## 开发参考
 
+- [以 Bot 为中心的开发路线](architecture/bot.md#开发路线)列出建议阶段、下一阶段的开发顺序和双 Bot 隔离验收场景。
+- [Aurora Editor](architecture/editor.md)按 Agent 管理工作流程、ID 和资产，可编辑提示词与执行参数文件、检查共享关系，或进入项目蓝图调整装配草稿。
 - [插件清单](reference/plugin-manifest.md)：声明区域、组件角色与真实示例。
 - [装配文件](reference/assembly-file.md)：版本 2 字段、绑定和连接。
+- [配置模板与表单](reference/configuration-forms.md)：从插件模板提供配置标题、字段说明和控件提示。
 - [公共 ID 查询](reference/public-ids.md)：身份规则、静态目录与运行定义；完整条目从清单查询。
 - [开发与验证](development/workflow.md)：检查、生成、分发和发布。
+- [代码可读性审阅](development/code-review.md)沿调用链分析附件回执、测试夹具、装配和调度。
 - [维护文档站](development/docsite.md)：VitePress 构建、内容边界和复用来源。
 - [变更与验收](../CHANGELOG/INDEX.md)：按独立变更保存结果与验证证据，并提供版本汇总约定。
 
 ## 历史与待定项
 
+[配置、插件自描述与装配接线](architecture/configuration-and-wiring.md)记录三种 TOML 的职责、运行时检查边界和待验证的设计选择。
+
 [插件能力盘点](archive/2026-11-27/plugin-capability-boundaries.md)和[新基线实施计划](archive/2026-11-27/plugin-new-baseline-plan.md)保留迁移依据。W01–W10 的实现与验收已收口，完成记录见[变更记录](../CHANGELOG/legacy/CHANGELOG.md)；历史正文中的拟议接口以当前查询参考为准。[更早资料](archive/2026-11-09/)保留当时语境。
 
-独立 harness、热装配和图编辑器仍属后续方向。本文档体系不为规划功能提供使用入口。
+独立 harness 和热装配仍属规划。命令行插件和装配查询见[公共 ID 查询](reference/public-ids.md)。
 
 ## 维护边界
 

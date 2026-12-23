@@ -14,3 +14,16 @@
 # tool_calls = true
 # file_input = true
 # primary 默认视为多模态；仅文本部署可显式设置 file_input = false。
+[__ui__]
+title = "模型配置"
+group = "models"
+named_tables = true
+
+[__ui__.fields]
+provider = "供应商"
+model = "模型名称"
+credential = { title = "凭证变量名", widget = "credential" }
+reasoning_effort = "推理强度"
+"capabilities.streaming" = "流式响应"
+"capabilities.tool_calls" = "工具调用"
+"capabilities.file_input" = "文件输入"

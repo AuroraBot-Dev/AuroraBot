@@ -1,20 +1,17 @@
 """将世界记录、本实例笔记和执行证据呈现为有界观察，不读取配置或执行工作区。"""
 
-import json
-from importlib.resources import files
 from typing import TypedDict, cast
 
 from aurora_config import ConfigSchema, ConfigSpec, ConfigTemplate
 from aurora_control import ExecutionRequest
 from aurora_core import plug
-from aurora_core.components import ComponentFactory, InstanceExport
-from aurora_core.ctx import StateKey
+from aurora_core.components import ComponentFactory, InstanceExport, bind_by_name
 from aurora_core.json_data import encode_json
 from aurora_tools.execution import ToolSpec
 from aurora_world import ENVIRONMENT, RECORDS, WorldRecords
 
 from .action_evidence import ActionEvidence
-from .event_archive import BoundTool, EventArchive, create_reader
+from .event_archive import READ_EVENT_DEFINITION, BoundTool, EventArchive, create_reader
 from .plugins.world_view._meta import (
     COMPONENT,
     CONFIG_STATE,
@@ -24,17 +21,10 @@ from .plugins.world_view._meta import (
     READ_EVENT,
     world_view_plugin,
 )
-
-CONTRACTS = {
-    name: json.loads(
-        files("aurora_bot").joinpath("plugins/world_view/" + name + ".schema.json").read_text(encoding="utf-8")
-    )
-    for name in ["read_event"]
-}
-
 from .plugins.world_view.parameters import schema
+from .work_notes import WorkNotes
 
-CONTRACTS["config"] = schema()
+CONTRACTS = {"config": schema(), "read_event": READ_EVENT_DEFINITION}
 
 
 class ContextViewConfig(TypedDict):
@@ -43,9 +33,6 @@ class ContextViewConfig(TypedDict):
     notes: bool
     actions: bool
     max_chars: int
-
-
-from .work_notes import WorkNotes
 
 
 def _fit(item: dict, budget: int) -> dict | None:
@@ -193,34 +180,33 @@ class ContextViewResource(BusinessContextView):
     @plug(PREPARE)
     def prepare(self):
         if "config" in self.states:
-            self.config = self.ctx.get(self.states["config"].key, location=dict(self.states["config"].location))
+            self.config = self.states["config"].get(self.ctx)
 
 
 def plugin():
-    schema = ConfigSchema(CONTRACTS["config"])
+    config = ConfigSpec(
+        CONFIG_STATE,
+        ConfigTemplate("aurora_bot.plugins.world_view", "plugin.config.tomls/world_view.toml"),
+        ConfigSchema(CONTRACTS["config"]),
+    )
     return world_view_plugin(
         targets={
             COMPONENT: BoundTool,
             EXECUTE: BoundTool.execute,
             READ_EVENT: ToolSpec(COMPONENT, CONTRACTS["read_event"], factory=create_reader),
-            CONFIGURATION: ConfigSpec(
-                CONFIG_STATE,
-                ConfigTemplate("aurora_bot.plugins.world_view", "plugin.config.tomls/world_view.toml"),
-                schema,
-            ),
-            CONFIG_STATE: StateKey(schema.validate, persistent=False),
+            **config.targets(CONFIGURATION),
         },
         components={
-            "view": ComponentFactory(
+            "view": ComponentFactory.from_methods(
                 ContextViewResource,
-                lambda instance: InstanceExport(plugs={PREPARE: instance.prepare}, resources={"view": instance}),
                 plugs=(ContextViewResource.prepare,),
-                bind=lambda instance, resources: instance.bind(**resources),
+                resources=lambda instance: {"view": instance},
+                bind=bind_by_name,
             ),
             "archive": ComponentFactory(
-                lambda ctx, states: EventArchive(None, ctx=ctx, states=states),
+                EventArchive,
                 lambda instance: InstanceExport(resources={"archive": instance}),
-                bind=lambda instance, resources: setattr(instance, "records", resources["records"]),
+                bind=bind_by_name,
             ),
         },
     )

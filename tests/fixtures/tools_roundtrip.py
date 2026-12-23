@@ -5,8 +5,10 @@ import json
 from typing import cast
 
 from aurora_control import ExecutionPlug, ExecutionRequest, StateBinding, component_entries
+from aurora_core import plug as declare_plug
+from aurora_core._meta import CTX_CALL
 from aurora_core.bootstrap import bootstrap
-from aurora_core.ctx import Context, StateKey
+from aurora_core.ctx import StateKey, install_context
 from aurora_core.discovery import load_plugins, register_plugins
 from aurora_core.hooks import HookConnections
 from aurora_core.ids import Id
@@ -24,7 +26,7 @@ async def main() -> None:
     registry = bootstrap()
     register_plugins(registry, load_plugins(enabled=["aurora_tools"]))
     registry.register(RegistryEntry(STATE, "state_key", StateKey(), "dev.tools"))
-    ctx, hooks = Context(registry), HookConnections(registry)
+    ctx, hooks = install_context(registry), HookConnections(registry)
 
     def binding(part: str) -> StateBinding:
         return StateBinding(STATE, (("part", part),))
@@ -39,13 +41,12 @@ async def main() -> None:
         current_state=binding("current"),
         timeout=1.0,
     )
-    input_state, output_state = binding("input"), binding("output")
     events = []
 
-    async def add(request):
-        call = cast(dict, input_state.get(ctx, request))
+    @declare_plug(f"{ADD}/execute")
+    async def add(call):
         events.append("tool")
-        output_state.set(ctx, request, call["arguments"]["a"] + call["arguments"]["b"])
+        return call["arguments"]["a"] + call["arguments"]["b"]
 
     async def before(request):
         current = cast(dict, executor.current_state.get(ctx, request))
@@ -79,7 +80,7 @@ async def main() -> None:
             register_to=TOOLS,
         )
     )
-    executor.connect(TOOL, ExecutionPlug(ADD, add, {"input": input_state, "output": output_state}, instance_id="add"))
+    executor.connect(TOOL, ExecutionPlug.from_function(ADD, add, ctx=ctx, instance_id="add"))
     executor.before.connect(ExecutionPlug(BEFORE, before, instance_id="before"))
     executor.after.connect(ExecutionPlug(AFTER, after, instance_id="after"))
     request = ExecutionRequest("run")
@@ -89,13 +90,13 @@ async def main() -> None:
         {"turn_id": "turn", "calls": [{"id": "call", "name": "add", "arguments": {"a": 2, "b": 3}}]},
     )
     try:
-        await executor.execute(request)
+        await executor.plug(request)
         result = cast(dict, executor.output_state.get(ctx, request))
         assert result["status"] == "completed"
         assert result["results"] == [{"call_id": "call", "name": "add", "status": "completed", "value": 5}]
         assert events == ["before", "tool", "after"]
-        working = {source.address(request) for source in (input_state, output_state, executor.current_state)}
-        assert working.isdisjoint(ctx.list())
+        assert executor.current_state.address(request) not in ctx.list()
+        assert not ctx.list(key=CTX_CALL)
         print(json.dumps({"events": events, "result": 5, "working_states_cleared": True}))
     finally:
         hooks.close()

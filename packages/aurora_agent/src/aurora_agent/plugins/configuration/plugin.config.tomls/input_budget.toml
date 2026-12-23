@@ -1,1 +1,7 @@
 max_chars = 128000
+[__ui__]
+title = "输入预算"
+group = "context"
+
+[__ui__.fields]
+max_chars = "最大输入字符数"

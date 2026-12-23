@@ -4,3 +4,14 @@ events = true
 environment = true
 notes = true
 actions = true
+[__ui__]
+title = "世界视图"
+group = "world"
+
+[__ui__.fields]
+max_chars = "视图字符数"
+archive_max_chars = "归档字符数"
+events = "世界事件"
+environment = "环境观察"
+notes = "工作笔记"
+actions = "动作记录"

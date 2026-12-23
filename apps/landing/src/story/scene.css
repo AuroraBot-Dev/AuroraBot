@@ -1,0 +1,234 @@
+.illustration {
+  --frame: 4px;
+
+  position: relative;
+  aspect-ratio: 1;
+  margin: calc(-1 * var(--frame));
+  overflow: hidden;
+  outline: 1px solid var(--glass-highlight);
+  outline-offset: -1px;
+  background: #172f5f padding-box;
+  border: var(--frame) solid var(--glass);
+  border-radius: calc(26px + var(--frame));
+  box-shadow: 0 0 0 1px var(--glass-edge);
+  isolation: isolate;
+}
+
+.strip {
+  position: absolute;
+  inset: 0;
+}
+
+.scene {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background-image: url('/story.webp?v=4');
+  background-size: 200.4%;
+}
+
+.strip .scene {
+  position: relative;
+  height: 100%;
+}
+
+.strip .scene + .scene {
+  box-shadow: 0 -2px var(--glass);
+}
+
+.s1 {
+  background-position: top right;
+}
+
+.s2 {
+  background-position: bottom left;
+}
+
+.s3 {
+  background-position: bottom right;
+}
+
+.rain {
+  position: absolute;
+  top: -16%;
+  width: 1px;
+  height: 16%;
+  background: linear-gradient(transparent, #dffaff8a);
+  animation: drizzle linear infinite;
+}
+
+@keyframes drizzle {
+  to {
+    transform: translate(-12px, 750%);
+  }
+}
+
+/* 清晨，杯口的蒸汽和窗边的浮尘。 */
+.steam,
+.mote,
+.drop,
+.water,
+.sunbeam,
+.glint {
+  position: absolute;
+  pointer-events: none;
+}
+
+.steam {
+  top: 77%;
+  left: 87%;
+  width: 3%;
+  height: 9%;
+  border-left: 3px solid #fff;
+  border-radius: 50%;
+  opacity: 0;
+  filter: blur(3px);
+  animation: drift 3.6s ease-out infinite;
+}
+
+@keyframes drift {
+  0% {
+    transform: translate(-20%, -20%) scale(0.7);
+  }
+
+  35% {
+    opacity: 0.75;
+  }
+
+  100% {
+    transform: translate(60%, -205%) scale(1.6) rotate(-21deg);
+  }
+}
+
+.mote {
+  width: 4px;
+  height: 4px;
+  background: #fffadf;
+  border-radius: 50%;
+  box-shadow: 0 0 8px 3px #fff1978c;
+  opacity: 0;
+  animation: dust-light 6s linear infinite;
+}
+
+@keyframes dust-light {
+  40% {
+    opacity: 1;
+  }
+
+  100% {
+    transform: translate(32px, 65px);
+  }
+}
+
+/* 窗上两滴雨水交替领先。 */
+.drop {
+  top: 6%;
+  left: 84%;
+  width: 1.4%;
+  aspect-ratio: 0.73;
+  background: linear-gradient(135deg, #fffb, #badefe30 46%, #fff9);
+  border-radius: 60% 60% 75% 75%;
+  box-shadow: 0 2px 3px #13244999;
+  animation: trickle 5s infinite;
+}
+
+.drop.race {
+  left: 89%;
+  animation-timing-function: cubic-bezier(0.72, 0, 0.96, 0.8);
+  animation-delay: -0.6s;
+  animation-direction: normal;
+}
+
+@keyframes trickle {
+  0% {
+    opacity: 0;
+  }
+
+  20% {
+    opacity: 1;
+    transform: translate(15%, 350%);
+  }
+
+  52% {
+    transform: translate(-35%, 860%);
+  }
+
+  63% {
+    transform: translate(-35%, 905%);
+  }
+
+  89%,
+  100% {
+    opacity: 0;
+    transform: translate(35%, 2100%);
+  }
+}
+
+.water {
+  top: 71%;
+  left: 52%;
+  width: 27%;
+  height: 4%;
+  background: radial-gradient(ellipse, #ffefc6, transparent 70%);
+  mix-blend-mode: screen;
+  opacity: 0;
+  animation: glimmer-sea 7s 0.45s infinite;
+}
+
+@keyframes glimmer-sea {
+  15% {
+    opacity: 0;
+    transform: scaleX(0.4);
+  }
+
+  24% {
+    opacity: 1;
+  }
+
+  43% {
+    opacity: 0;
+    transform: scaleX(1.7);
+  }
+}
+
+.sunbeam {
+  inset: 0;
+  background: radial-gradient(circle at 11% 61%, #fffacb88, transparent 42%);
+  mix-blend-mode: screen;
+  animation: sunrise 5s ease-in-out alternate infinite;
+}
+
+@keyframes sunrise {
+  from {
+    opacity: 0.24;
+  }
+}
+
+.glint {
+  top: 61%;
+  left: 62%;
+  color: white;
+  animation: twinkle 3s ease-in-out infinite;
+}
+
+@keyframes twinkle {
+  0%,
+  55%,
+  100% {
+    transform: scale(0);
+  }
+
+  75% {
+    transform: scale(1.1) rotate(90deg);
+  }
+}
+
+.scene.resting * {
+  animation-play-state: paused;
+}
+
+@media (max-width: 500px) {
+  .illustration {
+    border-radius: calc(18px + var(--frame));
+  }
+}

@@ -3,7 +3,7 @@ schema_version = 2
 [plugins.cadence]
 entry_point = "aurora_bot.cadence"
 title = "主动节律"
-summary = "导出本能力的定义、端口和资源，由宿主显式装配"
+summary = "消费世界记录，按配置直接转发或调用决策模型选择引导。"
 requires = [
     "aurora_bot.runtime",
     "aurora_world.records",
@@ -11,62 +11,55 @@ requires = [
 ]
 
 [definitions.CONFIGURATION]
-plugin = "cadence"
 id = "org.aurora.bot:configs/cadence"
 kind = "config"
-summary = "业务参数配置"
+summary = "主动引导的决策模式和节律参数"
 contract = "config"
 
 [definitions.CONFIGURATION.register_to]
 id = "org.aurora.config:registries/configs"
 
 [definitions.CHECKPOINT]
-plugin = "cadence"
 id = "org.aurora.bot:state/cadence"
 kind = "state_key"
-summary = "本能力持有的状态"
+summary = "记录消费位置、待确认交接、回执和暂停原因"
 
 [definitions.PREPARE]
-plugin = "cadence"
 id = "org.aurora.bot:handlers/cadence/prepare"
 kind = "hook_handler"
-summary = "公开方法插头"
+summary = "读取节律配置并恢复消费位置，交接未确认时暂停"
 
 [definitions.PREPARE.register_to]
 id = "org.aurora.core:registries/hook_handlers"
 
 [definitions.START]
-plugin = "cadence"
 id = "org.aurora.bot:handlers/cadence/start"
 kind = "hook_handler"
-summary = "公开方法插头"
+summary = "未暂停时订阅变化并启动转发或决策任务"
 
 [definitions.START.register_to]
 id = "org.aurora.core:registries/hook_handlers"
 
 [definitions.STOP]
-plugin = "cadence"
 id = "org.aurora.bot:handlers/cadence/stop"
 kind = "hook_handler"
-summary = "公开方法插头"
+summary = "取消订阅并等待自有任务结束"
 
 [definitions.STOP.register_to]
 id = "org.aurora.core:registries/hook_handlers"
 
 [definitions.CLEAN]
-plugin = "cadence"
 id = "org.aurora.bot:handlers/cadence/clean"
 kind = "hook_handler"
-summary = "公开方法插头"
+summary = "确保转发或决策任务已停止"
 
 [definitions.CLEAN.register_to]
 id = "org.aurora.core:registries/hook_handlers"
 
 [definitions.CONFIG_STATE]
-plugin = "cadence"
 id = "org.aurora.bot:state/cadence_config"
 kind = "state_key"
-summary = "本能力持有的状态"
+summary = "加载后的主动引导参数"
 
 [definitions.CONFIG_STATE.register_to]
 id = "org.aurora.core:registries/state_keys"
@@ -83,23 +76,19 @@ plugs = [
     "STOP",
     "CLEAN",
 ]
-slots = []
-states = []
-optional_states = []
-inputs = [
-    "runtime",
-    "records",
-]
-optional_inputs = [
-    "choice",
-    "view",
-    "control",
-]
-resources = [
-    "cadence",
-]
 options = "owner"
-plugin = "cadence"
+
+[components.cadence.resources]
+cadence = "管理订阅、消费位置与后台任务的转发器"
+
+[components.cadence.inputs]
+runtime = "向调度者提交引导并查询当前运行"
+records = "按位置读取事件和环境观察"
+
+[components.cadence.optional_inputs]
+choice = "在决策模式下选择下一步行动"
+view = "为决策提供上下文视图"
+control = "查询自主行为是否暂停"
 
 [contracts.owner]
 format = "json-schema"

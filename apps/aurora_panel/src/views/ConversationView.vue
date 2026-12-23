@@ -1,9 +1,12 @@
 <script setup lang="ts">
-import { nextTick, ref } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 
-import { KunButton, KunTextarea } from '@kungal/ui-vue';
-import { ArrowUp, AudioLines, ChevronRight, History, Link2, Paperclip, Square, Wrench, X } from '@lucide/vue';
+import { KunButton } from '@kungal/ui-vue';
+import { ArrowDown, ChevronRight, History, Link2, Square } from '@lucide/vue';
 
+import AssistantMessage from '../components/conversation/AssistantMessage.vue';
+import MessageComposer from '../components/conversation/MessageComposer.vue';
+import MessageSearch from '../components/conversation/MessageSearch.vue';
 import SubmissionMessage from '../components/conversation/SubmissionMessage.vue';
 import { useAutoScroll } from '../composables/useAutoScroll';
 import { useConversation } from '../composables/useConversation';
@@ -12,48 +15,74 @@ import { useWorkbenchStore } from '../stores/workbench';
 const store = useWorkbenchStore();
 const { busy, current, groups, history, pending } = useConversation();
 const feed = ref<HTMLElement>();
-const filePicker = ref<HTMLInputElement>();
-async function selectFiles(event: Event) {
-  const input = event.target as HTMLInputElement;
-  await store.addFiles([...(input.files ?? [])]);
-  input.value = '';
-}
-const { follow, onScroll } = useAutoScroll(feed, () => groups.value);
-async function submit() {
+
+const filter = ref('');
+const term = computed(() => (store.findOpen ? filter.value.trim() : ''));
+const historyOpen = ref(false);
+const historyText = computed(() => (historyOpen.value ? JSON.stringify(history.value, null, 2) : ''));
+const { follow, following, onScroll } = useAutoScroll(feed, () => groups.value);
+const conversationKey = computed(() => JSON.stringify([store.state.url, store.state.instance]));
+watch(conversationKey, () => {
+  historyOpen.value = false;
+  follow();
+});
+watch(
+  () => store.findOpen,
+  (open) => {
+    if (!open) filter.value = '';
+  },
+);
+watch(
+  () => store.jumpTo,
+  async (key) => {
+    if (!key) return;
+    await nextTick();
+    const target = [...(feed.value?.querySelectorAll<HTMLElement>('.run-group') ?? [])].find(
+      (element) => element.dataset.run === key,
+    );
+    target?.scrollIntoView({ block: 'start' });
+    onScroll();
+    store.jumpTo = undefined;
+  },
+  { flush: 'post' },
+);
+async function toggleHistory(event: Event) {
+  historyOpen.value = (event.currentTarget as HTMLDetailsElement).open;
   await nextTick();
-  if (store.submit()) follow();
-}
-function keydown(event: KeyboardEvent) {
-  if (
-    event.target instanceof HTMLTextAreaElement &&
-    event.key === 'Enter' &&
-    !event.shiftKey &&
-    !event.isComposing &&
-    event.keyCode !== 229
-  ) {
-    event.preventDefault();
-    submit();
-  }
+  onScroll();
 }
 </script>
-
 <template>
-  <section class="conversation-page" aria-label="交流工作区">
-    <div ref="feed" class="conversation-feed" @scroll="onScroll">
-      <div class="feed-inner">
-        <details v-if="history.length" class="activity-details saved-context">
-          <summary><History :size="16" />已保存的上下文 · {{ history.length }} 条</summary>
-          <pre>{{ JSON.stringify(history, null, 2) }}</pre>
+  <section class="conversation-page flex min-h-0 flex-1 flex-col" aria-label="交流工作区">
+    <Transition name="find">
+      <MessageSearch v-if="store.findOpen" v-model="filter" :feed="feed" @close="store.findOpen = false" />
+    </Transition>
+    <div
+      ref="feed"
+      class="conversation-feed min-h-0 flex-1 overflow-y-auto overscroll-contain"
+      @scroll.passive="onScroll"
+      @toggle.capture="onScroll"
+    >
+      <div class="reading-column">
+        <details v-if="history.length" :key="conversationKey" class="mt-5" @toggle="toggleHistory">
+          <summary>
+            <ChevronRight :size="14" />
+            <History :size="16" />
+            已保存的上下文 · {{ history.length }} 条
+          </summary>
+          <pre v-if="historyOpen">{{ historyText }}</pre>
         </details>
-        <div v-if="!groups.length && !pending.length" class="conversation-welcome">
-          <div class="welcome-symbol"><AudioLines :size="34" :stroke-width="1.5" /></div>
-          <h1>开始对话</h1>
-          <KunButton v-if="!store.state.ready" color="primary" @click="store.connectionVisible = true">
-            <Link2 :size="17" />连接 Aurora<ChevronRight :size="16" />
+        <div v-if="!groups.length && !pending.length" class="welcome grid justify-items-center gap-4.5 text-center">
+          <img src="../assets/aurora.svg" width="48" alt="" />
+          <h1>{{ store.state.ready ? `和 ${store.state.instance} 开始对话` : '开始对话' }}</h1>
+          <KunButton v-if="!store.state.ready" variant="flat" color="primary" @click="store.settings = 'connection'">
+            <Link2 :size="17" />
+            连接 Aurora
+            <ChevronRight :size="16" />
           </KunButton>
         </div>
-        <section v-for="group in groups" :key="`${group.session}/${group.id}`" class="run-group" aria-label="运行记录">
-          <div class="run-divider">
+        <section v-for="group in groups" :key="group.key" class="run-group" :data-run="group.key" aria-label="运行记录">
+          <div class="run-status">
             <span>运行 {{ group.id.slice(0, 8) }}</span>
             <KunButton
               v-if="group.session === store.state.session && group.messages.some((item) => item.status === 'accepted')"
@@ -63,37 +92,46 @@ function keydown(event: KeyboardEvent) {
               :disabled="!store.state.ready || store.state.cancelling"
               @click="store.cancel(group.id)"
             >
-              <Square :size="12" />停止
+              <Square :size="12" />
+              停止
             </KunButton>
           </div>
-          <SubmissionMessage v-for="message in group.messages" :key="message.request.request_id" :message="message" />
-          <article v-for="activity in group.activities" :key="activity.execution" class="message assistant-message">
-            <span class="message-avatar bot-avatar"><AudioLines :size="18" /></span>
-            <div class="message-body">
-              <div class="message-byline"><strong>Aurora</strong></div>
-              <details v-if="activity.reasoning" class="activity-details">
-                <summary>思考过程</summary>
-                <div class="message-text">{{ activity.reasoning }}</div>
-              </details>
-              <div v-if="activity.text" class="message-text">{{ activity.text }}</div>
-              <p v-else-if="!activity.tools.length" class="muted">等待模型输出…</p>
-              <details v-if="activity.tools.length" class="activity-details">
-                <summary>
-                  <Wrench :size="15" />工具活动 · {{ activity.tools.length }} 项<ChevronRight :size="14" />
-                </summary>
-                <h3>调用</h3>
-                <pre>{{ JSON.stringify(activity.tools, null, 2) }}</pre>
-                <h3>结果</h3>
-                <pre>{{ JSON.stringify(activity.results, null, 2) }}</pre>
-              </details>
-            </div>
-          </article>
+          <SubmissionMessage
+            v-for="message in group.messages"
+            :key="message.request.request_id"
+            v-bind="message"
+            :term="term"
+            @retry="store.retry(message)"
+          />
+
+          <AssistantMessage
+            v-for="activity in group.activities"
+            :key="activity.execution"
+            :activity="activity"
+            :term="term"
+          />
         </section>
-        <SubmissionMessage v-for="message in pending" :key="message.request.request_id" :message="message" />
+        <SubmissionMessage
+          v-for="message in pending"
+          :key="message.request.request_id"
+          v-bind="message"
+          :term="term"
+          @retry="store.retry(message)"
+        />
       </div>
     </div>
-    <div class="composer-dock">
-      <div v-if="current?.status === 'running' && typeof current.run_id === 'string'" class="running-bar">
+    <div class="composer-dock reading-column relative flex-none">
+      <button
+        v-if="!following"
+        type="button"
+        class="follow-latest absolute grid place-items-center rounded-full"
+        aria-label="回到最新"
+        title="回到最新"
+        @click="follow"
+      >
+        <ArrowDown :size="15" />
+      </button>
+      <div v-if="current?.status === 'running' && typeof current.run_id === 'string'" class="run-status">
         <span>Aurora 正在运行</span>
         <KunButton
           size="sm"
@@ -103,67 +141,97 @@ function keydown(event: KeyboardEvent) {
           :loading="store.state.cancelling"
           @click="store.cancel(String(current.run_id))"
         >
-          <Square :size="13" />停止运行
+          <Square :size="13" />
+          停止运行
         </KunButton>
       </div>
-      <form class="composer" @submit.prevent="submit" @keydown="keydown">
-        <input
-          ref="filePicker"
-          type="file"
-          multiple
-          hidden
-          accept=".png,.jpg,.jpeg,.webp,.gif,.pdf,.txt,.md,.csv,.json"
-          aria-label="选择附件"
-          @change="selectFiles"
-        />
-        <div v-if="store.files.length" class="action-row" aria-label="待发送附件">
-          <KunButton
-            v-for="(file, index) in store.files"
-            :key="index"
-            type="button"
-            size="sm"
-            variant="flat"
-            :disabled="store.readingFiles"
-            :aria-label="`移除附件 ${file.name}`"
-            @click="store.removeFile(index)"
-          >
-            <Paperclip :size="14" />{{ file.name }}<X :size="12" />
-          </KunButton>
-        </div>
-        <KunTextarea
-          :key="`${store.state.url}/${store.state.instance}`"
-          v-model="store.draft"
-          label="发送给 Bot 的消息"
-          :rows="3"
-          resize="none"
-          auto-grow
-          max-height="200px"
-          :disabled="!store.state.ready"
-          :placeholder="store.state.ready ? '输入消息…' : '请先连接 Aurora'"
-        />
-        <div class="composer-bottom">
-          <KunButton
-            type="button"
-            variant="light"
-            is-icon-only
-            aria-label="添加附件"
-            :disabled="!store.state.ready || store.readingFiles"
-            @click="filePicker?.click()"
-          >
-            <Paperclip :size="18" />
-          </KunButton>
-          <span class="composer-hint">Enter 发送 <span>· Shift + Enter 换行</span></span>
-          <KunButton
-            color="primary"
-            type="submit"
-            is-icon-only
-            aria-label="发送消息"
-            :disabled="!store.state.ready || busy || store.readingFiles || (!store.draft.trim() && !store.files.length)"
-          >
-            <ArrowUp :size="20" />
-          </KunButton>
-        </div>
-      </form>
+
+      <MessageComposer :key="conversationKey" :busy="busy" @sent="follow" />
     </div>
   </section>
 </template>
+
+<style scoped>
+.welcome {
+  margin: clamp(30px, 12vh, 140px) auto;
+}
+
+.welcome h1 {
+  font-size: 22px;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+
+.conversation-feed {
+  scrollbar-gutter: stable both-edges;
+}
+
+.reading-column {
+  width: 100%;
+  max-width: var(--reading-width);
+  padding-inline: var(--reading-gutter);
+  margin-inline: auto;
+}
+
+.run-group {
+  padding-block: 24px 8px;
+}
+
+.run-status {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 16px;
+  font-size: var(--type-caption);
+  color: var(--muted);
+}
+
+.composer-dock {
+  padding-block: 23px 22px;
+}
+
+.composer-dock::before {
+  position: absolute;
+  inset: -15px 0 100%;
+  pointer-events: none;
+  content: '';
+  background: linear-gradient(to top, var(--paper), transparent);
+}
+
+.follow-latest {
+  top: 3px;
+  left: 50%;
+  z-index: 1;
+  width: var(--control-size);
+  height: var(--control-size);
+  color: var(--sub);
+  background: var(--paper);
+  border: 1px solid var(--border);
+  box-shadow: 0 2px 7px #10182712;
+  transform: translateX(-50%);
+}
+
+.follow-latest:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.is-narrow .conversation-feed {
+  scrollbar-gutter: auto;
+}
+
+.is-narrow .composer-dock {
+  padding-bottom: calc(12px + env(safe-area-inset-bottom));
+}
+
+@media (height <= 490px) {
+  .composer-dock {
+    padding-top: 12px;
+  }
+
+  .follow-latest {
+    top: -4px;
+  }
+}
+</style>

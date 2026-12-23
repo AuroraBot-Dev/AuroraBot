@@ -100,8 +100,8 @@ tools_plugin = PluginDeclaration(
                 CLEAN,
             ),
             slots=(),
-            inject=("ctx", "registry", "storage", "instance_id", "states", "options", "publish_members"),
-            states=("input", "output"),
+            inject=("ctx", "registry", "storage", "instance_id", "options", "publish_members"),
+            states=(),
             resources=("catalog",),
             inputs=(),
             optional_inputs=("catalog",),
@@ -109,11 +109,10 @@ tools_plugin = PluginDeclaration(
             options={
                 "type": "object",
                 "additionalProperties": False,
-                "required": ["owner", "instance_pattern", "location_field"],
+                "required": ["owner", "instance_pattern"],
                 "properties": {
                     "owner": {"type": "string", "minLength": 1},
                     "instance_pattern": {"type": "string", "minLength": 1},
-                    "location_field": {"type": "string", "minLength": 1},
                     "tools": {
                         "type": "array",
                         "default": [],

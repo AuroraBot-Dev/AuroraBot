@@ -3,13 +3,12 @@ schema_version = 2
 [plugins.clients]
 entry_point = "aurora_mcp"
 title = "MCP 客户端"
-summary = "MCP 客户端的公开定义与真实实例导出"
+summary = "按服务配置持有连接，供工具和世界来源共享。"
 requires = [
     "aurora_config",
 ]
 
 [definitions.CONFIGURATION]
-plugin = "clients"
 id = "org.aurora.mcp:configs/default"
 kind = "config"
 summary = "MCP 连接和目录筛选配置"
@@ -19,7 +18,6 @@ contract = "configuration"
 id = "org.aurora.config:registries/configs"
 
 [definitions.CONFIG_STATE]
-plugin = "clients"
 id = "org.aurora.mcp:state/config"
 kind = "state_key"
 summary = "非持久的 MCP 配置"
@@ -28,13 +26,11 @@ summary = "非持久的 MCP 配置"
 id = "org.aurora.core:registries/state_keys"
 
 [definitions.CLIENT_STATUS]
-plugin = "clients"
 id = "org.aurora.mcp:state/clients"
 kind = "state_key"
 summary = "MCP 连接观察状态"
 
 [definitions.CONFIGURE]
-plugin = "clients"
 id = "org.aurora.mcp:handlers/configure"
 kind = "hook_handler"
 summary = "选择配置的 MCP 连接"
@@ -43,16 +39,14 @@ summary = "选择配置的 MCP 连接"
 id = "org.aurora.core:registries/hook_handlers"
 
 [definitions.PREPARE]
-plugin = "clients"
 id = "org.aurora.mcp:handlers/prepare"
 kind = "hook_handler"
-summary = "准备阶段端口"
+summary = "依次启动连接任务并等待各服务就绪"
 
 [definitions.PREPARE.register_to]
 id = "org.aurora.core:registries/hook_handlers"
 
 [definitions.STOP]
-plugin = "clients"
 id = "org.aurora.mcp:handlers/stop"
 kind = "hook_handler"
 summary = "停止接收并等待借用者结束"
@@ -61,7 +55,6 @@ summary = "停止接收并等待借用者结束"
 id = "org.aurora.core:registries/hook_handlers"
 
 [definitions.CLEAN]
-plugin = "clients"
 id = "org.aurora.mcp:handlers/clean"
 kind = "hook_handler"
 summary = "关闭所有者创建的连接"
@@ -70,7 +63,6 @@ summary = "关闭所有者创建的连接"
 id = "org.aurora.core:registries/hook_handlers"
 
 [components.clients]
-plugin = "clients"
 inject = [
     "ctx",
     "instance_id",
@@ -83,10 +75,9 @@ plugs = [
     "STOP",
     "CLEAN",
 ]
-slots = []
-resources = [
-    "clients",
-]
+
+[components.clients.resources]
+clients = "按服务名借用连接，停止时等待借用者，清理时关闭连接"
 
 [contracts.configuration]
 format = "json-schema"

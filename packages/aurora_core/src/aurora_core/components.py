@@ -31,6 +31,32 @@ class ComponentFactory:
     plugs: tuple[Callable[..., Any], ...] = ()
     bind: Callable[[Any, Mapping[str, Any]], None] | None = None
 
+    @classmethod
+    def from_methods(
+        cls,
+        create: Callable[..., Any],
+        *,
+        plugs: tuple[Callable[..., Any], ...],
+        resources: Callable[[Any], Mapping[str, object]] | None = None,
+        stop_accepting: Callable[..., object] | None = None,
+        bind: Callable[[Any, Mapping[str, Any]], None] | None = None,
+    ) -> "ComponentFactory":
+        """登记显式列出的 @plug 方法，创建实例后按方法名取绑定方法。"""
+
+        def export(instance: Any) -> InstanceExport:
+            return InstanceExport(
+                plugs={plug_id(method): getattr(instance, method.__name__) for method in plugs},
+                resources=resources(instance) if resources is not None else {},
+                stop_accepting=getattr(instance, stop_accepting.__name__) if stop_accepting is not None else None,
+            )
+
+        return cls(create, export, plugs, bind)
+
+
+def bind_by_name(instance: Any, resources: Mapping[str, Any]) -> None:
+    """把组件声明的资源角色作为关键字参数交给实例的 bind 方法。"""
+    instance.bind(**resources)
+
 
 @dataclass(frozen=True)
 class ComponentInstance:

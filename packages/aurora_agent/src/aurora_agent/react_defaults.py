@@ -3,9 +3,9 @@
 import logging
 from typing import NotRequired, TypedDict, cast
 
-from aurora_control import ExecutionPlug, ExecutionRequest
+from aurora_control import CallFrame, ExecutionPlug, ExecutionRequest
 from aurora_core import plug
-from aurora_core.components import ComponentFactory, InstanceExport
+from aurora_core.components import ComponentFactory, InstanceExport, bind_by_name
 from aurora_core.ctx import Context
 from aurora_core.discovery import Plugin
 from aurora_core.json_data import encode_json
@@ -88,11 +88,13 @@ class ReActDefaults:
     @plug(CONFIGURE)
     def configure(self):
         if "config" in self.states:
-            self.system_prompt = self.states["config"].get(self.ctx, ExecutionRequest("config"))["system_prompt"]
+            self.system_prompt = self.states["config"].get(self.ctx)["system_prompt"]
 
     def execution_plugs(self):
         return {
-            identity: ExecutionPlug(definition, method, self.states, instance_id=self.instance_id, port_id=identity)
+            identity: ExecutionPlug.from_function(
+                definition, method, states=self.states, ctx=self.ctx, instance_id=self.instance_id, use_frame=True
+            )
             for definition, identity, method in (
                 (BUILD_PROMPT, BUILD_PROMPT_EXECUTE, self.build_prompt),
                 (INTERPRET_RESPONSE, INTERPRET_RESPONSE_EXECUTE, self.interpret_response),
@@ -158,7 +160,8 @@ class ReActDefaults:
         context["pending"] = None
 
     @plug(BUILD_PROMPT_EXECUTE)
-    async def build_prompt(self, request: ExecutionRequest) -> None:
+    async def build_prompt(self, frame: CallFrame) -> None:
+        request = frame.request
         context = self._context(request)
         self._settle(context, recovering=True)
         batch = self.states["batch"].get(self.ctx, request)
@@ -215,9 +218,11 @@ class ReActDefaults:
                 self.ctx.delete(address.key, location=dict(address.location))
                 raise
         self.states["model_input"].set(self.ctx, request, model_request)
+        frame.output = model_request
 
     @plug(INTERPRET_RESPONSE_EXECUTE)
-    async def interpret_response(self, request: ExecutionRequest) -> None:
+    async def interpret_response(self, frame: CallFrame) -> None:
+        request = frame.request
         value = self.states["model_output"].get(self.ctx, request)
         if not isinstance(value, dict) or value.get("status") != "completed":
             raise ModelProtocolError("模型尚未完成")
@@ -247,15 +252,19 @@ class ReActDefaults:
                 ends.append(end)
         self.context_state.set(self.ctx, request, context)
         self.states["tool_input"].set(self.ctx, request, batch)
-        self.states["decision"].set(self.ctx, request, "act" if calls else "finish")
+        decision = "act" if calls else "finish"
+        self.states["decision"].set(self.ctx, request, decision)
+        frame.output = decision
 
     @plug(RECORD_OBSERVATION_EXECUTE)
-    async def record_observation(self, request: ExecutionRequest) -> None:
+    async def record_observation(self, frame: CallFrame) -> None:
+        request = frame.request
         context = self._context(request)
         self._settle(context, recovering=False)
         if self.agent.finish_requested:
             context["exchange_ends"].append(len(context["messages"]))
         self.context_state.set(self.ctx, request, context)
+        frame.output = None
 
 
 def _create(*, ctx, instance_id, states, options):
@@ -283,7 +292,7 @@ def plugin() -> Plugin:
                     ReActDefaults.record_observation,
                     ReActDefaults.configure,
                 ),
-                bind=lambda instance, resources: instance.bind(**resources),
+                bind=bind_by_name,
             ),
         },
     )

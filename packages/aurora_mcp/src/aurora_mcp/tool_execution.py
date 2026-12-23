@@ -4,9 +4,7 @@ import asyncio
 from typing import cast
 
 import httpx2
-from aurora_control import ExecutionRequest, StateBinding
 from aurora_core import plug
-from aurora_core.ctx import Context
 from aurora_core.json_data import JsonValue, encode_json
 from aurora_tools.contract import ToolCall
 from aurora_tools.execution import ToolExecutionError
@@ -27,23 +25,18 @@ class MCPTool:
         connection_id: str,
         remote_name: str,
         timeout: float,
-        ctx: Context,
-        input_state: StateBinding,
-        output_state: StateBinding,
     ) -> None:
         self.clients, self.connection_id, self.remote_name = clients, connection_id, remote_name
         self.timeout = timeout
-        self.ctx, self.input_state, self.output_state = ctx, input_state, output_state
         self.closed = False
 
     async def close(self) -> None:
         self.closed = True
 
     @plug(EXECUTE)
-    async def execute(self, request: ExecutionRequest) -> None:
+    async def execute(self, call: ToolCall) -> JsonValue:
         if self.closed:
             raise ToolExecutionError("mcp_unavailable", "MCP 工具实例已关闭，请求未提交")
-        call = cast(ToolCall, self.input_state.get(self.ctx, request))
         value: JsonValue = None
         failure: ToolExecutionError | None = None
         submitted = False
@@ -84,4 +77,4 @@ class MCPTool:
             )
         if failure is not None:
             raise failure
-        self.output_state.set(self.ctx, request, value)
+        return value

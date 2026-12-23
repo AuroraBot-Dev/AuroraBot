@@ -1,4 +1,4 @@
-"""通过发行预设验证世界、记忆、运行所有者与资源收尾的真实组合。"""
+"""验证两份发行预设，以及集成夹具中的世界、记忆和资源收尾。"""
 
 import asyncio
 import json
@@ -20,6 +20,7 @@ from aurora_world import SOURCES, SourceInstance, SourceSpec
 
 def test_packaged_presets_and_onboarding_assemble_without_starting_resources(tmp_path):
     paths = sorted(files("aurora_bot").joinpath("presets").iterdir(), key=lambda path: path.name)
+    assert [path.name for path in paths] == ["default.toml", "simple.toml"]
     paths.append(Path(__file__).parents[2] / "examples/onboarding/plugin.config.tomls/assembly.toml")
     for index, path in enumerate(paths):
         host = Host.create(read_assembly(Path(str(path))), (), tmp_path / str(index), workspace_root=tmp_path)
@@ -30,7 +31,7 @@ def test_packaged_presets_and_onboarding_assemble_without_starting_resources(tmp
             host.close()
 
 
-def test_full_preset_source_tool_memory_restore_and_owner_shutdown(tmp_path):
+def test_source_tool_memory_restore_and_owner_shutdown(tmp_path):
     async def run(restart):
         events, models, vectors, decisions = [], [], [], []
         replied = asyncio.Event()
@@ -148,7 +149,7 @@ def test_full_preset_source_tool_memory_restore_and_owner_shutdown(tmp_path):
                 ),
             ),
         )
-        document = tomllib.loads(files("aurora_bot").joinpath("presets/full.toml").read_text())
+        document = tomllib.loads((Path(__file__).parents[1] / "fixtures/full.toml").read_text(encoding="utf-8"))
         document["plugins"].append(plugin.name)
         root = tmp_path / "config"
         root.mkdir(exist_ok=True)
@@ -200,3 +201,102 @@ def test_full_preset_source_tool_memory_restore_and_owner_shutdown(tmp_path):
         await run(True)
 
     asyncio.run(scenario())
+
+
+def two_agent_assembly():
+    """两个运行所有者各自持有工作状态和提示词，共用模型资源及空工具目录。"""
+    from copy import deepcopy
+
+    base = read_assembly(Path(str(files("aurora_bot").joinpath("presets/simple.toml"))))
+    document = {"schema_version": 2, "plugins": list(base.plugins)}
+    shared = (
+        "configuration",
+        "operations",
+        "conversation",
+        "chat",
+        "collection",
+        "configure",
+        "preparation",
+        "startup",
+        "shutdown",
+        "cleanup",
+    )
+    document["instances"] = {name: base.instances[name] for name in shared}
+    document["connections"] = [edge for edge in base.connections if edge["plug"]["instance"] in shared]
+    for owner in ("alice", "bob"):
+        names = {name: f"{owner}_{name}" for name in base.instances if name not in shared}
+        for name, target in names.items():
+            item = deepcopy(base.instances[name])
+            for binding in item["states"].values():
+                if "instance_id" in binding["location"]:
+                    binding["location"]["instance_id"] = owner
+            if name == "defaults":
+                item["states"]["config"]["location"] = {"config": owner}
+            if name == "runtime":
+                item["options"]["owner"] = owner
+            for ref in item["resources"].values():
+                ref["instance"] = names.get(ref["instance"], ref["instance"])
+            item["depends_on"] = [names.get(dep, dep) for dep in item["depends_on"]]
+            document["instances"][target] = item
+        for edge in base.connections:
+            if edge["plug"]["instance"] in names:
+                link = deepcopy(edge)
+                for endpoint in ("slot", "plug"):
+                    original = link[endpoint]["instance"]
+                    link[endpoint]["instance"] = names.get(original, original)
+                document["connections"].append(link)
+    return document
+
+
+def test_two_agents_share_one_model_with_separate_prompt_files(tmp_path):
+    async def run():
+        model = FakeModel(lambda _: FakeReply(("ok",)))
+
+        async def create(config, *, api_key=None):
+            return model
+
+        adapter = Id("dev.preset:adapters/shared")
+        plugin = Plugin(
+            "shared", (RegistryEntry(adapter, "adapter", ModelAdapter("chat", create), "shared", register_to=ADAPTERS),)
+        )
+        document = two_agent_assembly()
+        document["plugins"] = [*document["plugins"], plugin.name]
+        root = tmp_path / "config"
+        root.mkdir()
+        assembly = root / "assembly.toml"
+        assembly.write_text(tomli_w.dumps(document), encoding="utf-8")
+        profiles = root / "org.aurora.model/profiles.toml"
+        profiles.parent.mkdir()
+        profiles.write_text(tomli_w.dumps({"primary": {"adapter": str(adapter), "model": "fake"}}), encoding="utf-8")
+        for owner in ("alice", "bob"):
+            path = root / f"instances/{owner}/org.aurora.agent/react_defaults.toml"
+            path.parent.mkdir(parents=True)
+            path.write_text(tomli_w.dumps({"system_prompt": owner}), encoding="utf-8")
+        host = Host.create(read_assembly(assembly), [plugin], tmp_path, workspace_root=tmp_path)
+        try:
+            await host.start()
+            instances = host.graph.instances
+            operations = instances["operations"].instance
+            for owner in ("alice", "bob"):
+                assert instances[f"{owner}_model_call"].instance.client is instances["chat"].instance
+                assert (await operations.submit("hello", instance_id=owner).run.wait()).status == "completed"
+            assert [request["messages"][0]["content"] for request in model.requests] == ["alice", "bob"]
+            assert all(len(request["messages"]) == 2 for request in model.requests)
+            editor = instances["configuration"].instance.endpoint.files
+            ids = {
+                item["path"].split("/")[1]: Id(item["id"])
+                for item in editor.list()
+                if item["path"].startswith("instances/")
+            }
+            bob = editor.get(ids["bob"])
+            editor.save(ids["alice"], 'system_prompt = "edited"', bob["revision"])
+            assert tomllib.loads(editor.get(ids["alice"])["content"])["system_prompt"] == "edited"
+            assert editor.get(ids["bob"])["content"] == bob["content"]
+            assert instances["alice_defaults"].instance.system_prompt == "alice"
+        finally:
+            await host.stop()
+        assert model.closed
+        snapshot = json.loads((tmp_path / "framework/ctx.json").read_text(encoding="utf-8"))
+        assert all("config" not in entry["id"] for entry in snapshot["entries"])
+
+    asyncio.run(run())

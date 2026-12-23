@@ -3,7 +3,7 @@ schema_version = 2
 [plugins.world_view]
 entry_point = "aurora_bot.world_view"
 title = "世界视图"
-summary = "导出本能力的定义、端口和资源，由宿主显式装配"
+summary = "按预算汇集环境、事件、笔记和动作证据，提供归档读取工具。"
 requires = [
     "aurora_world.records",
     "aurora_tools",
@@ -11,16 +11,14 @@ requires = [
 ]
 
 [definitions.COMPONENT]
-plugin = "world_view"
 id = "org.aurora.bot:components/world/read_event"
 kind = "component"
-summary = "工具执行组件"
+summary = "事件归档读取工具"
 
 [definitions.EXECUTE]
-plugin = "world_view"
 id = "org.aurora.bot:components/world/read_event/execute"
 kind = "hook_handler"
-summary = "公开方法插头"
+summary = "按记录标识与偏移量读取一页事件正文"
 
 [definitions.EXECUTE.register_to]
 id = "org.aurora.core:registries/hook_handlers"
@@ -29,39 +27,35 @@ id = "org.aurora.core:registries/hook_handlers"
 id = "org.aurora.bot:components/world/read_event"
 
 [definitions.READ_EVENT]
-plugin = "world_view"
 id = "org.aurora.bot:tools/world/read_event"
 kind = "tool"
-summary = "显式选择的工具"
+summary = "分页读取归档的世界事件"
 contract = "read_event"
 
 [definitions.READ_EVENT.register_to]
 id = "org.aurora.tools:registries/tools"
 
 [definitions.PREPARE]
-plugin = "world_view"
 id = "org.aurora.bot:handlers/world_view/prepare"
 kind = "hook_handler"
-summary = "公开方法插头"
+summary = "从绑定的配置状态读取视图选项"
 
 [definitions.PREPARE.register_to]
 id = "org.aurora.core:registries/hook_handlers"
 
 [definitions.CONFIGURATION]
-plugin = "world_view"
 id = "org.aurora.bot:configs/world_view"
 kind = "config"
-summary = "业务参数配置"
+summary = "视图内容选择和字符预算"
 contract = "config"
 
 [definitions.CONFIGURATION.register_to]
 id = "org.aurora.config:registries/configs"
 
 [definitions.CONFIG_STATE]
-plugin = "world_view"
 id = "org.aurora.bot:state/world_view/config"
 kind = "state_key"
-summary = "本能力持有的状态"
+summary = "加载后的视图参数"
 
 [definitions.CONFIG_STATE.register_to]
 id = "org.aurora.core:registries/state_keys"
@@ -75,43 +69,34 @@ inject = [
 plugs = [
     "PREPARE",
 ]
-slots = []
-states = []
-optional_states = [
-    "config",
-]
-inputs = []
-optional_inputs = [
-    "records",
-    "notes",
-    "actions",
-    "archive",
-]
-resources = [
-    "view",
-]
-plugin = "world_view"
 options = "options"
+
+[components.view.resources]
+view = "根据当前执行请求生成上下文文本"
+
+[components.view.optional_inputs]
+records = "读取近期事件和环境观察"
+notes = "读取工作笔记"
+actions = "读取动作证据"
+archive = "标明归档正文可供工具查询"
+
+[components.view.optional_states]
+config = "选择视图内容并限制字符数"
 
 [components.archive]
 inject = [
     "ctx",
     "states",
 ]
-plugs = []
-slots = []
-states = []
-optional_states = [
-    "config",
-]
-inputs = [
-    "records",
-]
-optional_inputs = []
-resources = [
-    "archive",
-]
-plugin = "world_view"
+
+[components.archive.resources]
+archive = "提供带字符预算的事件分页读取"
+
+[components.archive.inputs]
+records = "借用世界归档读取记录，不接管数据库"
+
+[components.archive.optional_states]
+config = "读取归档正文的字符预算"
 
 [contracts.read_event]
 format = "json"
@@ -123,4 +108,5 @@ export = "aurora_bot.plugins.world_view.parameters:schema"
 
 [contracts.options]
 format = "json-schema"
-export = "aurora_bot.plugins.world_view.parameters:options"
+export = "aurora_bot.plugins.world_view.parameters:schema"
+omit_defaults = true

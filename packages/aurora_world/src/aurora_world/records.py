@@ -14,7 +14,7 @@ from typing import Literal, cast
 from uuid import uuid4
 
 from aurora_core import plug
-from aurora_core.components import ComponentFactory, InstanceExport
+from aurora_core.components import ComponentFactory
 from aurora_core.ctx import Context, StateKey
 from aurora_core.json_data import decode_json, encode_json
 from aurora_core.storage import StorageService
@@ -552,18 +552,10 @@ def plugin():
     return records_plugin(
         targets={RECORDS: StateKey(validate_records), ENVIRONMENT: StateKey(validate_environment)},
         components={
-            "records": ComponentFactory(
+            "records": ComponentFactory.from_methods(
                 WorldRecords,
-                lambda instance: InstanceExport(
-                    plugs={
-                        RECORDS_PREPARE: instance.prepare,
-                        RECORDS_START: instance.start,
-                        RECORDS_STOP: instance.stop,
-                        RECORDS_CLEAN: instance.clean,
-                    },
-                    resources={"records": instance},
-                ),
                 plugs=(WorldRecords.prepare, WorldRecords.start, WorldRecords.stop, WorldRecords.clean),
+                resources=lambda instance: {"records": instance},
             )
         },
     )

@@ -4,19 +4,16 @@ schema_version = 2
 entry_point = "aurora_agent.model"
 title = "模型调用"
 summary = "读取请求状态，调用绑定的模型资源并更新输出状态"
-requires = []
 
 [definitions.MODEL_CALL]
-plugin = "model"
 id = "org.aurora.agent:handlers/model_call"
 kind = "component"
 summary = "模型调用组件"
 
 [definitions.EXECUTE]
-plugin = "model"
 id = "org.aurora.agent:handlers/model_call/execute"
 kind = "hook_handler"
-summary = "模型执行插头"
+summary = "读取 input，调用 chat 并把增量和终态写入 output"
 
 [definitions.EXECUTE.register_to]
 id = "org.aurora.core:registries/hook_handlers"
@@ -25,7 +22,6 @@ id = "org.aurora.core:registries/hook_handlers"
 local = "MODEL_CALL"
 
 [definitions.CONFIGURE]
-plugin = "model"
 id = "org.aurora.agent:handlers/model_call/configure"
 kind = "hook_handler"
 summary = "读取显式绑定的模型调用参数"
@@ -34,7 +30,6 @@ summary = "读取显式绑定的模型调用参数"
 id = "org.aurora.core:registries/hook_handlers"
 
 [components.model_call]
-plugin = "model"
 summary = "模型客户端由资源绑定提供，组件不关闭借用的客户端"
 inject = [
     "ctx",
@@ -46,22 +41,22 @@ plugs = [
     "EXECUTE",
     "CONFIGURE",
 ]
-slots = []
-states = [
-    "input",
-    "output",
-]
-inputs = [
-    "chat",
-]
 options = "model_options"
-resources = [
-    "model_call",
-]
-optional_states = [
-    "config",
-]
+
+[components.model_call.resources]
+model_call = "提供模型调用实例及其执行入口"
+
+[components.model_call.inputs]
+chat = "借用聊天模型完成普通或流式请求"
+
+[components.model_call.states]
+input = "读取本次模型请求及可用工具定义"
+output = "写入文本、工具调用、结束原因和执行状态"
+
+[components.model_call.optional_states]
+config = "读取流式输出开关，与显式 options 二选一"
 
 [contracts.model_options]
 format = "json-schema"
-export = "aurora_agent.parameters:model_call_options"
+export = "aurora_agent.parameters:model_call"
+omit_defaults = true

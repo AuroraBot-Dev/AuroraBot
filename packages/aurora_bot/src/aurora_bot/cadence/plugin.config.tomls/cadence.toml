@@ -9,3 +9,14 @@
 # jitter_ratio = 0.2
 # timeout_seconds = 15.0
 # max_chars = 12000
+[__ui__]
+title = "主动节律"
+group = "world"
+
+[__ui__.fields]
+"decision.active_seconds" = "活跃间隔（秒）"
+"decision.idle_seconds" = "空闲间隔（秒）"
+"decision.half_life_seconds" = "半衰期（秒）"
+"decision.jitter_ratio" = "抖动比例"
+"decision.timeout_seconds" = "决策超时（秒）"
+"decision.max_chars" = "决策字符数"

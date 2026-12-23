@@ -188,6 +188,14 @@
           "register_to": {
             "id": "org.aurora.core:registries/events"
           }
+        },
+        "CTX_CALL": {
+          "id": "org.aurora.core:state/ctx/call",
+          "kind": "state_key",
+          "summary": "单次调用的临时输入、输出与状态，不进入快照",
+          "register_to": {
+            "id": "org.aurora.core:registries/state_keys"
+          }
         }
       }
     }

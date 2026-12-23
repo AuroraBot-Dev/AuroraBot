@@ -15,12 +15,20 @@ from .templates import ConfigTemplate
 
 @dataclass(frozen=True)
 class ConfigSpec:
-    """一个 TOML 文件对应一个状态；check 在全部结构校验后检查配置间关系。"""
+    """每份 TOML 对应一个状态地址，check 在结构校验后检查同组配置间的关系。"""
 
     state: Id
     template: ConfigTemplate
     schema: ConfigSchema
     check: Callable[[Mapping[Id, object]], None] | None = None
+
+    def state_key(self) -> StateKey:
+        """配置状态随宿主加载，直接写入 ctx 时沿用同一份结构校验。"""
+        return StateKey(self.schema.validate, persistent=False)
+
+    def targets(self, identity: Id) -> dict[Id, object]:
+        """为清单中的配置 ID 和状态 ID 提供成对的实现。"""
+        return {identity: self, self.state: self.state_key()}
 
 
 def config_entries(identity: Id, spec: ConfigSpec, *, provider: str) -> tuple[RegistryEntry, ...]:
@@ -30,7 +38,7 @@ def config_entries(identity: Id, spec: ConfigSpec, *, provider: str) -> tuple[Re
         RegistryEntry(
             spec.state,
             "state_key",
-            StateKey(spec.schema.validate, persistent=False),
+            spec.state_key(),
             provider,
             register_to=STATE_KEYS,
         ),

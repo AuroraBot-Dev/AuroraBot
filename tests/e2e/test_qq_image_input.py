@@ -8,11 +8,9 @@ import pytest
 from aurora_control import ExecutionRequest
 from aurora_core.json_data import decode_json
 from aurora_world import WorldView
-from test_cadence import append, state, until
-from test_cadence import configured as forwarding
-from test_cadence_decision import configured as deciding
-from test_cadence_decision import tick
-from test_default_assembly import seed
+
+from tests.fixtures.bot import seed
+from tests.fixtures.cadence import append, deciding, forwarding, state, tick, until
 
 
 def qq_payload():
@@ -49,55 +47,61 @@ def test_qq_image_reaches_model_and_restores_without_replay(tmp_path, mode):
         for restart in (False, True):
             configure: Callable[[], None]
             if mode == "decision":
-                host, assembly, ctx, clients, clock, decisions, configure, _ = deciding(tmp_path)
+                host, clock, decisions, configure = deciding(tmp_path)
                 decisions.choice = "attend_events"
             else:
-                host, assembly, ctx, _, clients, _, _, _ = forwarding(tmp_path)
+                host = forwarding(tmp_path)
 
-                def configure_forwarding(ctx=ctx):
-                    seed(ctx, tools=False)
+                def configure_forwarding(host=host):
+                    seed(host, tools=False)
 
                 configure = configure_forwarding
-            records = assembly.world_records
+            records = host.bot.world_records
             assert records is not None
             records.configure(view=WorldView(max_event_chars=80))
             await host.start(configure=configure)
             try:
                 if restart:
-                    assert assembly.defaults is not None
-                    restored = cast(dict, assembly.defaults.context_state.get(ctx, ExecutionRequest("inspect")))
+                    assert host.bot.defaults is not None
+                    restored = cast(dict, host.bot.defaults.context_state.get(host.ctx, ExecutionRequest("inspect")))
                     assert restored["messages"] == messages
-                    assert state(ctx) == checkpoint
-                    assert append(assembly, source="qq/events", payload=qq_payload()).duplicate
+                    assert state(host.ctx) == checkpoint
+                    assert append(host.bot, source="qq/events", payload=qq_payload()).duplicate
                     if mode == "decision":
-                        await tick(clock, ctx)
+                        await tick(clock, host.ctx)
                     for _ in range(5):
                         await asyncio.sleep(0)
-                    assert clients[0].requests == [] and len(state(ctx)["receipts"]) == 1
+                    assert host.clients[0].requests == [] and len(state(host.ctx)["receipts"]) == 1
                     continue
-                receipt = append(assembly, source="qq/events", payload=qq_payload())
+                receipt = append(host.bot, source="qq/events", payload=qq_payload())
                 if mode == "decision":
-                    await tick(clock, ctx)
+                    await tick(clock, host.ctx)
                     view = decisions.requests[-1]["state"]["business"]["events"]["records"]
                     assert view[0]["abridged"] and "https://cdn.example/a.jpg" not in view[0]["text"]
-                await until(lambda ctx=ctx: len(state(ctx)["receipts"]) == 1)
-                await until(lambda assembly=assembly: assembly.runtime.current is None)
-                assert state(ctx)["error"] is None
+                await until(lambda ctx=host.ctx: len(state(ctx)["receipts"]) == 1)
+                await until(lambda assembly=host.bot: assembly.runtime.current is None)
+                assert state(host.ctx)["error"] is None
                 incoming = [
-                    message for message in clients[0].requests[0]["messages"] if isinstance(message["content"], list)
+                    message["content"]
+                    for message in host.clients[0].requests[0]["messages"]
+                    if isinstance(message["content"], list)
                 ]
                 assert len(incoming) == 1
-                parts = incoming[0]["content"]
+                parts = incoming[0]
+                payload, source = parts[0], parts[-2]
+                assert payload["type"] == "text" and source["type"] == "text"
                 assert parts[-1] == {"type": "image_url", "image_url": {"url": "https://cdn.example/a.jpg"}}
-                origin = cast(dict, decode_json(parts[-2]["text"]))
+                origin = cast(dict, decode_json(source["text"]))
                 assert origin["record_id"] == receipt.record.record_id and origin["scope"] == "qq:group:100"
                 assert origin["onebot_message_id"] == 123 and origin["segment_index"] == 1
-                original = cast(dict, decode_json(parts[0]["text"]))
+                original = cast(dict, decode_json(payload["text"]))
                 assert original == qq_payload() if mode == "forward" else original["kind"] == "cadence_decision"
                 assert records.get_by_id(receipt.record.record_id).payload == qq_payload()
-                assert assembly.defaults is not None
-                messages = cast(dict, assembly.defaults.context_state.get(ctx, ExecutionRequest("inspect")))["messages"]
-                checkpoint = state(ctx)
+                assert host.bot.defaults is not None
+                messages = cast(dict, host.bot.defaults.context_state.get(host.ctx, ExecutionRequest("inspect")))[
+                    "messages"
+                ]
+                checkpoint = state(host.ctx)
             finally:
                 await host.stop()
 

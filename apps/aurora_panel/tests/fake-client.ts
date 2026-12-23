@@ -14,6 +14,15 @@ import { RemoteError } from '@aurorabot/client';
 export class FakeClient implements PanelClient {
   cancelled: ConversationCancelRequest[] = [];
   closed = false;
+  configuration: PanelClient['configuration'] = {
+    list: async () => [],
+    get: async () => {
+      throw new RemoteError('not_found', '未提供配置', 404);
+    },
+    save: async () => {
+      throw new RemoteError('not_found', '未提供配置', 404);
+    },
+  };
   conversation = {
     info: async () => ({ session_id: this.session, instance_ids: this.instances }),
     submit: async (request: ConversationSubmitRequest) => {

@@ -13,6 +13,7 @@ from aurora_config import (
     load_configuration,
     plugin,
 )
+from aurora_config.files import ConfigurationFiles
 from aurora_core.bootstrap import bootstrap
 from aurora_core.ctx import Context, ContextSnapshot, StateAddress, StateKey, StateRecord
 from aurora_core.hooks import HookConnections
@@ -70,13 +71,16 @@ def definitions(name, resource="plugin.config.toml", *, owner=None, validate=Non
 @pytest.mark.parametrize("resource", ["plugin.config.toml", "plugin.config.tomls/models/profiles.toml"])
 def test_copy_resources_preserves_comments_and_user_files(tmp_path, package, resource, zipped):
     content = '# 模板注释\n[primary]\nmodel = "example"\n'
-    name = package({resource: content, "config/__init__.py": ""}, zipped=zipped)
+    ui = '[__ui__]\nnamed_tables = true\n[__ui__.fields]\nmodel = "模型"\n'
+    name = package({resource: content + ui, "config/__init__.py": ""}, zipped=zipped)
     registry = definitions(name, resource)
     directory = tmp_path / "data/config"
     path = directory / CONFIG.namespace / resource.removeprefix("plugin.config.tomls/")
     records = load_configuration(registry, directory)
     assert records == (StateRecord(StateAddress(CONFIG), {"primary": {"model": "example"}}),)
     assert path.read_text(encoding="utf-8") == content
+    (item,) = ConfigurationFiles(registry, directory).list()
+    assert item["ui"]["named_tables"] and set(item["ui"]["fields"]) == {"model"}
     path.write_text('# 用户注释\nselected = "fast"\n', encoding="utf-8")
     records = load_configuration(registry, directory)
     assert records[0].value == {"selected": "fast"}

@@ -12,7 +12,7 @@ import pytest
 from aurora_control import ExecutionPlug, ExecutionRequest, StateBinding, component_entries
 from aurora_core import Id
 from aurora_core.bootstrap import bootstrap
-from aurora_core.ctx import Context, StateKey
+from aurora_core.ctx import StateKey, install_context
 from aurora_core.discovery import load_plugins, register_plugins
 from aurora_core.hooks import HookConnections
 from aurora_core.lifecycle import install_lifecycle_slots
@@ -106,7 +106,7 @@ def environment(tmp_path, monkeypatch):
         ),
     )
     registry.register(RegistryEntry(STATE, "state_key", StateKey(), "test"))
-    ctx, hooks, storage = Context(registry), HookConnections(registry), StorageService(tmp_path)
+    ctx, hooks, storage = install_context(registry), HookConnections(registry), StorageService(tmp_path)
     config = {
         "schema_version": 2,
         "servers": {
@@ -150,8 +150,6 @@ def environment(tmp_path, monkeypatch):
                 ctx=ctx,
                 storage=storage,
                 instance_id="echo-instance",
-                input_state=state("input"),
-                output_state=state("output"),
                 owner="test",
                 resources={"clients": clients},
                 config={},
@@ -181,7 +179,7 @@ async def submit(env, executor, arguments=None):
             ],
         },
     )
-    await executor.execute(request)
+    await executor.plug(request)
     return cast(dict, executor.output_state.get(env.ctx, request))["results"][0]
 
 

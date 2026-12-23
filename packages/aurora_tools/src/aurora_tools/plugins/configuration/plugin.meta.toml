@@ -10,7 +10,6 @@ requires = [
 ]
 
 [definitions.EXECUTOR]
-plugin = "configuration"
 id = "org.aurora.tools:configs/executor"
 kind = "config"
 summary = "executor 的行为参数"
@@ -20,7 +19,6 @@ contract = "executor"
 id = "org.aurora.config:registries/configs"
 
 [definitions.EXECUTOR_STATE]
-plugin = "configuration"
 id = "org.aurora.tools:state/executor/config"
 kind = "state_key"
 summary = "executor 的非持久配置状态"

@@ -7,7 +7,7 @@ from aurora_agent.model import ModelCall
 from aurora_agent.plugins.model import plugin as model_plugin
 from aurora_control import CONTROL_STATE, ExecutionRequest, ExecutionSlot, Serial, StateBinding, plugin
 from aurora_core.bootstrap import bootstrap
-from aurora_core.ctx import Context, StateKey
+from aurora_core.ctx import StateKey, install_context
 from aurora_core.discovery import register_plugins
 from aurora_core.hooks import HookConnections
 from aurora_core.ids import Id
@@ -27,7 +27,7 @@ def runtime():
     register_plugins(registry, (plugin(), model_plugin()))
     for key in (INPUT, OUTPUT):
         registry.register(RegistryEntry(key, "state_key", StateKey(), "model_test"))
-    ctx = Context(registry)
+    ctx = install_context(registry)
     hooks = HookConnections(registry)
     yield ctx, hooks
     hooks.close()
@@ -68,7 +68,7 @@ def test_reasoning_is_separate_from_answer(runtime, streaming):
     ctx, hooks = runtime
     client = FakeModel(lambda _: FakeReply(("结果",), reasoning=("思考", "片段")))
     component, request, output = assemble(ctx, hooks, client, streaming=streaming)
-    asyncio.run(component.execute(request))
+    asyncio.run(component.plug(request))
     result = output.get(ctx, request)
     assert result["text"] == "结果" and result["reasoning_content"] == "思考片段"
     asyncio.run(client.aclose())
@@ -79,7 +79,7 @@ def test_partial_reasoning_remains_on_stream_failure(runtime):
     client = FakeModel(lambda _: FakeReply(reasoning=("尚未完成",), error=ModelError("断流")))
     component, request, output = assemble(ctx, hooks, client)
     with pytest.raises(ModelError):
-        asyncio.run(component.execute(request))
+        asyncio.run(component.plug(request))
     result = output.get(ctx, request)
     assert result["status"] == "failed" and result["reasoning_content"] == "尚未完成" and result["text"] == ""
     asyncio.run(client.aclose())
@@ -93,7 +93,7 @@ def test_stream_updates_one_state_and_does_not_close_shared_client(runtime):
         root, request, output = assemble(ctx, hooks, client)
         changes = []
         ctx.subscribe(changes.append, key=OUTPUT)
-        assert await root.execute(request) is None
+        assert await root.plug(request) is None
         values = [change.value for change in changes]
         assert [value["text"] for value in values] == ["", "第一段", "第一段第二段", "第一段第二段", "第一段第二段"]
         assert values[-1]["status"] == "completed"
@@ -127,7 +127,7 @@ def test_partial_text_survives_failure_or_cancellation(runtime, outcome):
                 task.cancel()
 
         ctx.subscribe(observe, key=OUTPUT)
-        task = asyncio.create_task(root.execute(request))
+        task = asyncio.create_task(root.plug(request))
         with pytest.raises(ModelError if outcome == "failed" else asyncio.CancelledError):
             await task
         state = output.get(ctx, request)
@@ -148,7 +148,7 @@ def test_tool_request_is_complete_in_ctx(runtime):
         call: ToolCall = {"id": "call_1", "name": "add", "arguments": {"a": 1, "b": 2}}
         client = FakeModel(lambda _: FakeReply(tool_calls=(call,)))
         root, request, output = assemble(ctx, hooks, client)
-        await root.execute(request)
+        await root.plug(request)
         state = output.get(ctx, request)
         assert isinstance(state, dict)
         assert state["tool_calls"] == [call] and state["finish_reason"] == "tool_calls"
@@ -167,10 +167,10 @@ def test_nonstreaming_mode_is_explicit(runtime, streaming):
         root, request, output = assemble(ctx, hooks, client, streaming=streaming)
         if streaming:
             with pytest.raises(UnsupportedCapability):
-                await root.execute(request)
+                await root.plug(request)
             assert client.requests == []
         else:
-            await root.execute(request)
+            await root.plug(request)
         state = output.get(ctx, request)
         assert isinstance(state, dict)
         assert state["status"] == ("failed" if streaming else "completed")

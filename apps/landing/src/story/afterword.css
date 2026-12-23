@@ -1,0 +1,420 @@
+/* 明信片 */
+.letter {
+  padding: clamp(88px, 10vw, 175px) 0;
+}
+
+.letter-inner,
+.gallery {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 8%;
+  align-items: center;
+  width: min(84vw, 1320px);
+  margin: auto;
+}
+
+.letter h2 {
+  margin-bottom: 18px;
+  font-size: clamp(2rem, 2.75vw, 3rem);
+}
+
+.paper {
+  perspective: 1400px;
+}
+
+.postcard {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1.54;
+  transform: rotate(-3deg);
+  transform-style: preserve-3d;
+  transition: transform 0.84s var(--ease);
+}
+
+.postcard.flipped {
+  transform: rotate(2deg) rotateY(180deg);
+}
+
+.side {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 3.5%;
+  color: #17315c;
+  background: #fff;
+  box-shadow: 0 18px 58px #1a355b38;
+  backface-visibility: hidden;
+}
+
+.front img {
+  width: 100%;
+  height: 83%;
+  object-fit: cover;
+}
+
+.front > span {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 2%;
+  font-family: var(--display);
+  font-size: clamp(0.95rem, 1.35vw, 1.6rem);
+  font-weight: 700;
+}
+
+.reverse {
+  gap: 6%;
+  justify-content: center;
+  padding: 8%;
+  font-family: var(--display);
+  font-size: clamp(1rem, 1.36vw, 1.5rem);
+  font-weight: 700;
+  line-height: 1.9;
+  text-align: left;
+  transform: rotateY(180deg);
+}
+
+.reverse b {
+  font-weight: 700;
+  color: #2252b4;
+}
+
+.reverse em {
+  font-size: 1.32em;
+  font-style: normal;
+  text-align: right;
+}
+
+.card-tools,
+.card-tools a,
+.card-tools button,
+.answer button,
+.booklink,
+.zoom,
+.dialog-inner a {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 0.9rem;
+}
+
+.card-tools {
+  gap: 26px;
+  justify-content: center;
+  margin-top: 36px;
+  color: var(--body);
+}
+
+.card-tools > * {
+  padding: 9px 0;
+}
+
+.card-tools > *:hover,
+.answer button:hover {
+  color: var(--accent);
+}
+
+.choices,
+.answer {
+  min-height: 145px;
+  margin-top: 34px;
+}
+
+.choices h3 {
+  margin-bottom: 16px;
+  font-size: 1.1rem;
+}
+
+.choices button {
+  display: inline-flex;
+  padding: 11px 17px;
+  margin: 0 10px 12px 0;
+  font-size: 0.94rem;
+  text-align: left;
+  background: var(--panel);
+  border: 1px solid color-mix(in srgb, currentcolor 24%, transparent);
+  border-radius: 26px;
+  transition: 0.3s;
+}
+
+.choices button:hover {
+  color: #12254a;
+  background: #e2fbff;
+}
+
+.letter small {
+  display: block;
+  font-size: 0.85rem;
+  line-height: 1.7;
+  color: var(--body);
+}
+
+.answer p {
+  margin: 12px 0 17px;
+}
+
+.answer b {
+  display: block;
+  font-weight: 550;
+  color: var(--accent);
+}
+
+.answer button {
+  min-height: 34px;
+  color: var(--accent);
+}
+
+/* 表情差分 */
+#aurore {
+  padding: clamp(105px, 10vw, 160px) 0;
+}
+
+.gallery {
+  grid-template-columns: 34fr 60fr;
+  gap: 6%;
+}
+
+.profile h2 {
+  margin: 10px 0;
+  font-family: var(--display);
+  font-size: clamp(3.6rem, 5.2vw, 6rem);
+  font-weight: 700;
+}
+
+.profile h3 {
+  margin-bottom: 24px;
+  font-size: 1.4rem;
+}
+
+.booklink {
+  display: inline-flex;
+  padding: 13px 22px;
+  margin-top: 27px;
+  font-size: 1rem;
+  font-weight: 530;
+  color: var(--blue);
+  background: #edf5ff;
+  border-radius: 40px;
+}
+
+.booklink:hover {
+  background: #dceaff;
+}
+
+.zoom {
+  padding: 10px;
+  margin: 16px auto 0;
+  color: var(--body);
+}
+
+.portraits {
+  display: flex;
+  gap: 6%;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 28px;
+}
+
+.portrait {
+  width: 42%;
+  overflow: hidden;
+  cursor: zoom-in;
+  border-radius: 50%;
+  box-shadow: 0 12px 40px #2955b113;
+}
+
+.portrait .face,
+.mood blockquote {
+  animation: appear 0.3s;
+}
+
+.mood {
+  width: 41%;
+}
+
+.mood span {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-size: 0.92rem;
+  color: var(--accent);
+  letter-spacing: 0.1em;
+}
+
+.mood span::before {
+  width: 22px;
+  height: 1px;
+  content: '';
+  background: currentcolor;
+}
+
+.mood blockquote {
+  margin-top: 10px;
+  font-size: clamp(1.3rem, 1.8vw, 2rem);
+  line-height: 1.6;
+  text-wrap: balance;
+}
+
+.face {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  overflow: hidden;
+}
+
+/* 从每格顶部向下取景，让衣领铺满圆形底边，同时保留发顶。 */
+.face::before {
+  display: block;
+  width: 100%;
+  height: 100%;
+  content: '';
+  background-image: url('/faces.webp');
+  background-repeat: no-repeat;
+  background-position: inherit;
+  background-size: 300% 200%;
+  transform: scale(1.09);
+  transform-origin: top;
+}
+
+.face-1 {
+  background-position: 50% 0;
+}
+
+.face-2 {
+  background-position: 100% 0;
+}
+
+.face-3 {
+  background-position: 0 100%;
+}
+
+.face-4 {
+  background-position: 50% 100%;
+}
+
+.face-5 {
+  background-position: 100% 100%;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0.3;
+    transform: translateY(4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.thumbnails {
+  display: flex;
+  gap: 3%;
+  justify-content: center;
+}
+
+.thumbnails button {
+  width: 11%;
+  overflow: hidden;
+  border: 2px solid #e8edfb;
+  border-radius: 50%;
+}
+
+.thumbnails button[aria-pressed='true'],
+.thumbnails button:hover {
+  border-color: #426ddb;
+  box-shadow: 0 0 0 3px #fff9;
+}
+
+.dialog-inner {
+  display: grid;
+  justify-items: center;
+  padding: 42px 2vw 18px;
+}
+
+.dialog-inner img {
+  max-width: 91vw;
+  max-height: 69svh;
+}
+
+.dialog-inner a {
+  padding: 10px;
+  color: var(--blue);
+}
+
+@media (max-width: 1000px) {
+  .letter-inner,
+  .gallery {
+    width: 88vw;
+  }
+
+  .gallery {
+    grid-template-columns: 39fr 55fr;
+  }
+
+  .choices button {
+    font-size: 0.9rem;
+  }
+}
+
+@media (max-width: 800px) {
+  .letter-inner,
+  .gallery {
+    display: flex;
+    flex-direction: column;
+    gap: 46px;
+    align-items: stretch;
+    width: min(84vw, 540px);
+  }
+
+  .letter-copy {
+    display: contents;
+  }
+
+  .letter-copy h2 {
+    order: -2;
+    margin: 0 0 -31px;
+  }
+
+  .letter-copy > p {
+    order: -1;
+  }
+
+  .card-tools {
+    margin-top: 22px;
+  }
+
+  .choices,
+  .answer {
+    margin-top: -22px;
+  }
+
+  .profile h3 {
+    margin-bottom: 18px;
+  }
+
+  .portrait {
+    width: 47%;
+  }
+
+  .mood {
+    width: 47%;
+  }
+
+  .thumbnails button {
+    width: 14%;
+    min-height: 0;
+  }
+
+  .reverse {
+    font-size: clamp(0.94rem, 3.5vw, 1.15rem);
+    line-height: 1.6;
+  }
+
+  .en .reverse {
+    font-size: clamp(0.82rem, 3.4vw, 1rem);
+  }
+}
