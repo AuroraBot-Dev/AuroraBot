@@ -17,7 +17,7 @@ const face = ref(0);
         <h3>{{ t.profile }}</h3>
         <p>{{ t.bio }}</p>
 
-        <a class="booklink" :href="`${base}Aurore.pdf?v=5`" download="Aurore.pdf"><Album :size="19" />{{ t.pdf }}</a>
+        <a class="booklink" :href="`${base}Aurore.pdf?v=7`" download="Aurore.pdf"><Album :size="19" />{{ t.pdf }}</a>
       </div>
       <div class="expression" role="group" :aria-label="t.art">
         <div class="portraits">

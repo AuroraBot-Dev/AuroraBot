@@ -1,18 +1,16 @@
-/* 天空、人物、小焰与草地各自独立移动。 */
+/* 草地固定，天空、人物和小焰独立移动。 */
 .hero {
   --size: min(94svh, 68vw);
-  --cx: 74%;
+  --cx: min(74%, 97% - var(--size) * 0.47);
   --head: 10%;
-  --fire: 61.5%;
+  --fire: calc(var(--cx) - 12%);
 
   touch-action: pan-y;
-  mask-image: linear-gradient(black 94%, transparent);
 }
 
 .sky,
 .girl,
-.dust,
-.meadow {
+.dust {
   position: absolute;
   pointer-events: none;
   will-change: transform;
@@ -54,24 +52,17 @@
 }
 
 .meadow {
+  position: absolute;
   bottom: -11px;
-  left: -55px;
+  left: 0;
   z-index: -2;
-  width: calc(100% + 110px);
+  width: 100%;
   height: 38%;
+  pointer-events: none;
 }
 
 .dust {
   z-index: -4;
-}
-
-.hero::after {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  content: '';
-  background: linear-gradient(transparent 79%, #02173a0d 85%, #0316339c 94%, #081944);
 }
 
 .streak {
@@ -225,17 +216,15 @@
   .hero {
     --head: calc(94svh - 58vw);
     --size: 66vw;
-    --cx: 76%;
-    --fire: 60%;
   }
 }
 
 @media (max-aspect-ratio: 1099/1000) {
   .hero {
     --size: min(49svh, 106vw);
-    --cx: 66%;
-    --head: calc(95svh - var(--size) * 0.88);
-    --fire: 31%;
+    --cx: max(55%, 97% - var(--size) * 0.47);
+    --head: calc(100% - var(--size) * 0.89);
+    --fire: calc(var(--cx) - 28%);
 
     background: #072179;
   }
@@ -268,7 +257,6 @@
 
 @media (max-height: 750px) and (max-aspect-ratio: 1099/1000) {
   .hero {
-    --head: calc(95svh - var(--size) * 0.88);
     --size: clamp(315px, 48svh, 350px);
   }
 }
@@ -276,11 +264,5 @@
 @media (prefers-reduced-motion: reduce) {
   .dust .streak {
     display: none;
-  }
-}
-
-@media (max-aspect-ratio: 1099/1000) {
-  .hero::after {
-    background: linear-gradient(transparent 83%, #01153b80 94%, #081944);
   }
 }

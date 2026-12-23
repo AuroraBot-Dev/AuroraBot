@@ -1,9 +1,7 @@
 // 天色按全页滚动进度变化，独立于当前插画和各章分界。
 const colors = [
   // 进度、环境光、地平线辉光
-  [-0.13, '081944', '1c418d'],
-  [-0.06, '597fb9', 'cc93b8'],
-  [0, 'ffe9d9', 'ffaca1'],
+  [0, 'fff4eb', 'ffdbb7'],
   [0.14, 'fff9f0', 'ffd68a'],
   [0.3, 'ebf5ff', 'a2cde7'],
   [0.39, 'c4d9f0', '749bcb'],
@@ -76,7 +74,7 @@ export function atmosphere(page, story) {
     const { top, bottom, height } = story.getBoundingClientRect();
     const focus = innerHeight * 0.5;
     const tail = Math.max(1, page.getBoundingClientRect().bottom - bottom - focus);
-    target = bottom >= focus ? Math.max(-0.13, (focus - top) / height) : 1 + 0.6 * clamp((focus - bottom) / tail);
+    target = bottom >= focus ? Math.max(0, (focus - top) / height) : 1 + 0.6 * clamp((focus - bottom) / tail);
     if (current === undefined) {
       current = target;
       render(current);

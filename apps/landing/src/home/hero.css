@@ -132,6 +132,7 @@ h1 span {
 .sound {
   gap: 14px;
   min-height: 44px;
+  filter: drop-shadow(0 1px 3px #071842cc);
 }
 
 .play,

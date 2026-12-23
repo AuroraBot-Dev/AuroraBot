@@ -65,7 +65,7 @@ onUnmounted(() => stop?.());
         @animationend="endStar(m.id)"
       ></b>
     </div>
-    <img class="girl" ref="girl" alt="" draggable="false" :src="`${base}aurore.webp?v=4`" fetchpriority="high" />
+    <img class="girl" ref="girl" alt="" draggable="false" :src="`${base}aurore.webp?v=6`" fetchpriority="high" />
     <canvas class="meadow" ref="meadow" aria-hidden="true"></canvas>
     <div class="ember" ref="spirit">
       <button :title="t.wish" :aria-label="t.wish" :aria-pressed="night" @click="shower">

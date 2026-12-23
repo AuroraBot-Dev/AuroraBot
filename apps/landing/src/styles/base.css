@@ -186,6 +186,14 @@ nav a {
   transform: translateY(-3px);
 }
 
+/* KunButton 点击时插入的波纹不能参与按钮的 flex 布局。 */
+.btn > .ripple {
+  position: absolute;
+  pointer-events: none;
+  background: #285ad31a;
+  border-radius: 50%;
+}
+
 .primary {
   color: #123978;
   background: white;
