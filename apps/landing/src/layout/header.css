@@ -1,24 +1,57 @@
 header {
+  --bar-motion: 0.26s var(--ease);
+
   position: fixed;
   top: 0;
   right: 0;
   left: 0;
   z-index: 5;
   justify-content: space-between;
-  height: clamp(80px, 10.5vh, 108px);
+  height: var(--bar-height);
   padding: 0 var(--edge);
   color: white;
   text-shadow: 0 1px 12px #12337642;
-  transition: 0.35s;
+  transition:
+    color var(--bar-motion),
+    text-shadow var(--bar-motion),
+    opacity var(--bar-motion);
+}
+
+/* 单独淡入磨砂层，滚动时保持模糊半径不变。 */
+header::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  content: '';
+  background: var(--glass);
+  border-bottom: 1px solid var(--glass-highlight);
+  box-shadow: 0 1px 0 var(--glass-edge);
+  opacity: 0;
+  transition: opacity var(--bar-motion);
 }
 
 header.solid {
-  height: var(--bar-height);
   color: var(--night);
   text-shadow: none;
-  background: #fbfdfff2;
-  box-shadow: 0 1px 0 #26376014;
-  backdrop-filter: blur(20px);
+}
+
+header.solid::before {
+  opacity: 1;
+}
+
+@media (min-width: 961px) {
+  header > * {
+    transition: translate var(--bar-motion);
+  }
+
+  header:not(.solid) > * {
+    translate: 0 calc((clamp(80px, 10.5vh, 108px) - var(--bar-height)) / 2);
+  }
+}
+
+header img {
+  transition: filter var(--bar-motion);
 }
 
 .brand {
@@ -52,7 +85,7 @@ nav a {
   font-size: 0.96rem;
   font-weight: 700;
   opacity: 0.86;
-  transition: 0.3s;
+  transition: opacity 0.2s;
 }
 
 nav a[aria-current],
@@ -70,7 +103,7 @@ nav a::after {
   background: currentcolor;
   border-radius: 3px;
   transform: translateX(-50%) scaleX(0);
-  transition: 0.3s;
+  transition: transform var(--bar-motion);
 }
 
 nav a[aria-current]::after,
@@ -128,7 +161,9 @@ nav a:hover::after {
   background: #1034781c;
   border: 1px solid #ffffff80;
   border-radius: 40px;
-  transition: 0.25s;
+  transition:
+    background-color var(--bar-motion),
+    border-color var(--bar-motion);
 }
 
 .github img {
@@ -169,11 +204,6 @@ nav a:hover::after {
 }
 
 @media (max-width: 960px) {
-  header,
-  header.solid {
-    height: var(--bar-height);
-  }
-
   .menu {
     display: flex;
     width: 30px;
@@ -266,19 +296,8 @@ nav a:hover::after {
   transform: translateX(-50%);
 }
 
-@media (min-width: 801px) and (max-width: 1060px) {
-  header.solid .github span {
-    display: none;
-  }
-
-  header.solid .github {
-    width: 36px;
-    padding: 0;
-  }
-}
-
 @media (max-width: 390px) {
-  header.solid .actions {
+  .actions {
     gap: 10px;
   }
 

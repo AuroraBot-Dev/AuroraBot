@@ -22,6 +22,9 @@
   --blue: #285ad3;
   --night: #101f40;
   --body: #43546f;
+  --glass: #f5f8ff;
+  --glass-highlight: #fff9;
+  --glass-edge: #ffffff63;
   --bar-height: 70px;
   --edge: clamp(24px, 5.4vw, 140px);
   --display: candy, 'Hiragino Maru Gothic ProN', 'PingFang SC', sans-serif;
@@ -29,6 +32,16 @@
   --ease-kun-out: ease;
 
   scroll-behavior: smooth;
+}
+
+@supports (backdrop-filter: blur(12px)) {
+  :root {
+    --glass: #f8fbffcc;
+  }
+
+  header::before {
+    backdrop-filter: blur(12px);
+  }
 }
 
 body {
