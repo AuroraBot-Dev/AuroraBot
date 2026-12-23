@@ -8,15 +8,15 @@ from importlib.resources import files
 from typing import cast
 
 from aurora_config import ConfigSchema, ConfigSpec, ConfigTemplate
-from aurora_control import ExecutionPlug, ExecutionRequest
+from aurora_control import CallFrame, ExecutionRequest
 from aurora_core import plug
-from aurora_core.components import ComponentFactory, InstanceExport
-from aurora_core.ctx import StateKey
+from aurora_core.components import ComponentFactory
 from aurora_core.json_data import decode_json, encode_json
 from aurora_core.storage import StorageService
 from aurora_tools.contract import ToolBatchRequest, ToolCall, ToolResult
-from aurora_tools.execution import ToolExecutionError, ToolInstance, ToolSpec
+from aurora_tools.execution import ToolExecutionError, ToolSpec
 
+from ._service_tool import ServiceTool
 from .plugins.actions._meta import (
     CLEAN,
     COMPONENT,
@@ -69,13 +69,9 @@ class ActionEvidence:
     @plug(PREPARE)
     def prepare(self):
         if "config" in self.states:
-            self.max_chars = self.ctx.get(self.states["config"].key, location=dict(self.states["config"].location))[
-                "max_chars"
-            ]
+            self.max_chars = self.states["config"].get(self.ctx)["max_chars"]
         if "observation_config" in self.states:
-            self.observation_chars = self.ctx.get(
-                self.states["observation_config"].key, location=dict(self.states["observation_config"].location)
-            )["tool_result_chars"]
+            self.observation_chars = self.states["observation_config"].get(self.ctx)["tool_result_chars"]
             self.max_chars = min(self.max_chars, self.observation_chars - 512)
         self.open()
 
@@ -290,51 +286,35 @@ class ActionEvidence:
         return page(low)
 
 
-class BoundTool:
-    """执行已选择的产品工具，借用装配显式提供的服务。"""
-
-    def __init__(self, ctx, input_state, output_state, service, action=None):
-        self.ctx, self.input_state, self.output_state = ctx, input_state, output_state
-        self.service, self.action = service, action
-
+class BoundTool(ServiceTool):
     @plug(EXECUTE)
-    async def execute(self, request: ExecutionRequest) -> None:
-        call = cast(dict, self.input_state.get(self.ctx, request))
-        arguments = dict(call["arguments"])
-        offset = arguments.get("offset")
-        if type(offset) is float and offset.is_integer():
-            arguments["offset"] = int(offset)
+    async def execute(self, frame: CallFrame) -> None:
+        arguments = self.read_call(frame, "offset")["arguments"]
         result = self.service.read(**arguments)
-        self.output_state.set(self.ctx, request, result)
+        frame.output = result
 
 
-async def create_reader(*, ctx, storage, instance_id, input_state, output_state, owner, resources, config):
-    tool = BoundTool(ctx, input_state, output_state, resources["evidence"], None)
-    return ToolInstance(
-        ExecutionPlug(COMPONENT, tool.execute, {"input": input_state, "output": output_state}, instance_id=instance_id)
-    )
+create_reader = BoundTool.factory(COMPONENT, "evidence")
 
 
 def plugin():
-    schema = ConfigSchema(CONTRACTS["config"])
+    config = ConfigSpec(
+        CONFIG_STATE,
+        ConfigTemplate("aurora_bot.plugins.actions", "plugin.config.tomls/actions.toml"),
+        ConfigSchema(CONTRACTS["config"]),
+    )
     return actions_plugin(
         targets={
             COMPONENT: BoundTool,
             EXECUTE: BoundTool.execute,
             READ_ACTION: ToolSpec(COMPONENT, CONTRACTS["read_action"], factory=create_reader),
-            CONFIGURATION: ConfigSpec(
-                CONFIG_STATE, ConfigTemplate("aurora_bot.plugins.actions", "plugin.config.tomls/actions.toml"), schema
-            ),
-            CONFIG_STATE: StateKey(schema.validate, persistent=False),
+            **config.targets(CONFIGURATION),
         },
         components={
-            "actions": ComponentFactory(
+            "actions": ComponentFactory.from_methods(
                 lambda ctx, storage, states, options: ActionEvidence(storage, options["owner"], ctx=ctx, states=states),
-                lambda instance: InstanceExport(
-                    plugs={PREPARE: instance.prepare, CLEAN: instance.close},
-                    resources={"evidence": instance, "observation": instance.observe},
-                ),
                 plugs=(ActionEvidence.prepare, ActionEvidence.close),
+                resources=lambda instance: {"evidence": instance, "observation": instance.observe},
             )
         },
     )

@@ -1,3 +1,11 @@
 tool_result_chars = 6000
 summary_chars = 6000
 timeout_seconds = 60.0
+[__ui__]
+title = "历史压缩"
+group = "context"
+
+[__ui__.fields]
+tool_result_chars = "工具结果字符数"
+summary_chars = "摘要字符数"
+timeout_seconds = "压缩超时（秒）"

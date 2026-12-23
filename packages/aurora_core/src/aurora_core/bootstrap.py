@@ -3,7 +3,8 @@
 from dataclasses import dataclass
 from typing import Protocol, runtime_checkable
 
-from ._meta import HOST_DEFINITIONS, REGISTRY_DIRECTORY
+from ._meta import CTX_CALL, HOST_DEFINITIONS, REGISTRY_DIRECTORY
+from .ctx import StateKey
 from .registry import DefinitionRegistry, RegistryEntry
 
 
@@ -25,7 +26,7 @@ class KindReceiver:
 
 
 def bootstrap() -> DefinitionRegistry:
-    """直接创建总表和目录，再登记 core 分类接收方。"""
+    """直接创建总表和目录，登记分类接收方和所有执行环境共用的临时调用空间。"""
     registry = DefinitionRegistry()
     registry.register(HOST_DEFINITIONS[REGISTRY_DIRECTORY].bind(KindReceiver(frozenset({"registry"}))))
     kinds = {
@@ -44,4 +45,5 @@ def bootstrap() -> DefinitionRegistry:
         for identity, definition in HOST_DEFINITIONS.items()
         if definition.kind == "registry" and identity != REGISTRY_DIRECTORY
     )
+    registry.register(HOST_DEFINITIONS[CTX_CALL].bind(StateKey(persistent=False)))
     return registry

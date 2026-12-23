@@ -144,6 +144,7 @@ def test_host_file_assembly_connects_real_ports_states_and_resource_owner(tmp_pa
 
     import tomli_w
     from aurora_control import _meta as control_ids
+    from aurora_core._meta import CTX_CALL
     from aurora_core.components import ComponentDeclaration, ComponentExport, ComponentFactory, InstanceExport
     from aurora_core.discovery import Plugin
     from aurora_core.lifecycle import CLEAN
@@ -182,16 +183,18 @@ def test_host_file_assembly_connects_real_ports_states_and_resource_owner(tmp_pa
             )
         },
     )
-    states = {
-        "input": {"key": str(key), "scope": "instance", "location": {"instance_id": "conversation", "part": "input"}},
-        "output": {"key": str(key), "scope": "run", "location": {"part": "output"}},
+    addresses = {
+        "prompt": {"key": str(key), "scope": "instance", "location": {"instance_id": "conversation", "part": "input"}},
+        "reply": {"key": str(key), "scope": "run", "location": {"part": "output"}},
     }
+    states = {"input": "prompt", "output": "reply"}
     path = tmp_path / "assembly.toml"
     path.write_text(
         tomli_w.dumps(
             {
                 "schema_version": 2,
                 "plugins": ["aurora_control", "aurora_agent.model", "test.resource"],
+                "state_addresses": addresses,
                 "instances": {
                     "sequence": {
                         "plugin": "aurora_control",
@@ -226,6 +229,7 @@ def test_host_file_assembly_connects_real_ports_states_and_resource_owner(tmp_pa
                         "resources": {"chat": {"instance": "client", "export": "chat"}},
                         "depends_on": ["client"],
                     },
+                    "shutdown": {"plugin": "aurora_control", "component": "serial"},
                     "client": {"plugin": "test.resource", "component": "client"},
                 },
                 "connections": [
@@ -247,7 +251,11 @@ def test_host_file_assembly_connects_real_ports_states_and_resource_owner(tmp_pa
                     },
                     {
                         "plug": {"instance": "client", "id": str(close)},
-                        "slot": {"instance": "client", "id": str(CLEAN)},
+                        "slot": {"instance": "shutdown", "id": str(SERIAL_CHILDREN)},
+                    },
+                    {
+                        "plug": {"instance": "shutdown", "id": str(SERIAL_EXECUTE)},
+                        "slot": {"instance": "shutdown", "id": str(CLEAN)},
                     },
                 ],
             }
@@ -256,14 +264,25 @@ def test_host_file_assembly_connects_real_ports_states_and_resource_owner(tmp_pa
     )
 
     async def run():
-        host = Host.create(read_assembly(path), [resource], tmp_path / "data", workspace_root=tmp_path)
+        plan = read_assembly(path)
+        assert (
+            plan.instances["sequence"]["states"]
+            == plan.instances["inference"]["states"]
+            == {
+                "input": addresses["prompt"],
+                "output": addresses["reply"],
+            }
+        )
+        host = Host.create(plan, [resource], tmp_path / "data", workspace_root=tmp_path)
         try:
             sequence, call = (host.graph.instances[name] for name in ("sequence", "inference"))
             slot = cast(ExecutionSlot, sequence.exports.slots[SERIAL_CHILDREN])
             plug = cast(ExecutionPlug, call.exports.plugs[EXECUTE])
             assert slot is sequence.instance.slot
             assert host.graph.instances["client"].exports.resources["chat"] is client
-            assert len(host.graph.connections) == 5
+            assert len(host.graph.connections) == 6
+            calls = []
+            host.ctx.subscribe(calls.append, key=CTX_CALL)
             await host.start()
             first, second = ExecutionRequest("first"), ExecutionRequest("second")
             plug.states["input"].set(host.ctx, first, {"messages": [{"role": "user", "content": "测试"}]})
@@ -277,6 +296,14 @@ def test_host_file_assembly_connects_real_ports_states_and_resource_owner(tmp_pa
         finally:
             await host.stop()
         assert client.closed
+        roots = [c for c in calls if c.action == "delete" and c.previous["slot"] == str(CLEAN)]
+        assert len(roots) == 1
+        assert any(
+            c.action == "delete"
+            and c.previous["plug"] == str(close)
+            and c.previous["parent_execution_id"] == dict(roots[0].address.location)["execution_id"]
+            for c in calls
+        )
 
     asyncio.run(run())
 

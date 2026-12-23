@@ -149,6 +149,21 @@ export function decodeMessage(text: unknown): WatchMessage {
   throw new ProtocolError();
 }
 
+function configurationUI(value: unknown): boolean {
+  const text = (item: unknown) => item === undefined || typeof item === 'string';
+  return (
+    record(value) &&
+    text(value.title) &&
+    text(value.description) &&
+    text(value.group) &&
+    typeof value.named_tables === 'boolean' &&
+    record(value.fields) &&
+    Object.values(value.fields).every(
+      (field) => record(field) && text(field.title) && text(field.description) && text(field.widget),
+    )
+  );
+}
+
 function configurationResult(action: string, result: unknown, request: object): boolean {
   if (action === 'configurationList')
     return (
@@ -158,7 +173,8 @@ function configurationResult(action: string, result: unknown, request: object): 
           record(item) &&
           typeof item.id === 'string' &&
           typeof item.state === 'string' &&
-          typeof item.path === 'string',
+          typeof item.path === 'string' &&
+          (item.ui === undefined || configurationUI(item.ui)),
       )
     );
   if (!record(result) || result.id !== (request as { id: string }).id) return false;

@@ -1,1 +1,8 @@
 # 未设置上限时持续执行至完成或取消。
+[__ui__]
+title = "运行限制"
+group = "context"
+description = "未设置迭代上限时持续执行至完成或取消。"
+
+[__ui__.fields]
+max_iterations = "最大迭代次数"

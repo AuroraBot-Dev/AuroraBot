@@ -13,7 +13,7 @@ import uvicorn
 from aurora_control import ExecutionRequest, StateBinding
 from aurora_core import Id
 from aurora_core.bootstrap import bootstrap
-from aurora_core.ctx import Context, StateKey
+from aurora_core.ctx import StateKey, install_context
 from aurora_core.discovery import load_plugins, register_plugins
 from aurora_core.hooks import HookConnections
 from aurora_core.lifecycle import Lifecycle, install_lifecycle_slots
@@ -145,22 +145,23 @@ async def run(
         install_lifecycle_slots(registry)
         enabled = ["aurora_config", "aurora_mcp", "aurora_tools", "aurora_mcp.tools"]
         if with_bot:
-            enabled += [
-                "aurora_model",
-                "aurora_model.configuration",
-                "aurora_model.litellm",
-                "aurora_agent.model",
-                "aurora_agent.react",
-                "aurora_agent.react_defaults",
-                "aurora_bot.runtime",
-                "aurora_bot.conversation",
-                "aurora_bot.commands",
-                "aurora_agent.configuration",
-                "aurora_tools.configuration",
-            ]
+            import tomllib
+            from importlib.resources import files
+
+            presets = files("aurora_bot").joinpath("presets")
+            plan_data = tomllib.loads(presets.joinpath("simple.toml").read_text(encoding="utf-8"))
+            default = tomllib.loads(presets.joinpath("default.toml").read_text(encoding="utf-8"))
+            enabled = [*plan_data["plugins"], "aurora_mcp", "aurora_mcp.tools"]
+            plan_data["plugins"] = enabled
+            # 只接入工具目录和客户端，不加载 API、世界来源与调度。
+            for instance in ("chat", "collection", "mcp_clients", "mcp_catalog"):
+                plan_data["instances"][instance] = default["instances"][instance]
+            plan_data["connections"].extend(
+                edge for edge in default["connections"] if edge["plug"]["instance"] in ("mcp_clients", "mcp_catalog")
+            )
         register_plugins(registry, load_plugins(enabled=enabled))
         registry.register(RegistryEntry(STATE, "state_key", StateKey(persistent=False), "test"))
-        ctx, hooks, storage = Context(registry), HookConnections(registry), StorageService(root)
+        ctx, hooks, storage = install_context(registry), HookConnections(registry), StorageService(root)
 
         def config_file(relative, value):
             path = storage.configuration_directory() / relative
@@ -208,8 +209,6 @@ async def run(
         ]
         assembly = None
         if with_bot:
-            import tomllib
-            from importlib.resources import files
             from types import SimpleNamespace
 
             from aurora_host import AssemblyPlan
@@ -236,11 +235,10 @@ async def run(
             config_file("org.aurora.model/profiles.toml", {"test": {"adapter": str(adapter), "model": "fake"}})
             config_file("org.aurora.model/bindings.toml", {"reasoning": "test"})
             config_file("org.aurora.agent/model_call.toml", {"streaming": False})
-            declaration = tomllib.loads(files("aurora_bot").joinpath("presets/mcp.toml").read_text())
-            declaration["instances"]["chat"]["options"]["profile"] = "test"
-            plan = AssemblyPlan.parse(declaration)
+            plan_data["instances"]["chat"]["options"]["profile"] = "test"
+            plan = AssemblyPlan.parse(plan_data)
             graph = plan.assemble(
-                load_plugins(enabled=declaration["plugins"]),
+                load_plugins(enabled=enabled),
                 {
                     "registry": registry,
                     "ctx": ctx,
@@ -299,8 +297,6 @@ async def run(
                     ctx=ctx,
                     storage=storage,
                     instance_id="echo",
-                    input_state=state("input"),
-                    output_state=state("output"),
                     owner="test",
                     resources={"clients": clients},
                     config={},
@@ -319,7 +315,7 @@ async def run(
                             ],
                         },
                     )
-                    await host.run(executor.execute, request)
+                    await host.run(executor.plug, request)
                     results = cast(dict, executor.output_state.get(ctx, request))["results"]
                     assert results[0]["status"] == "completed"
                     assert results[0]["value"]["structuredContent"] == {"text": "你好"}

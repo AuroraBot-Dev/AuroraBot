@@ -25,7 +25,7 @@
         "clients": {
           "entry_point": "aurora_mcp",
           "title": "MCP 客户端",
-          "summary": "MCP 客户端的公开定义与真实实例导出",
+          "summary": "按服务配置持有连接，供工具和世界来源共享。",
           "requires": ["aurora_config"],
           "factory": "aurora_mcp:plugin"
         }
@@ -69,7 +69,7 @@
           "plugin": "clients",
           "id": "org.aurora.mcp:handlers/prepare",
           "kind": "hook_handler",
-          "summary": "准备阶段端口",
+          "summary": "依次启动连接任务并等待各服务就绪",
           "register_to": {
             "id": "org.aurora.core:registries/hook_handlers"
           }
@@ -98,8 +98,13 @@
           "plugin": "clients",
           "inject": ["ctx", "instance_id", "workspace_root", "resolve_credential"],
           "plugs": ["CONFIGURE", "PREPARE", "STOP", "CLEAN"],
+          "resources": ["clients"],
           "slots": [],
-          "resources": ["clients"]
+          "role_descriptions": {
+            "resources": {
+              "clients": "按服务名借用连接，停止时等待借用者，清理时关闭连接"
+            }
+          }
         }
       },
       "contracts": {
@@ -323,7 +328,7 @@
         "tools": {
           "entry_point": "aurora_mcp.tools",
           "title": "MCP 工具目录",
-          "summary": "MCP 工具目录的公开定义与真实实例导出",
+          "summary": "从已连接的服务发现工具，登记可由工具集合选择的成员。",
           "requires": ["aurora_mcp", "aurora_tools"],
           "factory": "aurora_mcp.tools:plugin"
         }
@@ -339,7 +344,7 @@
           "plugin": "tools",
           "id": "org.aurora.mcp:components/tool/execute",
           "kind": "hook_handler",
-          "summary": "执行实例的一次调用",
+          "summary": "通过借用的连接执行成员对应的远程工具",
           "register_to": {
             "id": "org.aurora.core:registries/hook_handlers"
           },
@@ -353,7 +358,7 @@
           "plugin": "tools",
           "id": "org.aurora.mcp:handlers/tools/prepare",
           "kind": "hook_handler",
-          "summary": "准备阶段端口",
+          "summary": "按服务选择规则读取工具目录并登记动态工具",
           "register_to": {
             "id": "org.aurora.core:registries/hook_handlers"
           }
@@ -364,9 +369,17 @@
           "plugin": "tools",
           "inject": ["ctx", "registry", "instance_id"],
           "plugs": ["PREPARE"],
-          "slots": [],
+          "resources": ["catalog"],
           "inputs": ["clients"],
-          "resources": ["catalog"]
+          "slots": [],
+          "role_descriptions": {
+            "resources": {
+              "catalog": "提供已发现的工具 ID，供集合筛选"
+            },
+            "inputs": {
+              "clients": "借用已就绪的服务连接读取工具目录"
+            }
+          }
         }
       },
       "dynamic": {
@@ -387,7 +400,7 @@
         "world": {
           "entry_point": "aurora_mcp.world",
           "title": "MCP 世界来源",
-          "summary": "MCP 世界来源的公开定义与真实实例导出",
+          "summary": "将 MCP 资源更新作为世界来源，复用宿主已装配的连接。",
           "requires": ["aurora_mcp", "aurora_world.sources"],
           "factory": "aurora_mcp.world:plugin"
         }
@@ -414,10 +427,18 @@
         "source_resources": {
           "plugin": "world",
           "inject": ["ctx"],
+          "resources": ["resources"],
+          "inputs": ["clients"],
           "plugs": [],
           "slots": [],
-          "inputs": ["clients"],
-          "resources": ["resources"]
+          "role_descriptions": {
+            "resources": {
+              "resources": "把 ctx 和共享客户端作为资源字典交给来源工厂"
+            },
+            "inputs": {
+              "clients": "借用服务连接以订阅资源变化"
+            }
+          }
         }
       },
       "contracts": {

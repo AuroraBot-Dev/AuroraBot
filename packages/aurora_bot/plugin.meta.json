@@ -18,8 +18,8 @@
       "world": ["aurora-world[config]>=0.1.0"],
       "litellm": ["aurora-model[litellm]>=0.1.0"],
       "memory": ["aurora-memory>=0.1.0"],
-      "mcp": ["aurora-mcp[tools]>=0.1.0", "tomli-w>=1.2,<2"],
-      "mcp-world": ["aurora-mcp[tools,world]>=0.1.0", "tomli-w>=1.2,<2"]
+      "mcp": ["aurora-mcp[tools]>=0.1.0"],
+      "mcp-world": ["aurora-mcp[tools,world]>=0.1.0"]
     },
     "entry-points": {
       "aurora.plugins": {
@@ -41,7 +41,7 @@
         "runtime": {
           "entry_point": "aurora_bot.runtime",
           "title": "运行所有者",
-          "summary": "导出本能力的定义、端口和资源，由宿主显式装配",
+          "summary": "为每个 Agent 管理一个调度所有者，并按 owner 绑定运行操作。",
           "requires": ["aurora_agent.react"],
           "factory": "aurora_bot.runtime:plugin"
         }
@@ -158,27 +158,42 @@
       },
       "components": {
         "operations": {
+          "plugin": "runtime",
           "inject": ["registry"],
+          "resources": ["operations"],
           "plugs": [],
           "slots": [],
-          "states": [],
-          "optional_states": [],
-          "inputs": [],
-          "optional_inputs": [],
-          "resources": ["operations"],
-          "plugin": "runtime"
+          "role_descriptions": {
+            "resources": {
+              "operations": "按 owner 路由提交、激活与取消请求"
+            }
+          }
         },
         "runtime": {
+          "plugin": "runtime",
           "inject": ["ctx", "instance_id", "states", "options"],
           "plugs": ["PREPARE", "START", "STOP", "CLEAN"],
-          "slots": [],
-          "states": ["context", "model_output", "tool_output", "work"],
-          "optional_states": [],
-          "inputs": ["agent", "operations"],
-          "optional_inputs": [],
-          "resources": ["runtime", "owner"],
           "options": "owner",
-          "plugin": "runtime"
+          "resources": ["runtime", "owner"],
+          "inputs": ["agent", "operations"],
+          "states": ["context", "model_output", "tool_output", "work"],
+          "slots": [],
+          "role_descriptions": {
+            "states": {
+              "context": "确定尚待接纳的工具轮次",
+              "model_output": "保留最近一次运行的模型输出",
+              "tool_output": "保留待接纳轮次的工具结果",
+              "work": "限定可裁剪的工作状态范围"
+            },
+            "resources": {
+              "runtime": "接收引导、激活和取消请求，停止时等待自有任务结束",
+              "owner": "负责激活、恢复标记和工作状态裁剪的实例"
+            },
+            "inputs": {
+              "agent": "执行激活并读取引导及运行状态",
+              "operations": "启动时登记调度器，清理时解除登记"
+            }
+          }
         }
       },
       "contracts": {
@@ -205,7 +220,7 @@
         "conversation": {
           "entry_point": "aurora_bot.conversation",
           "title": "直接交流",
-          "summary": "导出本能力的定义、端口和资源，由宿主显式装配",
+          "summary": "将会话请求交给绑定的运行操作，并提供可显式启用的 HTTP 端点。",
           "requires": ["aurora_bot.runtime"],
           "factory": "aurora_bot.conversation:plugin"
         }
@@ -223,15 +238,20 @@
       },
       "components": {
         "endpoint": {
+          "plugin": "conversation",
           "inject": ["registry"],
+          "resources": ["endpoint"],
+          "inputs": ["operations"],
           "plugs": [],
           "slots": [],
-          "states": [],
-          "optional_states": [],
-          "inputs": ["operations"],
-          "optional_inputs": [],
-          "resources": ["endpoint"],
-          "plugin": "conversation"
+          "role_descriptions": {
+            "resources": {
+              "endpoint": "接收直接交流请求的端点实例"
+            },
+            "inputs": {
+              "operations": "把请求路由到指定的调度所有者"
+            }
+          }
         }
       }
     },
@@ -241,7 +261,7 @@
         "commands": {
           "entry_point": "aurora_bot.commands",
           "title": "运行命令",
-          "summary": "导出本能力的定义、端口和资源，由宿主显式装配",
+          "summary": "提供提交引导、激活和取消运行的命令入口。",
           "requires": ["aurora_bot.runtime"],
           "factory": "aurora_bot.cli:plugin"
         }
@@ -251,7 +271,7 @@
           "plugin": "commands",
           "id": "org.aurora.bot:commands/run/submit",
           "kind": "command",
-          "summary": "运行命令",
+          "summary": "向指定实例提交引导并跟踪运行结果",
           "register_to": {
             "id": "org.aurora.cli:registries/commands"
           }
@@ -260,7 +280,7 @@
           "plugin": "commands",
           "id": "org.aurora.bot:commands/run/activate",
           "kind": "command",
-          "summary": "运行命令",
+          "summary": "激活指定实例并跟踪运行结果",
           "register_to": {
             "id": "org.aurora.cli:registries/commands"
           }
@@ -269,7 +289,7 @@
           "plugin": "commands",
           "id": "org.aurora.bot:commands/run/cancel",
           "kind": "command",
-          "summary": "运行命令",
+          "summary": "请求取消指定运行并等待收尾",
           "register_to": {
             "id": "org.aurora.cli:registries/commands"
           }
@@ -283,7 +303,7 @@
         "notes": {
           "entry_point": "aurora_bot.notes",
           "title": "工作笔记",
-          "summary": "导出本能力的定义、端口和资源，由宿主显式装配",
+          "summary": "按实例保存工作笔记，供笔记工具和上下文视图读取。",
           "requires": ["aurora_tools"],
           "factory": "aurora_bot.work_notes:plugin"
         }
@@ -293,19 +313,19 @@
           "plugin": "notes",
           "id": "org.aurora.bot:state/notes",
           "kind": "state_key",
-          "summary": "本能力持有的状态"
+          "summary": "实例的工作笔记"
         },
         "COMPONENT": {
           "plugin": "notes",
           "id": "org.aurora.bot:components/notes",
           "kind": "component",
-          "summary": "工具执行组件"
+          "summary": "工作笔记工具"
         },
         "EXECUTE": {
           "plugin": "notes",
           "id": "org.aurora.bot:components/notes/execute",
           "kind": "hook_handler",
-          "summary": "公开方法插头",
+          "summary": "按成员选择的动作读写或列出笔记",
           "register_to": {
             "id": "org.aurora.core:registries/hook_handlers"
           },
@@ -319,7 +339,7 @@
           "plugin": "notes",
           "id": "org.aurora.bot:tools/notes/write",
           "kind": "tool",
-          "summary": "显式选择的工具",
+          "summary": "写入工作笔记",
           "contract": "write",
           "register_to": {
             "id": "org.aurora.tools:registries/tools"
@@ -329,7 +349,7 @@
           "plugin": "notes",
           "id": "org.aurora.bot:tools/notes/read",
           "kind": "tool",
-          "summary": "显式选择的工具",
+          "summary": "读取指定笔记",
           "contract": "read",
           "register_to": {
             "id": "org.aurora.tools:registries/tools"
@@ -339,7 +359,7 @@
           "plugin": "notes",
           "id": "org.aurora.bot:tools/notes/list",
           "kind": "tool",
-          "summary": "显式选择的工具",
+          "summary": "列出工作笔记",
           "contract": "list",
           "register_to": {
             "id": "org.aurora.tools:registries/tools"
@@ -348,16 +368,17 @@
       },
       "components": {
         "notes": {
+          "plugin": "notes",
           "inject": ["ctx", "options"],
+          "options": "owner",
+          "resources": ["notes"],
           "plugs": [],
           "slots": [],
-          "states": [],
-          "optional_states": [],
-          "inputs": [],
-          "optional_inputs": [],
-          "resources": ["notes"],
-          "options": "owner",
-          "plugin": "notes"
+          "role_descriptions": {
+            "resources": {
+              "notes": "提供当前实例的笔记读写与列表操作"
+            }
+          }
         }
       },
       "contracts": {
@@ -513,7 +534,7 @@
         "actions": {
           "entry_point": "aurora_bot.actions",
           "title": "行动证据",
-          "summary": "导出本能力的定义、端口和资源，由宿主显式装配",
+          "summary": "记录工具执行证据并为模型提供受长度限制的观察。",
           "requires": ["aurora_tools", "aurora_config"],
           "factory": "aurora_bot.action_evidence:plugin"
         }
@@ -523,13 +544,13 @@
           "plugin": "actions",
           "id": "org.aurora.bot:components/actions/read",
           "kind": "component",
-          "summary": "工具执行组件"
+          "summary": "动作证据查询工具"
         },
         "EXECUTE": {
           "plugin": "actions",
           "id": "org.aurora.bot:components/actions/read/execute",
           "kind": "hook_handler",
-          "summary": "公开方法插头",
+          "summary": "按照工具参数读取已记录的动作证据",
           "register_to": {
             "id": "org.aurora.core:registries/hook_handlers"
           },
@@ -543,7 +564,7 @@
           "plugin": "actions",
           "id": "org.aurora.bot:tools/actions/read",
           "kind": "tool",
-          "summary": "显式选择的工具",
+          "summary": "查询动作调用及其结果",
           "contract": "read_action",
           "register_to": {
             "id": "org.aurora.tools:registries/tools"
@@ -553,7 +574,7 @@
           "plugin": "actions",
           "id": "org.aurora.bot:handlers/actions/prepare",
           "kind": "hook_handler",
-          "summary": "公开方法插头",
+          "summary": "读取记录与观察预算，打开动作数据库",
           "register_to": {
             "id": "org.aurora.core:registries/hook_handlers"
           }
@@ -562,7 +583,7 @@
           "plugin": "actions",
           "id": "org.aurora.bot:handlers/actions/clean",
           "kind": "hook_handler",
-          "summary": "公开方法插头",
+          "summary": "关闭本实例持有的数据库连接",
           "register_to": {
             "id": "org.aurora.core:registries/hook_handlers"
           }
@@ -571,7 +592,7 @@
           "plugin": "actions",
           "id": "org.aurora.bot:configs/actions",
           "kind": "config",
-          "summary": "业务参数配置",
+          "summary": "动作记录大小限制",
           "contract": "config",
           "register_to": {
             "id": "org.aurora.config:registries/configs"
@@ -581,7 +602,7 @@
           "plugin": "actions",
           "id": "org.aurora.bot:state/actions/config",
           "kind": "state_key",
-          "summary": "本能力持有的状态",
+          "summary": "加载后的动作记录参数",
           "register_to": {
             "id": "org.aurora.core:registries/state_keys"
           }
@@ -589,16 +610,23 @@
       },
       "components": {
         "actions": {
+          "plugin": "actions",
           "inject": ["ctx", "storage", "states", "options"],
           "plugs": ["PREPARE", "CLEAN"],
-          "slots": [],
-          "states": [],
-          "optional_states": ["config", "observation_config"],
-          "inputs": [],
-          "optional_inputs": [],
-          "resources": ["evidence", "observation"],
           "options": "owner",
-          "plugin": "actions"
+          "resources": ["evidence", "observation"],
+          "optional_states": ["config", "observation_config"],
+          "slots": [],
+          "role_descriptions": {
+            "optional_states": {
+              "config": "读取动作记录的字符预算",
+              "observation_config": "根据工具观察上限调整记录预算"
+            },
+            "resources": {
+              "evidence": "记录工具批次、调用和结果，并支持后续查询",
+              "observation": "将结果整理成有限长度的工具观察"
+            }
+          }
         }
       },
       "contracts": {
@@ -669,7 +697,7 @@
         "self_control": {
           "entry_point": "aurora_bot.self_control",
           "title": "自身控制",
-          "summary": "导出本能力的定义、端口和资源，由宿主显式装配",
+          "summary": "管理自主行为开关、结束请求与计划唤醒。",
           "requires": ["aurora_bot.runtime", "aurora_tools"],
           "factory": "aurora_bot.self_control:plugin"
         }
@@ -679,19 +707,19 @@
           "plugin": "self_control",
           "id": "org.aurora.bot:state/self_control",
           "kind": "state_key",
-          "summary": "本能力持有的状态"
+          "summary": "记录自主行为状态和计划唤醒条目"
         },
         "COMPONENT": {
           "plugin": "self_control",
           "id": "org.aurora.bot:components/self_control",
           "kind": "component",
-          "summary": "工具执行组件"
+          "summary": "自主控制工具"
         },
         "EXECUTE": {
           "plugin": "self_control",
           "id": "org.aurora.bot:components/self_control/execute",
           "kind": "hook_handler",
-          "summary": "公开方法插头",
+          "summary": "执行所选控制动作并返回结果",
           "register_to": {
             "id": "org.aurora.core:registries/hook_handlers"
           },
@@ -705,7 +733,7 @@
           "plugin": "self_control",
           "id": "org.aurora.bot:tools/self_control/status",
           "kind": "tool",
-          "summary": "显式选择的工具",
+          "summary": "查询当前自主行为状态",
           "contract": "status",
           "register_to": {
             "id": "org.aurora.tools:registries/tools"
@@ -715,7 +743,7 @@
           "plugin": "self_control",
           "id": "org.aurora.bot:tools/self_control/autonomy",
           "kind": "tool",
-          "summary": "显式选择的工具",
+          "summary": "调整自主行为开关",
           "contract": "autonomy",
           "register_to": {
             "id": "org.aurora.tools:registries/tools"
@@ -725,7 +753,7 @@
           "plugin": "self_control",
           "id": "org.aurora.bot:tools/self_control/finish",
           "kind": "tool",
-          "summary": "显式选择的工具",
+          "summary": "请求在轮次边界结束当前激活",
           "contract": "finish",
           "register_to": {
             "id": "org.aurora.tools:registries/tools"
@@ -735,7 +763,7 @@
           "plugin": "self_control",
           "id": "org.aurora.bot:tools/self_control/schedule",
           "kind": "tool",
-          "summary": "显式选择的工具",
+          "summary": "创建计划唤醒",
           "contract": "schedule",
           "register_to": {
             "id": "org.aurora.tools:registries/tools"
@@ -745,7 +773,7 @@
           "plugin": "self_control",
           "id": "org.aurora.bot:tools/self_control/list",
           "kind": "tool",
-          "summary": "显式选择的工具",
+          "summary": "列出唤醒计划",
           "contract": "list",
           "register_to": {
             "id": "org.aurora.tools:registries/tools"
@@ -755,7 +783,7 @@
           "plugin": "self_control",
           "id": "org.aurora.bot:tools/self_control/cancel",
           "kind": "tool",
-          "summary": "显式选择的工具",
+          "summary": "取消指定唤醒计划",
           "contract": "cancel",
           "register_to": {
             "id": "org.aurora.tools:registries/tools"
@@ -765,7 +793,7 @@
           "plugin": "self_control",
           "id": "org.aurora.bot:handlers/self_control/prepare",
           "kind": "hook_handler",
-          "summary": "公开方法插头",
+          "summary": "将恢复的待确认唤醒标记为不确定",
           "register_to": {
             "id": "org.aurora.core:registries/hook_handlers"
           }
@@ -774,7 +802,7 @@
           "plugin": "self_control",
           "id": "org.aurora.bot:handlers/self_control/start",
           "kind": "hook_handler",
-          "summary": "公开方法插头",
+          "summary": "启动计划等待任务并开始接收工作",
           "register_to": {
             "id": "org.aurora.core:registries/hook_handlers"
           }
@@ -783,7 +811,7 @@
           "plugin": "self_control",
           "id": "org.aurora.bot:handlers/self_control/clean",
           "kind": "hook_handler",
-          "summary": "公开方法插头",
+          "summary": "停止接收并等待计划任务结束",
           "register_to": {
             "id": "org.aurora.core:registries/hook_handlers"
           }
@@ -791,16 +819,22 @@
       },
       "components": {
         "control": {
+          "plugin": "self_control",
           "inject": ["ctx", "options"],
           "plugs": ["PREPARE", "START", "CLEAN"],
-          "slots": [],
-          "states": [],
-          "optional_states": [],
-          "inputs": ["runtime", "agent"],
-          "optional_inputs": [],
-          "resources": ["control"],
           "options": "owner",
-          "plugin": "self_control"
+          "resources": ["control"],
+          "inputs": ["runtime", "agent"],
+          "slots": [],
+          "role_descriptions": {
+            "resources": {
+              "control": "提供自主行为状态、控制操作和计划管理"
+            },
+            "inputs": {
+              "runtime": "在计划到期时提交引导",
+              "agent": "向当前激活发送结束请求"
+            }
+          }
         }
       },
       "contracts": {
@@ -973,7 +1007,7 @@
         "world_view": {
           "entry_point": "aurora_bot.world_view",
           "title": "世界视图",
-          "summary": "导出本能力的定义、端口和资源，由宿主显式装配",
+          "summary": "按预算汇集环境、事件、笔记和动作证据，提供归档读取工具。",
           "requires": ["aurora_world.records", "aurora_tools", "aurora_config"],
           "factory": "aurora_bot.context_view:plugin"
         }
@@ -983,13 +1017,13 @@
           "plugin": "world_view",
           "id": "org.aurora.bot:components/world/read_event",
           "kind": "component",
-          "summary": "工具执行组件"
+          "summary": "事件归档读取工具"
         },
         "EXECUTE": {
           "plugin": "world_view",
           "id": "org.aurora.bot:components/world/read_event/execute",
           "kind": "hook_handler",
-          "summary": "公开方法插头",
+          "summary": "按记录标识与偏移量读取一页事件正文",
           "register_to": {
             "id": "org.aurora.core:registries/hook_handlers"
           },
@@ -1003,7 +1037,7 @@
           "plugin": "world_view",
           "id": "org.aurora.bot:tools/world/read_event",
           "kind": "tool",
-          "summary": "显式选择的工具",
+          "summary": "分页读取归档的世界事件",
           "contract": "read_event",
           "register_to": {
             "id": "org.aurora.tools:registries/tools"
@@ -1013,7 +1047,7 @@
           "plugin": "world_view",
           "id": "org.aurora.bot:handlers/world_view/prepare",
           "kind": "hook_handler",
-          "summary": "公开方法插头",
+          "summary": "从绑定的配置状态读取视图选项",
           "register_to": {
             "id": "org.aurora.core:registries/hook_handlers"
           }
@@ -1022,7 +1056,7 @@
           "plugin": "world_view",
           "id": "org.aurora.bot:configs/world_view",
           "kind": "config",
-          "summary": "业务参数配置",
+          "summary": "视图内容选择和字符预算",
           "contract": "config",
           "register_to": {
             "id": "org.aurora.config:registries/configs"
@@ -1032,7 +1066,7 @@
           "plugin": "world_view",
           "id": "org.aurora.bot:state/world_view/config",
           "kind": "state_key",
-          "summary": "本能力持有的状态",
+          "summary": "加载后的视图参数",
           "register_to": {
             "id": "org.aurora.core:registries/state_keys"
           }
@@ -1040,27 +1074,48 @@
       },
       "components": {
         "view": {
+          "plugin": "world_view",
           "inject": ["ctx", "states", "options"],
           "plugs": ["PREPARE"],
-          "slots": [],
-          "states": [],
-          "optional_states": ["config"],
-          "inputs": [],
-          "optional_inputs": ["records", "notes", "actions", "archive"],
+          "options": "options",
           "resources": ["view"],
-          "plugin": "world_view",
-          "options": "options"
+          "optional_inputs": ["records", "notes", "actions", "archive"],
+          "optional_states": ["config"],
+          "slots": [],
+          "role_descriptions": {
+            "optional_states": {
+              "config": "选择视图内容并限制字符数"
+            },
+            "resources": {
+              "view": "根据当前执行请求生成上下文文本"
+            },
+            "optional_inputs": {
+              "records": "读取近期事件和环境观察",
+              "notes": "读取工作笔记",
+              "actions": "读取动作证据",
+              "archive": "标明归档正文可供工具查询"
+            }
+          }
         },
         "archive": {
+          "plugin": "world_view",
           "inject": ["ctx", "states"],
+          "resources": ["archive"],
+          "inputs": ["records"],
+          "optional_states": ["config"],
           "plugs": [],
           "slots": [],
-          "states": [],
-          "optional_states": ["config"],
-          "inputs": ["records"],
-          "optional_inputs": [],
-          "resources": ["archive"],
-          "plugin": "world_view"
+          "role_descriptions": {
+            "optional_states": {
+              "config": "读取归档正文的字符预算"
+            },
+            "resources": {
+              "archive": "提供带字符预算的事件分页读取"
+            },
+            "inputs": {
+              "records": "借用世界归档读取记录，不接管数据库"
+            }
+          }
         }
       },
       "contracts": {
@@ -1137,7 +1192,8 @@
         },
         "options": {
           "format": "json-schema",
-          "export": "aurora_bot.plugins.world_view.parameters:options",
+          "export": "aurora_bot.plugins.world_view.parameters:schema",
+          "omit_defaults": true,
           "content": {
             "type": "object",
             "additionalProperties": false,
@@ -1175,7 +1231,7 @@
         "cadence": {
           "entry_point": "aurora_bot.cadence",
           "title": "主动节律",
-          "summary": "导出本能力的定义、端口和资源，由宿主显式装配",
+          "summary": "消费世界记录，按配置直接转发或调用决策模型选择引导。",
           "requires": ["aurora_bot.runtime", "aurora_world.records", "aurora_config"],
           "factory": "aurora_bot.cadence:plugin"
         }
@@ -1185,7 +1241,7 @@
           "plugin": "cadence",
           "id": "org.aurora.bot:configs/cadence",
           "kind": "config",
-          "summary": "业务参数配置",
+          "summary": "主动引导的决策模式和节律参数",
           "contract": "config",
           "register_to": {
             "id": "org.aurora.config:registries/configs"
@@ -1195,13 +1251,13 @@
           "plugin": "cadence",
           "id": "org.aurora.bot:state/cadence",
           "kind": "state_key",
-          "summary": "本能力持有的状态"
+          "summary": "记录消费位置、待确认交接、回执和暂停原因"
         },
         "PREPARE": {
           "plugin": "cadence",
           "id": "org.aurora.bot:handlers/cadence/prepare",
           "kind": "hook_handler",
-          "summary": "公开方法插头",
+          "summary": "读取节律配置并恢复消费位置，交接未确认时暂停",
           "register_to": {
             "id": "org.aurora.core:registries/hook_handlers"
           }
@@ -1210,7 +1266,7 @@
           "plugin": "cadence",
           "id": "org.aurora.bot:handlers/cadence/start",
           "kind": "hook_handler",
-          "summary": "公开方法插头",
+          "summary": "未暂停时订阅变化并启动转发或决策任务",
           "register_to": {
             "id": "org.aurora.core:registries/hook_handlers"
           }
@@ -1219,7 +1275,7 @@
           "plugin": "cadence",
           "id": "org.aurora.bot:handlers/cadence/stop",
           "kind": "hook_handler",
-          "summary": "公开方法插头",
+          "summary": "取消订阅并等待自有任务结束",
           "register_to": {
             "id": "org.aurora.core:registries/hook_handlers"
           }
@@ -1228,7 +1284,7 @@
           "plugin": "cadence",
           "id": "org.aurora.bot:handlers/cadence/clean",
           "kind": "hook_handler",
-          "summary": "公开方法插头",
+          "summary": "确保转发或决策任务已停止",
           "register_to": {
             "id": "org.aurora.core:registries/hook_handlers"
           }
@@ -1237,7 +1293,7 @@
           "plugin": "cadence",
           "id": "org.aurora.bot:state/cadence_config",
           "kind": "state_key",
-          "summary": "本能力持有的状态",
+          "summary": "加载后的主动引导参数",
           "register_to": {
             "id": "org.aurora.core:registries/state_keys"
           }
@@ -1245,16 +1301,28 @@
       },
       "components": {
         "cadence": {
+          "plugin": "cadence",
           "inject": ["ctx", "instance_id", "options"],
           "plugs": ["PREPARE", "START", "STOP", "CLEAN"],
-          "slots": [],
-          "states": [],
-          "optional_states": [],
+          "options": "owner",
+          "resources": ["cadence"],
           "inputs": ["runtime", "records"],
           "optional_inputs": ["choice", "view", "control"],
-          "resources": ["cadence"],
-          "options": "owner",
-          "plugin": "cadence"
+          "slots": [],
+          "role_descriptions": {
+            "resources": {
+              "cadence": "管理订阅、消费位置与后台任务的转发器"
+            },
+            "inputs": {
+              "runtime": "向调度者提交引导并查询当前运行",
+              "records": "按位置读取事件和环境观察"
+            },
+            "optional_inputs": {
+              "choice": "在决策模式下选择下一步行动",
+              "view": "为决策提供上下文视图",
+              "control": "查询自主行为是否暂停"
+            }
+          }
         }
       },
       "contracts": {

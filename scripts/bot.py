@@ -9,8 +9,7 @@ from pathlib import Path
 from aurora_api.access import AccessPolicy, token_from_env
 from aurora_bot.cadence.state import CHECKPOINT
 from aurora_bot.conversation import CONVERSATION
-from aurora_bot.mcp_preset import PLUGINS as MCP_PLUGINS
-from aurora_bot.mcp_preset import initialize
+from aurora_bot.preset import initialize
 from aurora_bot.runtime import AGENTS, MESSAGES, RUN, WORK
 from aurora_cli.commander import run_cli
 from aurora_config import CONFIGURATION
@@ -23,17 +22,6 @@ from aurora_world import ENVIRONMENT, RECORDS, SOURCE_STATUS
 from dotenv import load_dotenv
 
 ROOT = Path(__file__).resolve().parents[1]
-PLUGINS = (
-    *MCP_PLUGINS,
-    "aurora_control",
-    "aurora_world.records",
-    "aurora_world.sources",
-    "aurora_world.configuration",
-    "aurora_world.environment",
-    "aurora_mcp.world",
-    "aurora_bot.cadence",
-    "aurora_api",
-)
 READ_ONLY_KEYS = (
     AGENTS,
     MESSAGES,
@@ -74,7 +62,7 @@ async def run(argv: list[str] | None = None) -> int:
         allowed_hosts=tuple(args.allowed_host or ("127.0.0.1", "localhost")),
     )
     if not (args.data_dir / "config/host.toml").exists():
-        initialize(args.data_dir, plugins=PLUGINS, preset="bot")
+        initialize(args.data_dir)
     arguments = ["--root", str(ROOT), "--data-dir", str(args.data_dir)]
     arguments.extend(
         [

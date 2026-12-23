@@ -169,7 +169,7 @@ onMounted(() => {
           >
             <ChevronLeft :size="19" />
           </button>
-          <h2>{{ review ? '确认修改' : section?.title }}</h2>
+          <h2>{{ review ? '确认修改' : section?.files?.length === 1 ? active?.title : section?.title }}</h2>
           <button class="icon-action" aria-label="关闭设置" :disabled="saving" @click="close"><X :size="18" /></button>
         </div>
         <div :key="review ? 'review' : (active?.id ?? sectionId)" class="settings-content min-h-0 flex-1 overflow-auto">
@@ -245,9 +245,9 @@ onMounted(() => {
                     {{ current.warning || '没有匹配的设置表单，以下为只读原文。' }}
                   </div>
                 </template>
-                <div v-if="sectionId === 'memory'" class="tip">
+                <div v-if="active.ui?.description" class="tip">
                   <Info :size="15" />
-                  更换向量空间或分块方式后，还需要手动重建记忆索引。
+                  {{ active.ui.description }}
                 </div>
                 <pre v-if="raw || !current.fields.length" class="toml">{{ source }}</pre>
                 <ConfigurationFields v-else :fields="current.fields" :review="false" />

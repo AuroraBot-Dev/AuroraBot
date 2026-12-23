@@ -4,7 +4,6 @@ from importlib import import_module
 from pkgutil import iter_modules
 
 from aurora_config import ConfigSchema, ConfigSpec, ConfigTemplate
-from aurora_core.ctx import StateKey
 from aurora_core.discovery import Plugin
 from aurora_core.registry import DefinitionRegistry
 
@@ -14,6 +13,7 @@ from ..declarations import COMMANDS, CONFIG, CommandReceiver
 
 def install_commands(registry: DefinitionRegistry) -> None:
     """登记命令接收方、描述格式与配置状态。"""
+    config = ConfigSpec(CONFIG, ConfigTemplate("aurora_cli"), ConfigSchema({}))
     entries = [
         HOST_DEFINITIONS[COMMANDS].bind(CommandReceiver()),
         HOST_DEFINITIONS[COMMAND_SCHEMA].bind(
@@ -26,8 +26,8 @@ def install_commands(registry: DefinitionRegistry) -> None:
                 "passthrough": "可选的非空透传帮助文本；执行器或 operation 接收原样字符串列表 passthrough",
             },
         ),
-        HOST_DEFINITIONS[CONFIGURATION].bind(ConfigSpec(CONFIG, ConfigTemplate("aurora_cli"), ConfigSchema({}))),
-        HOST_DEFINITIONS[CONFIG].bind(StateKey(ConfigSchema({}).validate, persistent=False)),
+        HOST_DEFINITIONS[CONFIGURATION].bind(config),
+        HOST_DEFINITIONS[config.state].bind(config.state_key()),
     ]
     registry.register_many(entries)
 

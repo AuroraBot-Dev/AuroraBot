@@ -37,7 +37,7 @@ configuration_plugin = PluginDeclaration(
         "configuration": ComponentDeclaration(
             plugs=(LOAD,),
             slots=(),
-            inject=("registry", "ctx", "storage"),
+            inject=("registry", "ctx", "storage", "instance_addresses"),
             states=(),
             resources=("configuration",),
             inputs=(),

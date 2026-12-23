@@ -311,8 +311,7 @@ export class PanelWorkbench {
         )
           continue;
         try {
-          const { text: _text, ...query } = message.request;
-          const result = await client.conversation.query(query);
+          const result = await client.conversation.query(message.request);
           if (!current()) return;
           message.receipt = result;
           message.status = result.run_status === 'pending' ? 'accepted' : result.run_status;

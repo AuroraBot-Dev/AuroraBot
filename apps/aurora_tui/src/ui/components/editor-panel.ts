@@ -139,7 +139,10 @@ export class EditorPanel {
     this.idBox.visible = this.locationBox.visible = !configuration && !locked;
     if (this.filesSource !== editor.files) {
       this.filesSource = editor.files;
-      this.files.options = editor.files.map((file) => ({ name: visibleText(file.path), description: file.id }));
+      this.files.options = editor.files.map((file) => ({
+        name: visibleText(file.ui?.title ? `${file.ui.title} · ${file.path}` : file.path),
+        description: file.id,
+      }));
     }
     if (this.documentVersion !== editor.documentVersion) {
       this.documentVersion = editor.documentVersion;

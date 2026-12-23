@@ -19,18 +19,19 @@ function display(value: Field['value']) {
         <strong>{{ display(field.value) }}</strong>
       </div>
     </div>
-    <div v-else class="preference-row config-field" :class="{ multiline: field.key === 'system_prompt' }">
+    <div v-else class="preference-row config-field" :class="{ multiline: field.widget === 'textarea' }">
       <span class="min-w-0 flex-1 wrap-anywhere">
         {{ field.label }}
         <small>{{ field.key }}</small>
-        <small v-if="field.key === 'credential'">只填写环境变量名，请勿输入密钥。</small>
+        <small v-if="field.description">{{ field.description }}</small>
+        <small v-if="field.widget === 'credential'">只填写环境变量名，请勿输入密钥。</small>
       </span>
       <KunSwitch v-if="typeof field.value === 'boolean'" :aria-label="field.label" size="sm" v-model="field.value" />
       <div class="setting-number" v-else-if="typeof field.value === 'number' || field.value === null">
         <KunNumberInput v-model="field.value" size="sm" :aria-label="field.label" :step="field.float ? 0.1 : 1" />
       </div>
       <KunTextarea
-        v-else-if="field.key === 'system_prompt'"
+        v-else-if="field.widget === 'textarea'"
         v-model="field.value"
         :aria-label="field.label"
         resize="vertical"

@@ -13,11 +13,26 @@ def _manifest(root: Path, path: Path, project: dict) -> dict:
     manifest = tomllib.loads(path.read_text(encoding="utf-8"))
     if manifest["schema_version"] != 2 or (len(manifest.get("plugins", {})) + ("host" in manifest)) != 1:
         raise ValueError("版本 2 的每份清单须描述一个公开插件或宿主目录")
-    for plugin in manifest.get("plugins", {}).values():
+    for symbol, plugin in manifest.get("plugins", {}).items():
+        plugin.setdefault("requires", [])
         plugin["factory"] = project["entry-points"]["aurora.plugins"][plugin["entry_point"]]
+        for section in ("definitions", "dynamic", "components"):
+            for key, item in manifest.get(section, {}).items():
+                if item.get("plugin", symbol) != symbol:
+                    raise ValueError(f"{section}.{key} 不属于本清单插件")
+                manifest[section][key] = {"plugin": symbol, **item}
     for item in manifest["definitions"].values():
         if "slot" in item or "connect_to" in item:
             raise ValueError("插头清单不能指定运行连接")
+    # 角色表的键即运行时角色，说明仅随静态目录分发。
+    for component in manifest.get("components", {}).values():
+        component.setdefault("plugs", [])
+        component.setdefault("slots", [])
+        for kind in ("states", "optional_states", "resources", "inputs", "optional_inputs", "resource_maps"):
+            roles = component.get(kind)
+            if isinstance(roles, dict):
+                component.setdefault("role_descriptions", {})[kind] = roles
+                component[kind] = list(roles)
     for contract in manifest.get("contracts", {}).values():
         if ("file" in contract) == ("export" in contract):
             raise ValueError("契约须指定 file 或 export 之一")
@@ -26,6 +41,10 @@ def _manifest(root: Path, path: Path, project: dict) -> dict:
         else:
             module, function = contract["export"].split(":")
             contract["content"] = runpy.run_path(str(root / "src" / (module.replace(".", "/") + ".py")))[function]()
+        if contract.get("omit_defaults"):
+            for field in contract["content"].get("properties", {}).values():
+                if isinstance(field, dict):
+                    field.pop("default", None)
     return manifest
 
 
@@ -57,7 +76,7 @@ def _module(manifest: dict) -> str:
         return value["local"] if "local" in value else f"Id({value['id']!r})"
 
     def ports(component, kind):
-        names = component.get(kind, [])
+        names = component[kind]
         for name in names:
             definitions[name]
         return "(" + "".join(f"{name}, " for name in names) + ")"
@@ -73,44 +92,37 @@ def _module(manifest: dict) -> str:
         "",
     ]
     lines.extend(f"{symbol} = Id({item['id']!r})" for symbol, item in definitions.items())
-    for symbol, declaration in manifest.get("dynamic", {}).items():
-        owner = manifest["plugins"][declaration["plugin"]]["entry_point"]
+    ((symbol, plugin),) = manifest["plugins"].items()
+    name = plugin["entry_point"]
+    for key, declaration in manifest.get("dynamic", {}).items():
         lines.append(
-            f"{symbol} = DynamicDefinition({declaration['id_root']!r}, {declaration['kind']!r}, {owner!r}, {reference(declaration['register_to'])})"
+            f"{key} = DynamicDefinition({declaration['id_root']!r}, {declaration['kind']!r}, {name!r}, {reference(declaration['register_to'])})"
         )
-    for symbol, plugin in manifest["plugins"].items():
-        name = plugin["entry_point"]
-        lines.extend(["", f"{symbol}_plugin = PluginDeclaration(", f"    name={name!r},", "    definitions=("])
-        for key, item in definitions.items():
-            if item["plugin"] != symbol:
-                raise ValueError(f"定义 {key} 不属于本清单插件")
-            interface = item.get("interface")
-            interface_code = (
-                reference(interface["definition"])
-                if isinstance(interface, dict) and "definition" in interface
-                else repr(interface)
-            )
-            lines.append(
-                f"        Definition({key}, {item['kind']!r}, {plugin.get('provider', name)!r}, "
-                f"register_to={reference(item.get('register_to'))}, interface={interface_code}),"
-            )
-        lines.extend(["    ),", f"    requires={tuple(plugin.get('requires', ()))!r},", "    components={"])
-        for key, component in manifest.get("components", {}).items():
-            if component["plugin"] != symbol:
-                raise ValueError(f"组件 {key} 不属于本清单插件")
-            options = manifest["contracts"][component["options"]]["content"] if "options" in component else None
-            fields = [f"{kind}={ports(component, kind)}" for kind in ("plugs", "slots")]
-            fields += [
-                f"{kind}={tuple(component.get(kind, ()))!r}" for kind in ("inject", "states", "resources", "inputs")
-            ]
-            fields += [
-                f"{kind}={tuple(component[kind])!r}"
-                for kind in ("optional_inputs", "resource_maps", "optional_states")
-                if component.get(kind)
-            ]
-            fields.append(f"options={options!r}")
-            lines.append(f"        {key!r}: ComponentDeclaration({', '.join(fields)}),")
-        lines.extend(["    },", ").bind", ""])
+    lines.extend(["", f"{symbol}_plugin = PluginDeclaration(", f"    name={name!r},", "    definitions=("])
+    for key, item in definitions.items():
+        interface = item.get("interface")
+        interface_code = (
+            reference(interface["definition"])
+            if isinstance(interface, dict) and "definition" in interface
+            else repr(interface)
+        )
+        lines.append(
+            f"        Definition({key}, {item['kind']!r}, {plugin.get('provider', name)!r}, "
+            f"register_to={reference(item.get('register_to'))}, interface={interface_code}),"
+        )
+    lines.extend(["    ),", f"    requires={tuple(plugin['requires'])!r},", "    components={"])
+    for key, component in manifest.get("components", {}).items():
+        options = manifest["contracts"][component["options"]]["content"] if "options" in component else None
+        fields = [f"{kind}={ports(component, kind)}" for kind in ("plugs", "slots")]
+        fields += [f"{kind}={tuple(component.get(kind, ()))!r}" for kind in ("inject", "states", "resources", "inputs")]
+        fields += [
+            f"{kind}={tuple(component[kind])!r}"
+            for kind in ("optional_inputs", "resource_maps", "optional_states")
+            if component.get(kind)
+        ]
+        fields.append(f"options={options!r}")
+        lines.append(f"        {key!r}: ComponentDeclaration({', '.join(fields)}),")
+    lines.extend(["    },", ").bind", ""])
     return "\n".join(lines)
 
 
@@ -157,7 +169,7 @@ def generate(root: Path, *, check: bool = False) -> None:
             if actual != expected:
                 raise ValueError(f"插件元信息产物缺失或过期：{path}")
         else:
-            path.write_text(content, encoding="utf-8")
+            path.write_text(content, encoding="utf-8", newline="\n")
 
 
 def read_catalog(name: str) -> dict:

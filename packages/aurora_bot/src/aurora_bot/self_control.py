@@ -6,7 +6,6 @@ import logging
 import math
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
-from functools import partial
 from importlib.resources import files
 from time import time
 from typing import cast
@@ -14,12 +13,14 @@ from typing import cast
 from aurora_agent.react import AgentBusyError, ReActAgent
 from aurora_agent.runtime import AgentRuntime
 from aurora_config import ConfigSchema
-from aurora_control import ExecutionPlug, ExecutionRequest
+from aurora_control import CallFrame, ExecutionRequest
 from aurora_core import plug
-from aurora_core.components import ComponentFactory, InstanceExport
+from aurora_core.components import ComponentFactory, bind_by_name
 from aurora_core.ctx import Context, StateKey
-from aurora_tools.execution import ToolExecutionError, ToolInstance, ToolSpec
+from aurora_tools.execution import ToolExecutionError, ToolSpec
 
+from ._service_tool import ServiceTool
+from ._timing import wait_for_change_or_timer
 from .plugins.self_control._meta import (
     AUTONOMY,
     CANCEL,
@@ -85,6 +86,10 @@ class SelfControl:
         self._changed = asyncio.Event()
         self._accepting = False
         self._worker: asyncio.Task[None] | None = None
+
+    def bind(self, *, runtime: AgentRuntime, agent: ReActAgent) -> None:
+        self.runtime = runtime
+        self.get_agent = lambda: agent
 
     def state(self) -> dict:
         try:
@@ -224,20 +229,6 @@ class SelfControl:
             },
         }
 
-    async def _wait(self, delay: float | None) -> None:
-        if delay is None:
-            await self._changed.wait()
-            return
-        tasks = [asyncio.create_task(self.sleep(min(delay, 60))), asyncio.create_task(self._changed.wait())]
-        try:
-            done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
-            for task in done:
-                task.result()
-        finally:
-            for task in tasks:
-                task.cancel()
-            await asyncio.gather(*tasks, return_exceptions=True)
-
     async def _deliver(self, item: dict) -> None:
         pending = self._replace(item, status="pending")
         try:
@@ -255,7 +246,7 @@ class SelfControl:
             self._replace(pending, status="scheduled")
             current = self.runtime.current
             if current is None:
-                await self._wait(1)
+                await wait_for_change_or_timer(self._changed, self.sleep(1))
             else:
                 await current.wait()
             return
@@ -286,7 +277,7 @@ class SelfControl:
                     key=lambda item: (item["due_at"], item["wake_id"]),
                 )
                 if state["paused"] or state["error"] is not None or not scheduled:
-                    await self._wait(None)
+                    await self._changed.wait()
                     continue
                 item = scheduled[0]
                 now = self.now()
@@ -296,7 +287,7 @@ class SelfControl:
                     await self._deliver(item)
                     await asyncio.sleep(0)
                 else:
-                    await self._wait(item["due_at"] - now)
+                    await wait_for_change_or_timer(self._changed, self.sleep(min(item["due_at"] - now, 60)))
         except asyncio.CancelledError:
             return
         except Exception as error:  # noqa: BLE001 - 后台错误转为持久诊断，不启动自动重试。
@@ -304,33 +295,15 @@ class SelfControl:
             self._save(error="WakeupFailed")
 
 
-class BoundTool:
-    """执行已选择的产品工具，借用装配显式提供的服务。"""
-
-    def __init__(self, ctx, input_state, output_state, service, action=None):
-        self.ctx, self.input_state, self.output_state = ctx, input_state, output_state
-        self.service, self.action = service, action
-
+class BoundTool(ServiceTool):
     @plug(EXECUTE)
-    async def execute(self, request: ExecutionRequest) -> None:
-        call = cast(dict, self.input_state.get(self.ctx, request))
+    async def execute(self, frame: CallFrame) -> None:
+        call = self.read_call(frame)
         try:
-            result = self.service.execute(self.action, call["arguments"], request, call["id"])
+            result = self.service.execute(self.action, call["arguments"], frame.request, call["id"])
         except ValueError as error:
             raise ToolExecutionError("invalid_control", str(error)) from None
-        self.output_state.set(self.ctx, request, result)
-
-
-async def create_tool(action, *, ctx, storage, instance_id, input_state, output_state, owner, resources, config):
-    tool = BoundTool(ctx, input_state, output_state, resources["control"], action)
-    return ToolInstance(
-        ExecutionPlug(COMPONENT, tool.execute, {"input": input_state, "output": output_state}, instance_id=instance_id)
-    )
-
-
-def _bind(instance, resources):
-    instance.runtime = resources["runtime"]
-    instance.get_agent = lambda: resources["agent"]
+        frame.output = result
 
 
 def plugin():
@@ -340,20 +313,19 @@ def plugin():
             COMPONENT: BoundTool,
             EXECUTE: BoundTool.execute,
             **{
-                identity: ToolSpec(COMPONENT, CONTRACTS[action], factory=partial(create_tool, action))
+                identity: ToolSpec(
+                    COMPONENT, CONTRACTS[action], factory=BoundTool.factory(COMPONENT, "control", action)
+                )
                 for action, identity in SELF_TOOLS.items()
             },
         },
         components={
-            "control": ComponentFactory(
+            "control": ComponentFactory.from_methods(
                 lambda ctx, options: SelfControl(ctx, options["owner"]),
-                lambda instance: InstanceExport(
-                    plugs={PREPARE: instance.prepare, START: instance.start, CLEAN: instance.close},
-                    resources={"control": instance},
-                    stop_accepting=instance.stop_accepting,
-                ),
                 plugs=(SelfControl.prepare, SelfControl.start, SelfControl.close),
-                bind=_bind,
+                resources=lambda instance: {"control": instance},
+                stop_accepting=SelfControl.stop_accepting,
+                bind=bind_by_name,
             )
         },
     )

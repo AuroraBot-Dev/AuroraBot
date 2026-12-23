@@ -1,0 +1,323 @@
+.port-board .board-tools {
+  flex-wrap: wrap;
+  height: auto;
+  padding-block: 5px;
+}
+
+.port-board .board-tools select {
+  max-width: 32%;
+}
+
+.phase-nav,
+.call-heading,
+.call-row,
+.trial,
+.trial label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.phase-nav {
+  flex: none;
+  padding: 5px 14px 9px;
+  overflow: auto;
+  border-bottom: 1px solid var(--line);
+}
+
+.phase-nav button {
+  padding: 5px 12px;
+  font:
+    600 14px/1.4 Consolas,
+    monospace;
+  color: var(--hint);
+  background: var(--fog);
+}
+
+.phase-nav small {
+  font-weight: 400;
+}
+
+.phase-nav button[aria-current='true'] {
+  color: var(--blue);
+  background: var(--tint);
+  box-shadow: inset 0 -2px var(--edge);
+}
+
+.call-card {
+  width: 218px;
+}
+
+.call-card.emitter {
+  width: 276px;
+}
+
+.call-card.origin {
+  width: 194px;
+}
+
+.call-card .resource-heading {
+  padding: 9px 10px;
+  cursor: grab;
+}
+
+.call-card .resource-heading > div:first-of-type {
+  min-width: 0;
+}
+
+.call-card .resource-heading:active {
+  cursor: grabbing;
+}
+
+.call-card .resource-heading b,
+.call-card .resource-heading span {
+  max-width: 100%;
+}
+
+.call-card .plug-row {
+  height: auto;
+  padding: 8px 13px;
+  border-bottom: 1px solid var(--line);
+}
+
+.plug-row > div:last-child {
+  min-width: 0;
+}
+
+.plug-row b {
+  color: var(--blue);
+  overflow-wrap: anywhere;
+}
+
+.plug-row small {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 12px;
+  color: var(--hint);
+  overflow-wrap: anywhere;
+}
+
+.node-ports {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-left: auto;
+}
+
+.node-ports button {
+  gap: 2px;
+  padding: 3px;
+  font-size: 12px;
+  color: inherit;
+}
+
+.call-block + .call-block {
+  border-top: 1px solid var(--line);
+}
+
+.call-heading.socket {
+  height: 35px;
+  padding: 0 12px;
+  color: var(--teal);
+  background: color-mix(in srgb, var(--teal) 6%, transparent);
+}
+
+.call-heading button {
+  padding: 4px;
+}
+
+.call-heading .slot-title {
+  margin-right: auto;
+  font-weight: 600;
+}
+
+.call-heading small {
+  color: var(--hint);
+}
+
+.call-block.muted .call-heading {
+  color: var(--hint);
+  background: transparent;
+}
+
+.call-block.muted .vue-flow__handle {
+  background: var(--surface);
+}
+
+.call-row {
+  position: relative;
+  gap: 1px;
+  min-height: 34px;
+  padding: 1px 5px;
+  font-size: 12px;
+  border-radius: 6px;
+}
+
+.call-card .call-target strong {
+  font-size: 13px;
+}
+
+.call-card .call-target small {
+  display: block;
+}
+
+.call-card .call-target {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.call-card .call-edit,
+.call-card .call-remove,
+.call-card .call-grip,
+.call-card .call-order button {
+  padding: 3px;
+}
+
+.call-order button svg.lucide {
+  width: 13px;
+  height: 12px;
+}
+
+.call-row .call-order button {
+  padding: 2px;
+}
+
+.trial {
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 7px 9px;
+  font-size: 12px;
+  color: var(--hint);
+}
+
+.trial label {
+  flex: 1;
+  white-space: nowrap;
+}
+
+.trial .trial-result {
+  margin-right: auto;
+}
+
+.call-row:hover,
+.trial {
+  background: var(--fog);
+}
+
+.call-row.active {
+  background: var(--tint);
+  box-shadow: inset 3px 0 var(--blue);
+}
+
+.call-row.landing::after {
+  position: absolute;
+  inset: -2px 0 auto;
+  height: 3px;
+  pointer-events: none;
+  content: '';
+  background: var(--teal);
+}
+
+.call-row.landing.after::after {
+  inset: auto 0 -2px;
+}
+
+.call-target {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  padding: 4px 6px;
+}
+
+.call-target small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.call-target small,
+.skipped,
+.call-step {
+  font-size: 12px;
+  color: var(--hint);
+}
+
+.call-edit,
+.call-remove,
+.call-grip,
+.call-order button {
+  gap: 4px;
+  padding: 5px;
+  color: var(--hint);
+}
+
+.call-edit {
+  font:
+    13px Consolas,
+    monospace;
+}
+
+.call-edit svg {
+  width: 12px;
+}
+
+.call-grip {
+  cursor: grab;
+}
+
+.call-order button {
+  padding: 1px 4px;
+}
+
+.call-remove:hover:not(:disabled) {
+  color: var(--danger);
+}
+
+.empty-call {
+  padding: 0 12px 10px;
+}
+
+.trial select {
+  max-width: 92px;
+  padding: 3px 6px;
+  font-size: 12px;
+}
+
+.trial .preview-button {
+  padding: 5px 9px;
+  font-size: 12px;
+}
+
+.trial small {
+  font-size: 12px;
+}
+
+.trial-result {
+  padding: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--teal);
+}
+
+.trial-result.error {
+  color: var(--danger);
+}
+
+.trial p {
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.frame-detail {
+  width: min(650px, 90vw);
+}
+
+.frame-detail pre {
+  margin-top: 12px;
+  overflow-wrap: anywhere;
+}

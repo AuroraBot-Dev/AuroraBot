@@ -11,6 +11,7 @@ from aurora_model import ChatClient, ChatRequest, Message, ModelProtocolError
 from aurora_model.content import MAX_FILE_BYTES, request_size
 
 from .input_budget import ModelInputBudget, ModelInputBudgetExceeded, read_exchange_ends
+from .parameters import DEFAULT_COMPACTION_TIMEOUT, DEFAULT_SUMMARY_CHARS
 
 logger = logging.getLogger(__name__)
 
@@ -87,8 +88,8 @@ class HistoryCompactor:
         client: ChatClient,
         budget: ModelInputBudget,
         *,
-        summary_chars: int = 6000,
-        timeout: float = 60,
+        summary_chars: int = DEFAULT_SUMMARY_CHARS,
+        timeout: float = DEFAULT_COMPACTION_TIMEOUT,
         recorder: CompactionRecorder | None = None,
     ):
         if type(summary_chars) is not int or not 256 <= summary_chars <= budget.max_chars // 4 or timeout <= 0:

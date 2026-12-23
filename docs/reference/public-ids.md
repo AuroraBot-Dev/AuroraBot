@@ -21,11 +21,12 @@ ID 格式为 `<namespace>:<domain>/<local_path>`，例如 `org.aurora.agent:reac
 
 ```sh
 uv run --locked aurora plugin list
+uv run --locked aurora plugin show aurora_agent.react
 uv run --locked aurora plugin show aurora_agent.react --format json
 uv run --locked aurora-meta catalog aurora-agent
 ```
 
-`plugin list/show` 只读取已安装发行包中的静态目录，不导入能力插件、启动模型或 MCP，也不需要供应商 SDK。show 包含发行信息和 optional-dependencies、entry point、公共定义、组件角色与端口、契约及动态定义；list 支持 text/json，show 的 text 输出附完整 JSON。没有静态目录的第三方插件不会出现在列表中，指定缺失或歧义名称会报错。
+`plugin list/show` 只读取已安装发行包中的静态目录，不导入能力插件、启动模型或 MCP，也不需要供应商 SDK。两者支持 text/json。show 默认按组件展示发起调用的槽、被调用的插头、资源供需和状态角色，同时列出登记关系、其他公开定义及动态定义范围。用 `--format json` 读取完整发行信息、可选依赖、契约正文和[角色说明](plugin-manifest.md#给角色写说明)。没有静态目录的第三方插件不会出现在列表中，指定缺失或歧义名称会报错。
 
 entry point 分组为 `aurora.plugins`，名称与 `Plugin.name` 一致。core/CLI 使用宿主目录；查看整个发行包（含宿主目录）可用开发工具 `aurora-meta catalog`。
 
@@ -44,6 +45,8 @@ uv run --locked aurora --data-dir build/onboarding assembly graph --format json
 graph 使用当前命令创建的宿主，完成恢复、config、prepare、start 后导出实际实例、端口连接、动态成员和资源拥有者，再正常停止、关闭和落盘。它需要独占数据目录及所选插件的运行依赖，会按配置启动 MCP、模型资源和后台来源；启动失败时直接报错，不输出静态计划代替实际图。它不连接另一个已运行的后端，`--connect` 仍只支持 ctx 命令。
 
 图中的 resources 按 `{ instance, export }` 标出资源提供方，exports 列出实例实际导出的资源名；不序列化资源对象、运行凭证或业务状态值。JSON 保留完整结构，Mermaid 用实线展示执行、资源、生命周期及成员关系；计划中的集合边标明待展开。Python 使用 `Host.graph` 读取同一运行记录，`aurora_host.inspection.describe_graph` 可生成纯数据快照。
+
+文本和 Mermaid 中的调用箭头从槽实例指向被调用的插头实例。计划中的集合调用先指向待展开的集合，实际图中指向具体成员。资源从提供方指向借用方，生命周期从前置实例指向依赖者，成员关系从集合指向成员。JSON 连接继续使用 `slot`、`plug` 和 `priority`。图表示接线，运行时是否触发由调用方决定。
 
 ## 查询选定运行定义
 

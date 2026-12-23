@@ -14,10 +14,3 @@ def schema():
             "actions": {"type": "boolean", "default": True},
         },
     }
-
-
-def options():
-    value = schema()
-    for field in value["properties"].values():
-        field.pop("default", None)
-    return value

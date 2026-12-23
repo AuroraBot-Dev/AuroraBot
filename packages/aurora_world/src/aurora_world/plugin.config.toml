@@ -31,3 +31,6 @@ time_count = 1
 weather_count = 4
 weather_seconds = 3600
 refresh_seconds = 30
+[__ui__]
+title = "事件来源"
+group = "world"

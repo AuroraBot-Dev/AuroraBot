@@ -26,7 +26,7 @@ uv build --all-packages --wheel --find-links build/meta --out-dir build/wheels
 uv run --locked python scripts/verify_wheels.py --wheels build/wheels --python 3.12
 ```
 
-依赖或分发内容变化时，在干净环境安装 wheel，确认 control 无需 agent / 模型，agent 无需 bot / CLI / API；工作区导入不能替代验收。verify_wheels 在临时目录安装指定 wheel，复用现有夹具验证 control/tools/model/agent/host、MCP 三种安装组合、memory、无 API 的 CLI、最小 Bot、onboarding 和完整预设；不会调用真实供应商。此分发验收单独执行，不计入源码检查的 60 秒预算。
+依赖或分发内容变化时，在干净环境安装 wheel，确认 control 无需 agent / 模型，agent 无需 bot / CLI / API；工作区导入不能替代验收。verify_wheels 在临时目录安装指定 wheel，复用现有夹具验证 control/tools/model/agent/host、MCP 三种安装组合、memory、无 API 的 CLI、最小 Bot、onboarding、两份产品预设和记忆集成夹具；不会调用真实供应商。此分发验收单独执行，不计入源码检查的 60 秒预算。
 
 ## 测试与夹具
 
@@ -49,6 +49,8 @@ uv run --locked aurora-meta catalog aurora-agent
 生成器更新清单相邻的 `_meta.py` 和发行根目录 `plugin.meta.json`，不要手改生成物。契约使用纯导出或包内文件；构建工具不安装业务运行依赖。按项目格式工具处理生成物后，再执行检查。
 
 catalog 读取已安装发行包的静态目录，不导入插件或创建资源；无需模型供应商 SDK。公开 ID、组件角色及运行定义查询见[查询参考](../reference/public-ids.md)，完整条目由清单与生成目录提供。
+
+只更新清单和生成文件时，已安装的发行目录可能仍是旧副本。可用 `uv sync --locked --all-packages --reinstall-package aurora-agent` 刷新目标发行包，再用 `uv run --locked aurora plugin show aurora_agent.react` 查验。按改动替换发行包名和插件名。
 
 ## 文档与提交
 

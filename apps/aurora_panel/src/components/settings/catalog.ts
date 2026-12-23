@@ -6,7 +6,6 @@ import { BookOpen, Cpu, FolderCog, Globe, MessagesSquare, Plug, Puzzle, SlidersH
 
 export interface SettingsFile extends ConfigurationFile {
   title: string;
-  labels: Record<string, string>;
 }
 export interface Section {
   id: string;
@@ -24,92 +23,15 @@ const groups = [
   { id: 'world', title: '世界与节律', icon: Globe },
   { id: 'extensions', title: '扩展配置', icon: Puzzle },
 ] as const;
-type Group = (typeof groups)[number]['id'];
-interface Presentation {
-  group: Group;
-  title: string;
-  labels?: Record<string, string>;
-}
-
-/** 只提供显示信息，文件路径、字段值和可用配置均来自当前连接。 */
-const presentations: Record<string, Presentation> = {
-  'org.aurora.model:configs/profiles': {
-    group: 'models',
-    title: '模型配置',
-    labels: {
-      provider: '供应商',
-      model: '模型名称',
-      credential: '凭证变量名',
-      reasoning_effort: '推理强度',
-      'capabilities.streaming': '流式响应',
-      'capabilities.tool_calls': '工具调用',
-      'capabilities.file_input': '文件输入',
-    },
-  },
-  'org.aurora.model:configs/bindings': { group: 'models', title: '角色绑定', labels: { reasoning: '推理模型' } },
-  'org.aurora.agent:configs/input_budget': {
-    group: 'context',
-    title: '输入预算',
-    labels: { max_chars: '最大输入字符数' },
-  },
-  'org.aurora.agent:configs/compaction': {
-    group: 'context',
-    title: '历史压缩',
-    labels: {
-      tool_result_chars: '工具结果字符数',
-      summary_chars: '摘要字符数',
-      timeout_seconds: '压缩超时（秒）',
-    },
-  },
-  'org.aurora.agent:configs/model_call': { group: 'context', title: '模型调用', labels: { streaming: '流式输出' } },
-  'org.aurora.agent:configs/react_defaults': {
-    group: 'context',
-    title: '系统提示',
-    labels: { system_prompt: '系统提示词' },
-  },
-  'org.aurora.agent:configs/react': { group: 'context', title: '运行限制' },
-  'org.aurora.tools:configs/executor': { group: 'tools', title: '工具执行', labels: { timeout: '执行超时（秒）' } },
-  'org.aurora.mcp:configs/default': { group: 'tools', title: 'MCP 服务' },
-  'org.aurora.bot:configs/actions': { group: 'tools', title: '动作记录', labels: { max_chars: '动作记录字符数' } },
-  'org.aurora.memory:configs/default': {
-    group: 'memory',
-    title: '索引',
-    labels: {
-      embedding_id: '向量空间标识',
-      chunk_chars: '分块大小',
-      overlap_chars: '相邻块重叠',
-      index_version: '索引版本',
-    },
-  },
-  'org.aurora.bot:configs/world_view': {
-    group: 'world',
-    title: '世界视图',
-    labels: {
-      max_chars: '视图字符数',
-      archive_max_chars: '归档字符数',
-      events: '世界事件',
-      environment: '环境观察',
-      notes: '工作笔记',
-      actions: '动作记录',
-    },
-  },
-  'org.aurora.world:configs/sources': { group: 'world', title: '事件来源' },
-  'org.aurora.bot:configs/cadence': { group: 'world', title: '主动节律' },
-};
 
 export function settingsSections(files: ConfigurationFile[]): { items: Section[]; title: string }[] {
-  const backend: Section[] = [];
-  for (const group of groups) {
-    const members: SettingsFile[] = [];
-    for (const file of files) {
-      const spec = Object.hasOwn(presentations, file.id) ? presentations[file.id] : undefined;
-      if ((spec?.group ?? 'extensions') !== group.id) continue;
-      members.push({ ...file, title: spec?.title ?? file.id, labels: spec?.labels ?? {} });
-    }
-    if (members.length === 0) continue;
-    const title = group.id === 'tools' && members.length === 1 ? (members[0]?.title ?? group.title) : group.title;
-    backend.push({ ...group, title, files: members });
+  const sections = groups.map((group) => ({ ...group, files: [] as SettingsFile[] }));
+  for (const file of files) {
+    const section =
+      sections.find((item) => item.id === file.ui?.group) ?? sections.find((item) => item.id === 'extensions');
+    section?.files.push({ ...file, title: file.ui?.title || file.id });
   }
+  const backend = sections.filter((section) => section.files.length > 0);
   return [
     {
       title: '客户端',
@@ -144,9 +66,14 @@ export function searchSection(section: Section, query: string): { file?: Setting
   return (section.files ?? [])
     .filter((file) =>
       matches(
-        [file.title, file.id, file.path, file.state, ...Object.keys(file.labels), ...Object.values(file.labels)].join(
-          ' ',
-        ),
+        [
+          file.title,
+          file.id,
+          file.path,
+          file.state,
+          file.ui?.description,
+          ...Object.entries(file.ui?.fields ?? {}).flatMap(([key, field]) => [key, field.title, field.description]),
+        ].join(' '),
       ),
     )
     .map((file) => ({ section, file }));

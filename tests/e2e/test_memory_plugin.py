@@ -25,8 +25,7 @@ from aurora_model import ModelConfig, ModelIdentity
 from aurora_model.litellm import LiteLLMClient
 from aurora_model.testing import FakeReply
 
-from tests.e2e.test_default_assembly import ADAPTER, settings, setup
-from tests.fixtures.bot_graph import configure_bot
+from tests.fixtures.bot import ADAPTER, settings, setup
 
 
 def test_memory_plugin_roundtrip_restore_and_resource_ownership(tmp_path, monkeypatch):
@@ -57,7 +56,7 @@ def test_memory_plugin_roundtrip_restore_and_resource_ownership(tmp_path, monkey
                 ),
                 embed=embedding.embed,
             )
-            host, assembly, ctx, _, models, _, _, _ = setup(
+            host = setup(
                 tmp_path,
                 extra_plugins=(memory_plugin(),),
                 assembly_options={
@@ -78,7 +77,7 @@ def test_memory_plugin_roundtrip_restore_and_resource_ownership(tmp_path, monkey
                     },
                     "org.aurora.model/bindings.toml": {"reasoning": "primary"},
                 }
-                configure_bot(ctx, files.pop("org.aurora.bot/plugin.config.toml"))
+                host.bot_options = files.pop("org.aurora.bot/plugin.config.toml")
                 for relative, value in files.items():
                     path = tmp_path / "config" / relative
                     path.parent.mkdir(parents=True, exist_ok=True)
@@ -102,8 +101,8 @@ def test_memory_plugin_roundtrip_restore_and_resource_ownership(tmp_path, monkey
                     )
                     return FakeReply(tool_calls=({"id": phase, "name": f"memory_{phase}", "arguments": arguments},))
 
-                models[0].respond = respond
-                result = await assembly.runtime.submit(
+                host.clients[0].respond = respond
+                result = await host.bot.runtime.submit(
                     "记住我的偏好" if phase == "write" else "我偏好的饮料是什么"
                 ).run.wait()
                 assert result.status == "completed"
@@ -200,7 +199,7 @@ def test_unbounded_task_archives_during_index_outage_and_recovers_queue_on_resta
                 extra_components=components,
             )
 
-        host, assembly, ctx, _, models, _, events, _ = create()
+        host = create()
 
         def configure():
             config = settings()
@@ -218,7 +217,7 @@ def test_unbounded_task_archives_during_index_outage_and_recovers_queue_on_resta
             path = tmp_path / "config/org.aurora.memory/plugin.config.toml"
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text('embedding_id = "fake-vector"\n', encoding="utf-8")
-            configure_bot(ctx, config)
+            host.bot_options = config
             for value, relative in (
                 (profiles, "org.aurora.model/profiles.toml"),
                 (bindings, "org.aurora.model/bindings.toml"),
@@ -240,35 +239,35 @@ def test_unbounded_task_archives_during_index_outage_and_recovers_queue_on_resta
                 return FakeReply(("任务完成",))
             return FakeReply(tool_calls=({"id": f"action-{count}", "name": "echo", "arguments": {"text": str(count)}},))
 
-        models[0].respond = respond
+        host.clients[0].respond = respond
         try:
-            result = await asyncio.wait_for(assembly.runtime.submit("持续核对21项结果").run.wait(), 5)
-            assert result.status == "completed" and count == 22 and events.count("tool.executed") == 21
+            result = await asyncio.wait_for(host.bot.runtime.submit("持续核对21项结果").run.wait(), 5)
+            assert result.status == "completed" and count == 22 and host.events.count("tool.executed") == 21
             await asyncio.wait_for(embedding_started.wait(), 1)
-            automatic = cast(CompactionMemory, assembly.compaction_recorder)
+            automatic = cast(CompactionMemory, host.bot.compaction_recorder)
             assert automatic is not None
             pending = automatic.store.pending_compactions()
             assert pending and json.loads(pending[0]["record"])["run_id"]
             assert (await automatic.store.search("饮料"))["pending_index_count"] > 0
-            context = cast(dict, ctx.get(MESSAGES, location={"instance_id": "main"}))
+            context = cast(dict, host.ctx.get(MESSAGES, location={"instance_id": "main"}))
             assert context["compaction"]["end"] > 0
         finally:
             await host.stop()
         assert embeddings and all(client.closed for client in embeddings)
 
         restored = True
-        host, assembly, ctx, _, models, _, events, _ = create()
+        host = create()
         await host.start()
         try:
-            automatic = cast(CompactionMemory, assembly.compaction_recorder)
+            automatic = cast(CompactionMemory, host.bot.compaction_recorder)
             assert automatic is not None
             async with asyncio.timeout(2):
                 while automatic.store.pending_compactions():
                     await asyncio.sleep(0.001)
             found = await automatic.store.search("饮料")
             assert found["items"] and "喜欢喝茶" in found["items"][0]["text"]
-            assert not models[0].requests and "tool.executed" not in events
-            assert ctx.get(MESSAGES, location={"instance_id": "main"}) == context
+            assert not host.clients[0].requests and "tool.executed" not in host.events
+            assert host.ctx.get(MESSAGES, location={"instance_id": "main"}) == context
         finally:
             await host.stop()
         assert all(client.closed for client in embeddings)

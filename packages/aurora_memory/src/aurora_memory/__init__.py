@@ -8,10 +8,10 @@ from importlib.resources import files
 from typing import cast
 
 from aurora_config import ConfigSchema, ConfigSpec, ConfigTemplate
-from aurora_control import ExecutionPlug, ExecutionRequest, InstanceStateBinding
+from aurora_control import ExecutionPlug, InstanceStateBinding
 from aurora_core import plug
-from aurora_core.components import ComponentFactory, InstanceExport
-from aurora_core.ctx import StateKey
+from aurora_core.components import ComponentFactory, InstanceExport, bind_by_name
+from aurora_tools.contract import ToolCall
 from aurora_tools.execution import ToolInstance, ToolSpec
 
 from ._meta import (
@@ -67,8 +67,7 @@ class MemoryResource:
 
     @plug(PREPARE)
     def prepare(self):
-        binding = self.states["config"]
-        options = cast(dict, SCHEMA.parse(self.ctx.get(binding.key, location=dict(binding.location))))
+        options = cast(dict, SCHEMA.parse(self.states["config"].get(self.ctx)))
         fingerprint = hashlib.sha256(
             json.dumps({"memory": options, "model": asdict(self.embedding.identity)}, sort_keys=True).encode()
         ).hexdigest()
@@ -90,9 +89,9 @@ class MemoryResource:
 
 class MemoryTool(MemoryResource):
     @plug(EXECUTE)
-    async def execute(self, request: ExecutionRequest):
+    async def execute(self, call: ToolCall):
         action = self.options["action"]
-        values = dict(self.states["input"].get(self.ctx, request)["arguments"])
+        values = dict(call["arguments"])
         if type(values.get("top_k")) is float and values["top_k"].is_integer():
             values["top_k"] = int(values["top_k"])
         arguments = cast(dict, ARGUMENTS[action].parse(values))
@@ -100,24 +99,18 @@ class MemoryTool(MemoryResource):
             result = await getattr(self.store, action)(**arguments)
         else:
             result = getattr(self.store, action)(**arguments)
-        self.states["output"].set(self.ctx, request, result)
+        return result
 
     def execution_plug(self):
-        return ExecutionPlug(
-            COMPONENT,
-            self.execute,
-            {role: self.states[role] for role in ("input", "output")},
-            instance_id=self.instance_id,
-            port_id=EXECUTE,
-        )
+        return ExecutionPlug.from_function(COMPONENT, self.execute, ctx=self.ctx, instance_id=self.instance_id)
 
 
-async def _factory(action, *, ctx, storage, owner, resources, instance_id, input_state, output_state, config):
+async def _factory(action, *, ctx, storage, owner, resources, instance_id, config):
     tool = MemoryTool(
         ctx,
         storage,
         instance_id=instance_id,
-        states={"input": input_state, "output": output_state, "config": InstanceStateBinding(CONFIG)},
+        states={"config": InstanceStateBinding(CONFIG)},
         options={"action": action, "owner": owner},
     )
     tool.bind(embedding=resources["embedding"])
@@ -131,10 +124,10 @@ async def _factory(action, *, ctx, storage, owner, resources, instance_id, input
 
 def plugin():
     definitions = describe_tools()
+    config = ConfigSpec(CONFIG, ConfigTemplate("aurora_memory"), SCHEMA)
     return memory_plugin(
         targets={
-            CONFIGURATION: ConfigSpec(CONFIG, ConfigTemplate("aurora_memory"), SCHEMA),
-            CONFIG: StateKey(SCHEMA.validate, persistent=False),
+            **config.targets(CONFIGURATION),
             COMPONENT: MemoryTool,
             STORE: MemoryResource,
             **{
@@ -143,13 +136,11 @@ def plugin():
             },
         },
         components={
-            "store": ComponentFactory(
+            "store": ComponentFactory.from_methods(
                 MemoryResource,
-                lambda instance: InstanceExport(
-                    plugs={PREPARE: instance.prepare, CLEAN: instance.clean}, resources={"memory": instance}
-                ),
                 plugs=(MemoryResource.prepare, MemoryResource.clean),
-                bind=lambda instance, resources: instance.bind(**resources),
+                resources=lambda instance: {"memory": instance},
+                bind=bind_by_name,
             ),
             "tool": ComponentFactory(
                 MemoryTool,
@@ -157,7 +148,7 @@ def plugin():
                     plugs={PREPARE: instance.prepare, CLEAN: instance.clean, EXECUTE: instance.execution_plug()}
                 ),
                 plugs=(MemoryResource.prepare, MemoryResource.clean, MemoryTool.execute),
-                bind=lambda instance, resources: instance.bind(**resources),
+                bind=bind_by_name,
             ),
         },
     )

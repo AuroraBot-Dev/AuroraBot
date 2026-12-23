@@ -283,7 +283,7 @@ class SourceResources:
 
 
 def plugin() -> Plugin:
-    from aurora_core.components import ComponentFactory, InstanceExport
+    from aurora_core.components import ComponentFactory, InstanceExport, bind_by_name
 
     return world_plugin(
         targets={WORLD_SOURCE: SourceSpec(create_source), WORLD_STATUS: StateKey(_validate_status, persistent=False)},
@@ -291,7 +291,7 @@ def plugin() -> Plugin:
             "source_resources": ComponentFactory(
                 SourceResources,
                 lambda instance: InstanceExport(resources={"resources": instance.resources}),
-                bind=lambda instance, resources: instance.bind(**resources),
+                bind=bind_by_name,
             )
         },
     )

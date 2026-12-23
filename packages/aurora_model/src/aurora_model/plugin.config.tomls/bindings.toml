@@ -1,2 +1,8 @@
 # 将逻辑角色绑定到 profiles.toml 中的名称。
 # reasoning = "primary"
+[__ui__]
+title = "角色绑定"
+group = "models"
+
+[__ui__.fields]
+reasoning = "推理模型"

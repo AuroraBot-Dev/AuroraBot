@@ -16,8 +16,8 @@ dependencies = [
 world = ["aurora-world[config]>=0.1.0"]
 litellm = ["aurora-model[litellm]>=0.1.0"]
 memory = ["aurora-memory>=0.1.0"]
-mcp = ["aurora-mcp[tools]>=0.1.0", "tomli-w>=1.2,<2"]
-mcp-world = ["aurora-mcp[tools,world]>=0.1.0", "tomli-w>=1.2,<2"]
+mcp = ["aurora-mcp[tools]>=0.1.0"]
+mcp-world = ["aurora-mcp[tools,world]>=0.1.0"]
 
 [project.entry-points."aurora.plugins"]
 "aurora_bot.runtime" = "aurora_bot.runtime:plugin"

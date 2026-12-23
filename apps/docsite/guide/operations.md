@@ -16,7 +16,7 @@ uv run --locked python -c "import secrets; print(secrets.token_urlsafe(32))"
 uv run --locked aurora bot
 ```
 
-默认数据目录为 `data`，后端地址为 `http://127.0.0.1:10270`。目录尚未初始化时生成 bot 组合，已有配置则继续使用。MCP 服务和事件来源按自己的需求填写。
+默认数据目录为 `data`，后端地址为 `http://127.0.0.1:10270`。目录尚未初始化时生成 `default` 预设，已有配置则继续使用。MCP 服务和事件来源按自己的需求填写。
 
 ## 常用启动选项
 
@@ -31,7 +31,7 @@ uv run --locked aurora bot
 
 指定 Origin/Host 选项会替换默认名单。默认浏览器来源为 `http://127.0.0.1:5173` 与 `http://localhost:5173`。环境文件变更后重启后端，进程中已有环境变量优先。
 
-正式快捷入口面向 bot/full 组合。使用其他最小预设或自定义宿主时，按 `aurora --help` 与 `aurora serve --help` 选择运行入口，路径选项放在子命令前；通用入口的凭证由进程环境提供。
+正式快捷入口使用 `default` 的 API 和状态。`simple` 的启动命令见[选择产品预设](./configuration.md#选择产品预设)。自定义宿主可通过 `aurora --help` 与 `aurora serve --help` 查看可用入口，路径选项放在子命令前。通用入口从进程环境读取凭证。
 
 ## 连接界面
 

@@ -3,7 +3,7 @@ name = "aurora-config"
 version = "0.1.0"
 description = "AuroraBot declarative configuration service"
 requires-python = ">=3.12"
-dependencies = ["aurora-core>=0.1.0", "jsonschema>=4.23,<5", "referencing>=0.36,<1"]
+dependencies = ["aurora-core>=0.1.0", "jsonschema>=4.23,<5", "referencing>=0.36,<1", "tomlkit>=0.13,<1"]
 
 [project.entry-points."aurora.plugins"]
 aurora_config = "aurora_config:plugin"

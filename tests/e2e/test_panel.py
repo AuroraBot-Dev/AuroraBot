@@ -9,20 +9,21 @@ from aurora_api.access import AccessPolicy
 from aurora_api.server import serve
 from aurora_bot.conversation import CONVERSATION
 from aurora_bot.runtime import AGENTS, MESSAGES, RUN, WORK
-from test_default_assembly import seed, setup
+
+from tests.fixtures.bot import seed, setup
 
 ROOT = Path(__file__).resolve().parents[2]
 
 
 def test_panel_observes_tool_results_and_confirms_completion(tmp_path):
     async def scenario():
-        host, _, ctx, registry, _, _, events, _ = setup(tmp_path)
+        host = setup(tmp_path)
         process = None
         token = "test-panel-runtime-token-1234567890"
-        await host.start(configure=lambda: seed(ctx))
+        await host.start(configure=lambda: seed(host))
         try:
             async with serve(
-                registry,
+                host.registry,
                 keys=[],
                 read_only_keys=[AGENTS, MESSAGES, RUN, WORK],
                 endpoints=[CONVERSATION],
@@ -41,8 +42,8 @@ def test_panel_observes_tool_results_and_confirms_completion(tmp_path):
                 output, errors = await asyncio.wait_for(process.communicate(), 15)
                 assert process.returncode == 0, errors.decode("utf-8")
                 assert json.loads(output) == {"event": "complete"}
-                assert events.count("tool.executed") == 1
-                assert "tool.cancelled" not in events
+                assert host.events.count("tool.executed") == 1
+                assert "tool.cancelled" not in host.events
         finally:
             if process is not None and process.returncode is None:
                 process.kill()

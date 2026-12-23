@@ -27,11 +27,11 @@ profile 中的 `credential` 对应 `AURORA_MODEL_API_KEY`。多个模型可以�
 
 ## 按能力准备模型
 
-| 用途 | 预设需要的 profile |
+| 用途 | 常用 profile |
 | --- | --- |
 | 交流、工具调用、历史压缩 | `primary` |
-| 长期记忆的写入与检索 | memory/full 的 `embedding` |
-| 主动引导的模型判断 | full 的 `decision` |
+| 长期记忆的写入与检索 | 另行装配的 `embedding` |
+| 主动引导的模型判断 | 另行装配的 `decision` |
 
 更换模型后重启后端。更换向量模型或端点后，按[长期记忆](./memory.md#更换向量模型)重建索引；轮换密钥或仅重命名 profile 通常无需重建。
 
