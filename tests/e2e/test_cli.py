@@ -113,15 +113,17 @@ def test_donk_updates_versions_and_real_uv_lock(tmp_path):
         '[project]\nname = "aurora-core"\nversion = "0.1.0"\nrequires-python = ">=3.12"\n',
         encoding="utf-8",
     )
-    result = invoke("--root", tmp_path, "donk", "patch")
+    result = invoke("--root", tmp_path, "donk", "bump", "0.8.0")
     assert result.returncode == 0, result.stderr
     lock = tomllib.loads((tmp_path / "uv.lock").read_text(encoding="utf-8"))
     assert {package["name"]: package["version"] for package in lock["package"]} == {
-        "aurorabot-ai": "0.1.1",
-        "aurora-core": "0.1.1",
+        "aurorabot-ai": "0.8.0",
+        "aurora-core": "0.8.0",
     }
     root = tomllib.loads((tmp_path / "pyproject.toml").read_text(encoding="utf-8"))
-    assert root["project"]["dependencies"] == ["aurora-core>=0.1.1"]
+    assert root["project"]["dependencies"] == ["aurora-core>=0.8.0,<0.9.0"]
+    result = invoke("--root", tmp_path, "donk", "verify")
+    assert result.returncode == 0, result.stderr
 
 
 def test_extension_command_uses_operation_without_cli_types(tmp_path):

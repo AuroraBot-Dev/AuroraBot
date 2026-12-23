@@ -223,7 +223,7 @@ wheels = [
 
 [[package]]
 name = "aurora-agent"
-version = "0.1.0"
+version = "0.8.0"
 source = { editable = "packages/aurora_agent" }
 dependencies = [
     { name = "aurora-control" },
@@ -249,7 +249,7 @@ provides-extras = ["config"]
 
 [[package]]
 name = "aurora-api"
-version = "0.1.0"
+version = "0.8.0"
 source = { editable = "packages/aurora_api" }
 dependencies = [
     { name = "aiohttp" },
@@ -264,7 +264,7 @@ requires-dist = [
 
 [[package]]
 name = "aurora-bot"
-version = "0.1.0"
+version = "0.8.0"
 source = { editable = "packages/aurora_bot" }
 dependencies = [
     { name = "aurora-agent" },
@@ -312,7 +312,7 @@ provides-extras = ["world", "litellm", "memory", "mcp", "mcp-world"]
 
 [[package]]
 name = "aurora-cli"
-version = "0.1.0"
+version = "0.8.0"
 source = { editable = "packages/aurora_cli" }
 dependencies = [
     { name = "aurora-config" },
@@ -342,7 +342,7 @@ provides-extras = ["api"]
 
 [[package]]
 name = "aurora-config"
-version = "0.1.0"
+version = "0.8.0"
 source = { editable = "packages/aurora_config" }
 dependencies = [
     { name = "aurora-core" },
@@ -361,7 +361,7 @@ requires-dist = [
 
 [[package]]
 name = "aurora-control"
-version = "0.1.0"
+version = "0.8.0"
 source = { editable = "packages/aurora_control" }
 dependencies = [
     { name = "aurora-core" },
@@ -372,12 +372,12 @@ requires-dist = [{ name = "aurora-core", editable = "packages/aurora_core" }]
 
 [[package]]
 name = "aurora-core"
-version = "0.1.0"
+version = "0.8.0"
 source = { editable = "packages/aurora_core" }
 
 [[package]]
 name = "aurora-host"
-version = "0.1.0"
+version = "0.8.0"
 source = { editable = "packages/aurora_host" }
 dependencies = [
     { name = "aurora-config" },
@@ -394,7 +394,7 @@ requires-dist = [
 
 [[package]]
 name = "aurora-logging"
-version = "0.1.0"
+version = "0.8.0"
 source = { editable = "packages/aurora_logging" }
 dependencies = [
     { name = "rich" },
@@ -405,7 +405,7 @@ requires-dist = [{ name = "rich", specifier = ">=14,<15" }]
 
 [[package]]
 name = "aurora-mcp"
-version = "0.1.0"
+version = "0.8.0"
 source = { editable = "packages/aurora_mcp" }
 dependencies = [
     { name = "anyio" },
@@ -437,7 +437,7 @@ provides-extras = ["tools", "world"]
 
 [[package]]
 name = "aurora-memory"
-version = "0.1.0"
+version = "0.8.0"
 source = { editable = "packages/aurora_memory" }
 dependencies = [
     { name = "aurora-config" },
@@ -465,12 +465,12 @@ provides-extras = ["compaction"]
 
 [[package]]
 name = "aurora-meta-build"
-version = "0.1.0"
+version = "0.8.0"
 source = { editable = "tooling/aurora_meta_build" }
 
 [[package]]
 name = "aurora-model"
-version = "0.1.0"
+version = "0.8.0"
 source = { editable = "packages/aurora_model" }
 dependencies = [
     { name = "aurora-core" },
@@ -496,7 +496,7 @@ provides-extras = ["config", "litellm"]
 
 [[package]]
 name = "aurora-tools"
-version = "0.1.0"
+version = "0.8.0"
 source = { editable = "packages/aurora_tools" }
 dependencies = [
     { name = "aurora-control" },
@@ -522,7 +522,7 @@ provides-extras = ["config"]
 
 [[package]]
 name = "aurora-world"
-version = "0.1.0"
+version = "0.8.0"
 source = { editable = "packages/aurora_world" }
 dependencies = [
     { name = "aurora-core" },
@@ -548,7 +548,7 @@ provides-extras = ["config", "environment"]
 
 [[package]]
 name = "aurorabot-ai"
-version = "0.1.0"
+version = "0.8.0"
 source = { editable = "." }
 dependencies = [
     { name = "aurora-api" },

@@ -1,6 +1,7 @@
 """验证版本事务、工具分派和终端表格边界。"""
 
 import asyncio
+import json
 import tomllib
 from io import StringIO
 
@@ -14,26 +15,42 @@ from aurora_core import Id
 def workspace(root):
     (root / "pyproject.toml").write_text(
         '# 根包注释\n[project]\nname = "aurorabot-ai"\nversion = "1.2.3"\n'
-        'dependencies = ["aurora-core>=1.2.3"]\n'
-        '[tool.uv.workspace]\nmembers = ["packages/core"]\n'
+        'dependencies = ["aurora-core>=1.2.3,<1.3.0", "other>=1.2.3"]\n'
+        '[project.optional-dependencies]\nfull = ["aurora-core[extra]>=1.2.3,<1.3.0"]\n'
+        '[dependency-groups]\ndev = ["aurora-meta-build==1.2.3"]\n'
+        '[tool.uv.workspace]\nmembers = ["packages/core", "tooling/aurora_meta_build"]\n'
         "[tool.uv.sources]\naurora-core = { workspace = true }\n",
         encoding="utf-8",
     )
     member = root / "packages" / "core"
     member.mkdir(parents=True)
     (member / "pyproject.toml").write_text(
-        '[project]\nname = "aurora-core"\nversion = "1.2.3"\ndependencies = []\n', encoding="utf-8"
+        '[project]\nname = "aurora-core"\nversion = "1.2.3"\ndependencies = []\n'
+        '[build-system]\nrequires = ["hatchling", "aurora-meta-build==1.2.3"]\n',
+        encoding="utf-8",
     )
-    return [root / "pyproject.toml", member / "pyproject.toml"]
+    build = root / "tooling/aurora_meta_build/pyproject.toml"
+    build.parent.mkdir(parents=True)
+    build.write_text('[project]\nname = "aurora-meta-build"\nversion = "1.2.3"\n')
+    frontend = root / "apps/editor/package.json"
+    frontend.parent.mkdir(parents=True)
+    frontend.write_text('{"name":"@aurorabot/editor","version":"1.2.3"}\n')
+    return [root / "pyproject.toml", member / "pyproject.toml", build, frontend]
 
 
-@pytest.mark.parametrize(("action", "expected"), [("major", "2.0.0"), ("minor", "1.3.0"), ("patch", "1.2.4")])
-def test_version_update_preserves_comments_and_internal_constraints(tmp_path, monkeypatch, action, expected):
+@pytest.mark.parametrize(
+    ("action", "expected", "limit"),
+    [("major", "2.0.0", "2.1.0"), ("minor", "1.3.0", "1.4.0"), ("patch", "1.2.4", "1.3.0")],
+)
+def test_version_update_preserves_comments_and_internal_constraints(tmp_path, monkeypatch, action, expected, limit):
     paths = workspace(tmp_path)
 
     def lock(command, *, root, output):
         assert command == ["uv", "lock"]
-        assert all(tomllib.loads(path.read_text())["project"]["version"] == expected for path in paths)
+        assert all(
+            tomllib.loads(path.read_text(encoding="utf-8"))["project"]["version"] == expected for path in paths[:-1]
+        )
+        assert json.loads(paths[-1].read_bytes())["version"] == expected
         (root / "uv.lock").write_text(expected)
         return 0
 
@@ -42,7 +59,14 @@ def test_version_update_preserves_comments_and_internal_constraints(tmp_path, mo
     assert (tmp_path / "uv.lock").read_text() == expected
     root_content = paths[0].read_text(encoding="utf-8")
     assert "# 根包注释" in root_content
-    assert tomllib.loads(root_content)["project"]["dependencies"] == [f"aurora-core>={expected}"]
+    document = tomllib.loads(root_content)
+    assert document["project"]["dependencies"] == [f"aurora-core>={expected},<{limit}", "other>=1.2.3"]
+    assert document["project"]["optional-dependencies"]["full"] == [f"aurora-core[extra]>={expected},<{limit}"]
+    assert document["dependency-groups"]["dev"] == [f"aurora-meta-build=={expected}"]
+    assert tomllib.loads(paths[1].read_text())["build-system"]["requires"] == [
+        "hatchling",
+        f"aurora-meta-build=={expected}",
+    ]
 
 
 @pytest.mark.parametrize("existing_lock", [False, True])

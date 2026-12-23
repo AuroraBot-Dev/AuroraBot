@@ -110,11 +110,31 @@ id = "org.aurora.cli:registries/commands"
 [definitions.CMD_DONK_SHOW]
 id = "org.aurora.cli:commands/donk/show"
 kind = "command"
-summary = "显示 Python 工作区版本"
+summary = "显示 Python 和前端工作区版本"
 provider = "aurora_cli.commands.donk"
 contract = "donk_show"
 
 [definitions.CMD_DONK_SHOW.register_to]
+id = "org.aurora.cli:registries/commands"
+
+[definitions.CMD_DONK_VERIFY]
+id = "org.aurora.cli:commands/donk/verify"
+kind = "command"
+summary = "检查工作区版本与内部依赖"
+provider = "aurora_cli.commands.donk"
+contract = "donk_verify"
+
+[definitions.CMD_DONK_VERIFY.register_to]
+id = "org.aurora.cli:registries/commands"
+
+[definitions.CMD_DONK_BUMP]
+id = "org.aurora.cli:commands/donk/bump"
+kind = "command"
+summary = "指定统一的工作区版本"
+provider = "aurora_cli.commands.donk"
+contract = "donk_bump"
+
+[definitions.CMD_DONK_BUMP.register_to]
 id = "org.aurora.cli:registries/commands"
 
 [definitions.CMD_DONK_MAJOR]
@@ -248,6 +268,14 @@ file = "contracts/ctx_watch.json"
 [contracts.donk_show]
 format = "json"
 file = "contracts/donk_show.json"
+
+[contracts.donk_verify]
+format = "json"
+file = "contracts/donk_verify.json"
+
+[contracts.donk_bump]
+format = "json"
+file = "contracts/donk_bump.json"
 
 [contracts.donk_major]
 format = "json"
