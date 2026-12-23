@@ -39,7 +39,8 @@
     --glass: #f8fbffcc;
   }
 
-  header::before {
+  header::before,
+  .illustration {
     backdrop-filter: blur(12px);
   }
 }
@@ -150,7 +151,6 @@ h3,
 blockquote,
 .brand,
 .kicker,
-.prompt,
 .choices button,
 .booklink,
 nav a {

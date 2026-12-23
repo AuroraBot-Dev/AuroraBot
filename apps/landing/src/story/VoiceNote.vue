@@ -35,12 +35,12 @@ onBeforeUnmount(() => emit('listening', false));
   ></audio>
   <button
     class="prompt voice"
-    :aria-label="failed ? t.retry : playing ? t.pause : t.actions[3]"
+    :aria-label="failed ? t.retry : playing ? t.pause : t.voice"
     @click="toggle"
     :aria-pressed="playing"
   >
     <Pause v-if="playing" :size="17" fill="currentColor" /><Play v-else :size="17" fill="currentColor" />
-    {{ failed ? t.retry : playing ? t.pause : t.actions[3] }}
+    {{ failed ? t.retry : playing ? t.pause : t.voice }}
     <span v-if="!failed" class="wave" aria-hidden="true">
       <i
         v-for="(height, i) in [4, 9, 15, 11, 6, 14, 19, 9, 5, 10, 8, 16, 21, 12, 6, 9, 14, 20, 11, 7, 4, 8]"

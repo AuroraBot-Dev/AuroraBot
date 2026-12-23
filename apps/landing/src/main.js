@@ -10,6 +10,7 @@ import './home/hero.css';
 import './home/landscape.css';
 import './story/reader.css';
 import './story/scene.css';
+import './story/devices.css';
 import './story/afterword.css';
 import './layout/ending.css';
 

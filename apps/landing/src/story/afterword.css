@@ -261,8 +261,21 @@
   display: block;
   width: 100%;
   aspect-ratio: 1;
+  overflow: hidden;
+}
+
+/* 从每格顶部向下取景，让衣领铺满圆形底边，同时保留发顶。 */
+.face::before {
+  display: block;
+  width: 100%;
+  height: 100%;
+  content: '';
   background-image: url('/faces.webp');
-  background-size: 300%;
+  background-repeat: no-repeat;
+  background-position: inherit;
+  background-size: 300% 200%;
+  transform: scale(1.09);
+  transform-origin: top;
 }
 
 .face-1 {

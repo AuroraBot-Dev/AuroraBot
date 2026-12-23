@@ -12,6 +12,7 @@ from subprocess import check_output
 import fitz as pdf
 from fontTools import subset
 from fontTools.ttLib import TTFont
+from fontTools.varLib.instancer import instantiateVariableFont
 
 data = json.loads(
     check_output(
@@ -24,10 +25,15 @@ data = json.loads(
     )
 )
 doc = pdf.open()
-font = TTFont("/usr/share/fonts/opentype/noto/NotoSerifCJK-Regular.ttc", fontNumber=2)
+font_path = Path("/usr/share/fonts/opentype/noto/NotoSerifCJK-Regular.ttc")
+if not font_path.exists():
+    font_path = Path("/usr/share/fonts/google-noto-serif-cjk-vf-fonts/NotoSerifCJK-VF.ttc")
+font = TTFont(font_path, fontNumber=2)
 sub = subset.Subsetter(options=subset.Options(retain_gids=True))
 sub.populate(text=Path(__file__).read_text() + json.dumps(data, ensure_ascii=False))
 sub.subset(font)
+if "fvar" in font:
+    instantiateVariableFont(font, {"wght": 400}, inplace=True, updateFontNames=True, downgradeCFF2=True)
 buf = io.BytesIO()
 font.save(buf)
 
@@ -94,20 +100,20 @@ for i, (label, line) in enumerate(zip(data["faces"], data["lines"])):
     text(50, y, label, 19, blue)
     text(50, y + 25, line, 14, grey)
 new("F5F8FF")
-head("STORY  /  KEY FRAMES", "第九张照片")
+head("STORY  /  KEY FRAMES", "从清晨到次日")
 image("story", 50, 153, 449, 449)
 for i, (time, section) in enumerate(zip(data["times"], data["chapters"])):
     y = 185 + i * 111
     text(540, y, time, 14, blue, "hebo")
-    text(604, y, section[0], 21)
-    lines(540, y + 31, section[1] if i == 0 else section[2], 26, 15, 24)
+    text(604, y, section["title"], 21)
+    lines(540, y + 31, section["line"], 26, 15, 24)
 new("081946")
 image("postcard", 0, 0, 1000, 500)
 text(58, 555, data["sign"], 18, white)
 text(58, 605, data["wishText"], 25, "A8FFF3")
 text(785, 589, "Aurore", 46, white, "tiit")
 doc.set_metadata({"title": "Aurore · 流星来信", "author": "AuroraBot", "subject": "角色设定集 · 概念稿"})
-doc.set_toc([[1, t, i + 1] for i, t in enumerate(["流星来信", "六种心情", "第九张照片", "照片背面"])])
+doc.set_toc([[1, t, i + 1] for i, t in enumerate(["流星来信", "六种心情", "从清晨到次日", "照片背面"])])
 doc.save("public/Aurore.pdf", garbage=4, deflate=True)
 with pdf.open("public/Aurore.pdf") as proof:
     assert len(proof) == 4 and "流星来信" in proof[0].get_text()
