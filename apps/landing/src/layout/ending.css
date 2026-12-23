@@ -1,0 +1,150 @@
+.closing {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding-top: var(--bar-height);
+}
+
+.ending {
+  display: grid;
+  gap: 22px;
+  place-content: center;
+  justify-items: center;
+  padding: 16px 7vw;
+  text-align: center;
+}
+
+.ending h2 {
+  margin: 0;
+}
+
+.farewell {
+  width: 64px;
+  filter: drop-shadow(0 0 18px #61f2fe99);
+  animation: float 5s ease-in-out infinite alternate;
+}
+
+.footer-actions {
+  display: flex;
+  gap: 4px;
+  margin-right: -10px;
+}
+
+.footer-actions > *,
+.credits .exit {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  transition: background-color 0.2s;
+}
+
+.footer-actions > :hover {
+  background: #ffffff24;
+}
+
+.credits {
+  width: min(380px, 90vw);
+  padding: 24px 16px 12px;
+  color: var(--night);
+  background: linear-gradient(#edf5ff, #fff 100px);
+  border-radius: 20px;
+  box-shadow: 0 18px 70px #071d4840;
+}
+
+.credits .exit {
+  top: 14px;
+  right: 14px;
+}
+
+.credits h3 {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  padding: 0 8px 18px;
+  font-size: 1.28rem;
+}
+
+.credits h3 img {
+  width: 27px;
+}
+
+.credit-links a {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-height: 44px;
+  padding: 9px 12px;
+  font-size: 0.95rem;
+  border-radius: 10px;
+}
+
+.credit-links :is(svg, img) {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+.credit-links svg:last-child {
+  width: 15px;
+  margin-left: auto;
+  color: #7485a0;
+}
+
+.credit-links .recording {
+  padding-block: 14px;
+  margin-top: 8px;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: #485e84;
+  border-top: 1px solid #e7edf7;
+  border-radius: 0;
+}
+
+.credits .exit:hover,
+.credit-links a:hover {
+  color: var(--blue);
+  background: #edf4ff;
+}
+
+footer {
+  padding: 32px var(--edge);
+  font-size: 0.9rem;
+  border-top: 1px solid #fff3;
+}
+
+footer .brand {
+  margin-right: auto;
+  font-size: 1.25rem;
+}
+
+.twilight footer .brand img {
+  filter: brightness(0) invert(1);
+}
+
+footer .brand img {
+  width: 31px;
+}
+
+@media (max-width: 650px) {
+  .ending h2 {
+    font-size: clamp(1.4rem, 6.65vw, 2.25rem);
+    text-wrap: balance;
+  }
+
+  footer {
+    gap: 12px;
+    padding: 16px var(--edge);
+    font-size: 0.85rem;
+  }
+
+  footer .brand {
+    font-size: 1rem;
+  }
+
+  footer .brand img {
+    width: 22px;
+  }
+}

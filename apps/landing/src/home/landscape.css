@@ -1,0 +1,268 @@
+/* 草地固定，天空、人物和小焰独立移动。 */
+.hero {
+  --size: min(94svh, 68vw);
+  --cx: min(74%, 97% - var(--size) * 0.47);
+  --head: 10%;
+  --fire: calc(var(--cx) - 12%);
+
+  touch-action: pan-y;
+}
+
+.sky,
+.girl,
+.dust {
+  position: absolute;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.sky {
+  inset: -3% -4%;
+  z-index: -6;
+  background: #072179;
+}
+
+.sky img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 52% 45%;
+  transition: filter 2.4s;
+}
+
+.night .sky img {
+  filter: brightness(0.46) saturate(0.94) hue-rotate(10deg);
+}
+
+.hero::before {
+  z-index: -5;
+}
+
+.girl {
+  top: var(--head);
+  left: calc(var(--cx) - var(--size) * 0.53);
+  z-index: -3;
+  width: var(--size);
+  height: auto;
+  transition: filter 1.5s;
+}
+
+.night .girl {
+  filter: brightness(0.81) saturate(0.85) hue-rotate(4deg);
+}
+
+.meadow {
+  position: absolute;
+  bottom: -11px;
+  left: 0;
+  z-index: -2;
+  width: 100%;
+  height: 38%;
+  pointer-events: none;
+}
+
+.dust {
+  z-index: -4;
+}
+
+.streak {
+  position: absolute;
+  width: clamp(90px, 14vw, 320px);
+  height: 1.5px;
+  background: linear-gradient(90deg, white, transparent);
+  border-radius: 99px;
+  box-shadow: 0 0 9px #8ce4ff4a;
+  opacity: 0;
+  transform-origin: left center;
+}
+
+.streak::before {
+  position: absolute;
+  top: -1px;
+  left: 0;
+  width: 4px;
+  height: 4px;
+  content: '';
+  background: white;
+  border-radius: 50%;
+  box-shadow: 0 0 9px 2px #bff8ff;
+}
+
+.periodic {
+  top: 20%;
+  left: 35%;
+  animation: trail 12s infinite 1.3s;
+}
+
+@keyframes trail {
+  0% {
+    opacity: 0;
+    transform: rotate(-28deg) translateX(23vw);
+  }
+
+  4% {
+    opacity: 1;
+  }
+
+  10%,
+  100% {
+    opacity: 0;
+    transform: rotate(-28deg) translateX(-10vw);
+  }
+}
+
+.falling {
+  animation: shower 1.4s ease-out forwards;
+}
+
+@keyframes shower {
+  0% {
+    opacity: 0;
+    transform: rotate(-32deg) translateX(34vw);
+  }
+
+  36% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: rotate(-32deg) translateX(-4vw);
+  }
+}
+
+.ember {
+  position: absolute;
+  top: calc(var(--head) + var(--size) * 0.165);
+  left: var(--fire);
+  z-index: 2;
+}
+
+.ember button {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: clamp(58px, 5vw, 88px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  translate: -50% -50%;
+}
+
+.ember svg {
+  width: 80%;
+  filter: drop-shadow(0 0 6px #57fce4) drop-shadow(0 0 17px #49ffe4);
+  transition: scale 0.35s;
+  animation: float 4.8s ease-in-out infinite alternate;
+}
+
+.ember button:hover svg,
+.ember button:focus-visible svg {
+  scale: 1.2;
+}
+
+.eyes {
+  transform-origin: 43px 55px;
+  animation: blink 4.75s infinite;
+}
+
+@keyframes blink {
+  0%,
+  81%,
+  85%,
+  100% {
+    transform: scaleY(1);
+  }
+
+  83% {
+    transform: scaleY(0.05);
+  }
+}
+
+@keyframes float {
+  0% {
+    transform: translate(-8px, -10px) rotate(-10deg);
+  }
+
+  50% {
+    transform: translate(4px, 6px);
+  }
+
+  100% {
+    transform: translate(8px, -6px) rotate(8deg);
+  }
+}
+
+.photo .hero {
+  cursor: crosshair;
+}
+
+.intro {
+  z-index: 1;
+}
+
+.utilities {
+  z-index: 3;
+}
+
+@media (min-aspect-ratio: 11/10) {
+  .hero::before {
+    background:
+      linear-gradient(180deg, #00155148, transparent 18%, transparent 78%, #071e5155),
+      linear-gradient(90deg, #06255c6e, #061e6c55 32%, transparent 65%);
+  }
+}
+
+@media (min-aspect-ratio: 11/10) and (max-aspect-ratio: 14/10) {
+  .hero {
+    --head: calc(94svh - 58vw);
+    --size: 66vw;
+  }
+}
+
+@media (max-aspect-ratio: 1099/1000) {
+  .hero {
+    --size: min(49svh, 106vw);
+    --cx: max(55%, 97% - var(--size) * 0.47);
+    --head: calc(100% - var(--size) * 0.89);
+    --fire: calc(var(--cx) - 28%);
+
+    background: #072179;
+  }
+
+  .hero::before {
+    background: linear-gradient(#00124fa6, #04257375 42%, transparent 67%);
+  }
+
+  .sky {
+    inset: 0 -4% -5%;
+  }
+
+  .sky img {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    height: 69%;
+    object-position: 42% 50%;
+    mask-image: linear-gradient(transparent, black 30%);
+  }
+
+  .intro {
+    top: 31%;
+  }
+
+  .girl {
+    min-width: 315px;
+  }
+}
+
+@media (max-height: 750px) and (max-aspect-ratio: 1099/1000) {
+  .hero {
+    --size: clamp(315px, 48svh, 350px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dust .streak {
+    display: none;
+  }
+}
