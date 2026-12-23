@@ -1,0 +1,4 @@
+{
+  "help": "将工作区升级到指定的 X.Y.Z，同步内部依赖、插件目录和 uv.lock",
+  "arguments": [{ "name": "target" }]
+}

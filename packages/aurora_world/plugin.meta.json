@@ -2,13 +2,13 @@
   "schema_version": 2,
   "distribution": {
     "name": "aurora-world",
-    "version": "0.1.0",
+    "version": "0.8.0",
     "description": "AuroraBot world inputs and shared environment state",
     "requires-python": ">=3.12",
-    "dependencies": ["aurora-core>=0.1.0"],
+    "dependencies": ["aurora-core>=0.8.0,<0.9.0"],
     "optional-dependencies": {
-      "config": ["aurora-config>=0.1.0"],
-      "environment": ["aurora-config>=0.1.0", "httpx>=0.28,<1"]
+      "config": ["aurora-config>=0.8.0,<0.9.0"],
+      "environment": ["aurora-config>=0.8.0,<0.9.0", "httpx>=0.28,<1"]
     },
     "entry-points": {
       "aurora.plugins": {

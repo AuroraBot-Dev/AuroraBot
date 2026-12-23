@@ -2,19 +2,19 @@
   "schema_version": 2,
   "distribution": {
     "name": "aurora-cli",
-    "version": "0.1.0",
+    "version": "0.8.0",
     "description": "AuroraBot command-line interface",
     "requires-python": ">=3.12",
     "dependencies": [
-      "aurora-host>=0.1.0",
-      "aurora-core>=0.1.0",
-      "aurora-config>=0.1.0",
-      "aurora-logging>=0.1.0",
+      "aurora-host>=0.8.0,<0.9.0",
+      "aurora-core>=0.8.0,<0.9.0",
+      "aurora-config>=0.8.0,<0.9.0",
+      "aurora-logging>=0.8.0,<0.9.0",
       "rich>=14,<15",
       "tomlkit>=0.13,<1"
     ],
     "optional-dependencies": {
-      "api": ["aurora-api>=0.1.0"]
+      "api": ["aurora-api>=0.8.0,<0.9.0"]
     },
     "scripts": {
       "aurora": "aurora_cli.main:main"
@@ -134,9 +134,29 @@
         "CMD_DONK_SHOW": {
           "id": "org.aurora.cli:commands/donk/show",
           "kind": "command",
-          "summary": "显示 Python 工作区版本",
+          "summary": "显示 Python 和前端工作区版本",
           "provider": "aurora_cli.commands.donk",
           "contract": "donk_show",
+          "register_to": {
+            "id": "org.aurora.cli:registries/commands"
+          }
+        },
+        "CMD_DONK_VERIFY": {
+          "id": "org.aurora.cli:commands/donk/verify",
+          "kind": "command",
+          "summary": "检查工作区版本与内部依赖",
+          "provider": "aurora_cli.commands.donk",
+          "contract": "donk_verify",
+          "register_to": {
+            "id": "org.aurora.cli:registries/commands"
+          }
+        },
+        "CMD_DONK_BUMP": {
+          "id": "org.aurora.cli:commands/donk/bump",
+          "kind": "command",
+          "summary": "指定统一的工作区版本",
+          "provider": "aurora_cli.commands.donk",
+          "contract": "donk_bump",
           "register_to": {
             "id": "org.aurora.cli:registries/commands"
           }
@@ -439,7 +459,26 @@
           "format": "json",
           "file": "contracts/donk_show.json",
           "content": {
-            "help": "显示 Python 工作区版本"
+            "help": "显示 Python 和前端工作区版本"
+          }
+        },
+        "donk_verify": {
+          "format": "json",
+          "file": "contracts/donk_verify.json",
+          "content": {
+            "help": "只读核对工作区版本、内部依赖、插件目录和 uv.lock"
+          }
+        },
+        "donk_bump": {
+          "format": "json",
+          "file": "contracts/donk_bump.json",
+          "content": {
+            "help": "将工作区升级到指定的 X.Y.Z，同步内部依赖、插件目录和 uv.lock",
+            "arguments": [
+              {
+                "name": "target"
+              }
+            ]
           }
         },
         "donk_major": {
