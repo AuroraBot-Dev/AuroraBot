@@ -17,7 +17,8 @@
 
 ## 验证
 
-- `pnpm --filter @aurorabot/editor build`、`pnpm exec pyright apps/aurora_editor/dev tests/e2e/test_product_presets.py` 通过。
-- `uv run --locked pytest tests/e2e/test_product_presets.py -k "editor or two_agents" -q` 两项通过。复用双 Agent 夹具，新增一项独立验证 Editor 离线保存时同内容的不同文件不能互用版本、提示词转义与注释保留、过期保存不覆盖外部修改。
+- `pnpm --filter @aurorabot/editor build`、`pnpm exec pyright apps/aurora_editor/dev tests/e2e/test_configuration_editor.py tests/e2e/test_product_presets.py` 通过。
+- `uv run --locked pytest tests/e2e/test_configuration_editor.py tests/e2e/test_product_presets.py -q` 六项通过。两组用例共用双 Agent 装配。工作区的配置编辑用例验证同内容的不同文件不能互用版本、提示词转义与注释保留、过期保存不覆盖外部修改。产品预设用例在独立安装环境验证共享模型与提示词隔离，无需导入 Editor 源码。
+- `uv build tooling/aurora_meta_build --wheel --out-dir build/pr116-c795817e/meta`、`uv build --all-packages --wheel --find-links build/pr116-c795817e/meta --out-dir build/pr116-c795817e/wheels` 和 `uv run --locked python scripts/verify_wheels.py --wheels build/pr116-c795817e/wheels --python 3.12` 通过。工作区外安装、代表运行与恢复验收均通过。
 - Playwright 验证正式、基础对话、安装助手、本地项目与目录切换，反查模型输出、调整顺序、断开、撤销、预览以及项目蓝图往返。用双 Agent 临时装配接入本地查询脚本，验证共享模型筛选、具名提示词隔离、保存和冲突对比。未调用真实模型。
-- 同一环境实测 `pnpm exec uv run --locked aurora check` 通过，墙钟 11.1 秒。`pnpm exec uv run --locked aurora check --full` 通过，墙钟 53.8 秒，Python 1226 项、Vitest 134 项、原生终端 6 项。CLI 仍提示 `org.aurora.cli:configs/default` 登记接收方缺席。
+- 同一环境实测 `pnpm exec uv run --locked aurora check` 通过，墙钟 12.9 秒。MCP 工具和分发元数据用例各出现一次失败，分别复跑通过。使用新的临时目录执行 `pnpm exec uv run --locked aurora check --full` 通过，墙钟 56.3 秒，Python 1226 项、Vitest 134 项、原生终端 6 项。CLI 仍提示 `org.aurora.cli:configs/default` 登记接收方缺席。

@@ -3,6 +3,7 @@
 import asyncio
 import tomllib
 
+import pytest
 import tomli_w
 from aiohttp import ClientSession
 from aurora_agent.plugins.configuration._meta import REACT_DEFAULTS_STATE as CONFIG
@@ -11,8 +12,11 @@ from aurora_api.server import serve
 from aurora_config import CONFIGURATION
 from aurora_config.editor import ConfigurationEndpoint
 from aurora_config.editor_contract import describe_configuration
+from aurora_host import read_assembly
 from jsonschema import Draft202012Validator
+from test_product_presets import two_agent_assembly
 
+from apps.aurora_editor.dev.assets import asset_files, edit_asset, fingerprint
 from tests.fixtures.bot import seed, setup
 
 
@@ -124,3 +128,31 @@ def test_configuration_validation_and_failed_replace_keep_original(tmp_path, mon
             await host.stop()
 
     asyncio.run(scenario())
+
+
+def test_editor_saves_only_the_selected_prompt_at_its_read_revision(tmp_path):
+    """两份内容相同的提示词也不能互用保存凭据，外部编辑后保留磁盘版本。"""
+    assembly = tmp_path / "assembly.toml"
+    assembly.write_bytes(tomli_w.dumps(two_agent_assembly()).encode())
+    files = asset_files(tmp_path, tmp_path, read_assembly(assembly), templates=False)
+    alice, bob = files["alice_defaults"], files["bob_defaults"]
+    original = b'# prompt\nsystem_prompt = ""\n'
+    for owner in ("alice", "bob"):
+        path = tmp_path / f"instances/{owner}/org.aurora.agent/react_defaults.toml"
+        path.parent.mkdir(parents=True)
+        path.write_bytes(original)
+    request = {
+        "revision": fingerprint(assembly, assembly.read_bytes()),
+        "assetRevision": edit_asset(alice, assembly, {})["revision"],
+        "changes": {"system_prompt": '第一行\n"第二行"'},
+    }
+    with pytest.raises(ValueError):
+        edit_asset(bob, assembly, request)
+    edit_asset(alice, assembly, request)
+    assert tomllib.loads(alice.path.read_text(encoding="utf-8")) == request["changes"]
+    assert alice.path.read_bytes().startswith(b"# prompt\n")
+    assert bob.path.read_bytes() == original
+    alice.path.write_bytes(b'system_prompt = "external"')
+    with pytest.raises(ValueError):
+        edit_asset(alice, assembly, request)
+    assert tomllib.loads(alice.path.read_text(encoding="utf-8")) == {"system_prompt": "external"}
