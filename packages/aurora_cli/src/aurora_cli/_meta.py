@@ -15,6 +15,8 @@ CMD_CTX_DELETE = Id("org.aurora.cli:commands/ctx/delete")
 CMD_CTX_LIST = Id("org.aurora.cli:commands/ctx/list")
 CMD_CTX_WATCH = Id("org.aurora.cli:commands/ctx/watch")
 CMD_DONK_SHOW = Id("org.aurora.cli:commands/donk/show")
+CMD_DONK_VERIFY = Id("org.aurora.cli:commands/donk/verify")
+CMD_DONK_BUMP = Id("org.aurora.cli:commands/donk/bump")
 CMD_DONK_MAJOR = Id("org.aurora.cli:commands/donk/major")
 CMD_DONK_MINOR = Id("org.aurora.cli:commands/donk/minor")
 CMD_DONK_PATCH = Id("org.aurora.cli:commands/donk/patch")
@@ -62,6 +64,12 @@ HOST_DEFINITIONS = {
     ),
     CMD_DONK_SHOW: Definition(
         CMD_DONK_SHOW, "command", "aurora_cli.commands.donk", register_to=Id("org.aurora.cli:registries/commands")
+    ),
+    CMD_DONK_VERIFY: Definition(
+        CMD_DONK_VERIFY, "command", "aurora_cli.commands.donk", register_to=Id("org.aurora.cli:registries/commands")
+    ),
+    CMD_DONK_BUMP: Definition(
+        CMD_DONK_BUMP, "command", "aurora_cli.commands.donk", register_to=Id("org.aurora.cli:registries/commands")
     ),
     CMD_DONK_MAJOR: Definition(
         CMD_DONK_MAJOR, "command", "aurora_cli.commands.donk", register_to=Id("org.aurora.cli:registries/commands")

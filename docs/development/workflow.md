@@ -64,6 +64,23 @@ catalog 读取已安装发行包的静态目录，不导入插件或创建资源
 
 新架构仍处于 pre-stable 阶段，继续使用 `0.x`，不承诺公共接口已经稳定。本轮发布准备目标暂定 `v0.8.0`，使用 `release/v0.8.0`；这是下一版的准备目标，不表示已经发布或通过发布验收。当前包版本仍为 `0.1.0`，发行版本、内部包版本及依赖兼容范围须在发布准备中明确并落实，不能仅凭创建分支视为版本升级完成。
 
+## 工作区版本
+
+在仓库根目录安装开发依赖后，使用 `aurora donk` 管理版本。以下示例先列出当前版本，再指定发布目标，最后只读检查工作区。
+
+```powershell
+uv run --locked aurora donk show
+uv run --locked aurora donk bump 0.8.0
+uv run --locked aurora donk verify
+```
+
+目标使用 `X.Y.Z`，不含标签前缀。也可以用 `donk patch`、`donk minor` 或 `donk major` 递增对应部分。版本不一致时先按 `show` 的输出核对各包。命令不会提交、创建标签或发布。
+
+- 根安装包、uv 工作区成员、前端根项目和 `apps/`、`packages/` 下的 `@aurorabot/*` 共用版本。外部工具链保留各自版本。
+- 内部运行依赖包含可选功能，最低版本为本次版本，上界为下一个次版本。例如 `0.8.0` 使用 `>=0.8.0,<0.9.0`。同一系列的补丁须保持向后兼容。构建和开发使用的 `aurora-meta-build` 精确匹配工作区版本。
+- 命令从清单重新生成受影响的 `plugin.meta.json`，使用工作区 Prettier 格式化，再执行 `uv lock`。写入、格式化或锁定失败时恢复原文件。前端内部依赖保留 `workspace:*`，通过 `pnpm install --frozen-lockfile` 验证现有锁文件。
+- `donk verify` 核对各包版本、内部依赖范围、插件产物与 `uv.lock`。更新后还需按上文执行完整检查、构建 wheel 并在独立环境验收。
+
 ## CI 与发布
 
 GitHub 的 `CI` 工作流对 `nightly`、`dev`、`main` 和 `release/**` 的 push 及目标为这些分支的 PR 执行 Python 3.12 / 3.13 完整检查，使用 `.node-version`、`packageManager` 与锁文件安装环境。Python 3.12 作业额外构建全部 wheel 和 Panel、运行工作区外安装矩阵，并保存 Actions 产物。原生 TUI 验收包含在 `aurora check --full` 中。`apps/landing` 目前仅有工作区包声明。
