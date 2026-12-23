@@ -62,7 +62,7 @@ catalog 读取已安装发行包的静态目录，不导入插件或创建资源
 
 发布准备从 `main` 切出 `release/<目标版本>`，隔离该版本的验收与必要修复。分支名不等于已发布版本；不得借发布准备夹带下一周期功能。发布修复应合回 `main` 并同步至 `dev`、`nightly`。当前 Release 工作流仍要求标签提交属于 `main`，因此发布前需将相应发布准备合入 `main`；仅创建 release 分支不会启用从该分支直接发布。
 
-新架构仍处于 pre-stable 阶段，继续使用 `0.x`，不承诺公共接口已经稳定。本轮发布准备目标暂定 `v0.8.0`，使用 `release/v0.8.0`；这是下一版的准备目标，不表示已经发布或通过发布验收。当前包版本仍为 `0.1.0`，发行版本、内部包版本及依赖兼容范围须在发布准备中明确并落实，不能仅凭创建分支视为版本升级完成。
+新架构继续使用 `0.x`。不同次版本之间可能调整公共接口。当前在 `release/v0.8.0` 准备 `v0.8.0`，工作区声明的版本为 `0.8.0`。实际发布时间和分发产物以 GitHub Release 为准。
 
 ## 工作区版本
 
@@ -83,10 +83,10 @@ uv run --locked aurora donk verify
 
 ## CI 与发布
 
-GitHub 的 `CI` 工作流对 `nightly`、`dev`、`main` 和 `release/**` 的 push 及目标为这些分支的 PR 执行 Python 3.12 / 3.13 完整检查，使用 `.node-version`、`packageManager` 与锁文件安装环境。Python 3.12 作业额外构建全部 wheel 和 Panel、运行工作区外安装矩阵，并保存 Actions 产物。原生 TUI 验收包含在 `aurora check --full` 中。`apps/landing` 目前仅有工作区包声明。
+GitHub 的 `CI` 工作流对 `nightly`、`dev`、`main` 和 `release/**` 的 push 及目标为这些分支的 PR 执行 Python 3.12 / 3.13 完整检查。工作流使用 `.node-version`、`packageManager` 与锁文件安装环境，先运行 `aurora donk verify`，再执行 `aurora check --full`，其中包含原生 TUI 验收。Python 3.12 作业额外构建全部 wheel 和 Panel、运行工作区外安装矩阵，并保存 Actions 产物。
 
 `apps/docsite` 使用 VitePress 2.x，独立维护使用指南；`docs/` 维护架构、决策和开发参考。根目录执行 `pnpm --filter @aurorabot/docsite dev` 启动文档站，`pnpm --filter @aurorabot/docsite build` 构建静态产物到 `apps/docsite/.vitepress/dist`。独立 `Docs` 工作流在相关 PR 中验证构建，合入 `main` 后自动发布到 GitHub Pages；支持从 `main` 手动重新发布，未绑定自定义域名。部署路径、环境设置与维护说明见[维护文档站](docsite.md)。
 
 维护者发布时先在单独的版本 PR 中同步工作区包版本，然后为已合入 `main` 的提交创建尚未使用的 `vX.Y.Z` 或 `vX.Y.Z-alpha/beta/rc.N` 标签。在 Actions 中从 `main` 手动运行 `Release` 并填写该标签。流程验证标签存在、主线归属及全部 Python 包版本，复用 CI 验证标签指向的确定提交，通过后创建附带 wheel 的 GitHub Release；不上传 PyPI，不自动创建或移动标签，不覆盖现有 Release。
 
-历史标签和 Release 保持原样。当前包版本为 `0.1.0`，不表示要覆盖旧版本的同名标签；后续正式版本号由维护者单独决定。`archive/pre-next` 保存历史接入前的旧主线，`archive/next/*` 原样保存 AuroraBot-next 的各分支引用，未合并分支的保留不表示其功能被并入 `main`。历史接入 PR 必须选择 merge commit，不能 squash 或 rebase。
+历史标签和 Release 保持原样。`archive/pre-next` 保存历史接入前的旧主线，`archive/next/*` 原样保存 AuroraBot-next 的各分支引用，未合并分支的保留不表示其功能被并入 `main`。历史接入 PR 必须选择 merge commit，不能 squash 或 rebase。

@@ -126,11 +126,11 @@ assert not blocked.intersection(name.split('.')[0] for name in sys.modules)
     assert first["sequences"] == [1, 2] and restored["sequences"] == [1, 2, 3]
 
 
-def test_world_distribution_owns_records_sources_and_lifecycle_definitions():
+def test_world_distribution_owns_records_sources_and_lifecycle_definitions(internal_version_range):
     assert metadata.requires("aurora-world") == [
-        "aurora-core>=0.1.0",
-        "aurora-config>=0.1.0; extra == 'config'",
-        "aurora-config>=0.1.0; extra == 'environment'",
+        f"aurora-core{internal_version_range}",
+        f"aurora-config{internal_version_range}; extra == 'config'",
+        f"aurora-config{internal_version_range}; extra == 'environment'",
         "httpx<1,>=0.28; extra == 'environment'",
     ]
     records, sources = load_plugins(enabled=["aurora_world.records", "aurora_world.sources"])

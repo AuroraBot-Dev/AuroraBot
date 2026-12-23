@@ -1,8 +1,19 @@
-"""供各包测试复用的 agent 装配，按需加载执行依赖。"""
+"""供各包与工作区验证复用的版本约束和 Agent 装配。"""
 
+import tomllib
 from contextlib import contextmanager
+from pathlib import Path
 
 import pytest
+
+
+@pytest.fixture(scope="session")
+def internal_version_range() -> str:
+    """按根包版本核对已安装发行包的兼容范围，采用 wheel 元数据的排列顺序。"""
+    with Path(__file__).with_name("pyproject.toml").open("rb") as source:
+        version = tomllib.load(source)["project"]["version"]
+    major, minor, _ = version.split(".")
+    return f"<{major}.{int(minor) + 1}.0,>={version}"
 
 
 @pytest.fixture

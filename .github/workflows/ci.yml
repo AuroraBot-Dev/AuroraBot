@@ -48,6 +48,8 @@ jobs:
         run: |
           uv sync --locked --all-packages
           pnpm install --frozen-lockfile
+      - name: 核对工作区版本和内部依赖
+        run: uv run --locked aurora donk verify
       - name: 完整检查
         run: pnpm exec uv run --locked aurora check --full
       - name: 构建全部 wheel 与 Panel
