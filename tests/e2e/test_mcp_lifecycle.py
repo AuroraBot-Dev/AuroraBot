@@ -61,12 +61,12 @@ assert not any(name == item or name.startswith(item + '.') for name in sys.modul
     }
 
 
-def test_mcp_distribution_and_plugin_boundaries():
+def test_mcp_distribution_and_plugin_boundaries(internal_version_range):
     requirements = metadata.requires("aurora-mcp")
     assert requirements is not None
     assert not any(item.startswith(("aurora-agent", "aurora-model", "aurora-bot")) for item in requirements)
-    assert "aurora-tools>=0.1.0; extra == 'tools'" in requirements
-    assert "aurora-world[config]>=0.1.0; extra == 'world'" in requirements
+    assert f"aurora-tools{internal_version_range}; extra == 'tools'" in requirements
+    assert f"aurora-world[config]{internal_version_range}; extra == 'world'" in requirements
     assert "mcp==2.3.0" in requirements
     plugins = load_plugins(enabled=["aurora_config", "aurora_mcp"])
     plugin = next(item for item in plugins if item.name == "aurora_mcp")

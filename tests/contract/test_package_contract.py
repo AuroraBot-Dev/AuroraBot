@@ -5,13 +5,13 @@ from importlib import metadata
 from aurora_core.discovery import ENTRY_POINT_GROUP, load_plugins
 
 
-def test_host_dependencies_and_control_distribution_boundary():
+def test_host_dependencies_and_control_distribution_boundary(internal_version_range):
     assert set(metadata.requires("aurora-host") or ()) == {
-        "aurora-core>=0.1.0",
-        "aurora-config>=0.1.0",
-        "aurora-control>=0.1.0",
+        f"aurora-core{internal_version_range}",
+        f"aurora-config{internal_version_range}",
+        f"aurora-control{internal_version_range}",
     }
-    assert metadata.requires("aurora-control") == ["aurora-core>=0.1.0"]
+    assert metadata.requires("aurora-control") == [f"aurora-core{internal_version_range}"]
     entries = [point for point in metadata.entry_points(group=ENTRY_POINT_GROUP) if point.name == "aurora_control"]
     assert len(entries) == 1
     assert entries[0].value == "aurora_control:plugin"
