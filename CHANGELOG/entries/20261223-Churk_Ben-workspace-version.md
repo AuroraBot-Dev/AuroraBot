@@ -2,7 +2,7 @@
 
 - 日期：2026-12-23
 - 贡献者：Churk_Ben
-- 关联 PR：待创建
+- 关联 PR：[#120](https://github.com/AuroraBot-Dev/AuroraBot/pull/120)
 
 ## 行为变化
 
@@ -22,4 +22,4 @@
 - `uv run --locked aurora donk bump 0.8.0`、`uv sync --locked --all-packages`、`pnpm install --frozen-lockfile`、`uv run --locked aurora donk verify` 和 `uv run --locked aurora-meta generate --check` 通过。临时副本中模拟锁定失败，36 个文件原样恢复。分别改动前端版本、依赖上界和插件目录，核对命令均拒绝且不改写文件。
 - `pnpm exec uv run --locked aurora check` 用时 11.3 秒。`pnpm exec uv run --locked aurora check --full` 用时 52.0 秒，Python 1226 项、Vitest 134 项、原生终端 6 项通过。CLI 仍提示 `org.aurora.cli:configs/default` 登记接收方缺席。
 - `uv build tooling/aurora_meta_build --wheel --out-dir build/release-0.8.0/meta` 和 `uv build --all-packages --wheel --find-links build/release-0.8.0/meta --out-dir build/release-0.8.0/wheels` 通过。核对了 16 个 wheel 的版本、52 处内部运行依赖、12 份打包目录及源码中的 13 处构建工具约束。
-- `uv run --locked python scripts/verify_wheels.py --wheels build/release-0.8.0/wheels --python 3.12` 通过独立安装、代表运行与恢复验收。`pnpm -r --if-present run build` 构建 Editor、Panel、文档站和落地页通过。本次在本地验收，未触发远端发布。
+- `uv run --locked python scripts/verify_wheels.py --wheels build/release-0.8.0/wheels --python 3.12` 通过独立安装、代表运行与恢复验收。`pnpm -r --if-present run build` 构建 Editor、Panel、文档站和落地页通过。预发布范围和安装注意事项见 [v0.8.0-alpha.1 摘要](../releases/v0.8.0-alpha.1.md)。
