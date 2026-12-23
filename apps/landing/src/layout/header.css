@@ -1,0 +1,288 @@
+header {
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 5;
+  justify-content: space-between;
+  height: clamp(80px, 10.5vh, 108px);
+  padding: 0 var(--edge);
+  color: white;
+  text-shadow: 0 1px 12px #12337642;
+  transition: 0.35s;
+}
+
+header.solid {
+  height: 70px;
+  color: var(--night);
+  text-shadow: none;
+  background: #fbfdfff2;
+  box-shadow: 0 1px 0 #26376014;
+  backdrop-filter: blur(20px);
+}
+
+.brand {
+  gap: 8px;
+  font-size: 1.48rem;
+  font-weight: 700;
+  letter-spacing: -0.045em;
+}
+
+.brand img {
+  display: block;
+  width: 37px;
+  margin-left: -5px;
+}
+
+header:not(.solid) img {
+  filter: brightness(0) invert(1);
+}
+
+nav {
+  position: absolute;
+  left: 50%;
+  gap: clamp(30px, 3.3vw, 66px);
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+nav a {
+  position: relative;
+  padding: 12px 0;
+  font-size: 0.96rem;
+  font-weight: 700;
+  opacity: 0.86;
+  transition: 0.3s;
+}
+
+nav a[aria-current],
+nav a:hover {
+  opacity: 1;
+}
+
+nav a::after {
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  width: 18px;
+  height: 2px;
+  content: '';
+  background: currentcolor;
+  border-radius: 3px;
+  transform: translateX(-50%) scaleX(0);
+  transition: 0.3s;
+}
+
+nav a[aria-current]::after,
+nav a:hover::after {
+  transform: translateX(-50%);
+}
+
+.actions {
+  gap: 23px;
+}
+
+.lang {
+  gap: 6px;
+  min-height: 42px;
+}
+
+.langs {
+  position: relative;
+}
+
+.popover,
+.open {
+  color: var(--night);
+  background: #fff;
+  border-radius: 16px;
+  box-shadow: 0 8px 34px #08173d29;
+}
+
+.popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: -14px;
+  min-width: 145px;
+  padding: 6px;
+}
+
+.popover button {
+  justify-content: space-between;
+  width: 100%;
+  padding: 11px 12px;
+  font-size: 0.9rem;
+  border-radius: 11px;
+}
+
+.popover button:hover,
+.open a:hover {
+  background: #f1f6ff;
+}
+
+.github {
+  gap: 9px;
+  padding: 10px 18px;
+  font-size: 0.95rem;
+  font-weight: 540;
+  background: #1034781c;
+  border: 1px solid #ffffff80;
+  border-radius: 40px;
+  transition: 0.25s;
+}
+
+.github img {
+  width: 19px;
+}
+
+.github:hover,
+.play:hover,
+.scenery:hover {
+  background-color: #ffffff36;
+}
+
+.solid .github {
+  background: white;
+  border-color: #dae1f4;
+}
+
+.menu {
+  display: none;
+}
+
+@media (max-width: 1120px) {
+  nav {
+    gap: 24px;
+  }
+
+  .actions {
+    gap: 16px;
+  }
+
+  .ja nav {
+    gap: 15px;
+  }
+
+  .en nav {
+    gap: 18px;
+  }
+}
+
+@media (max-width: 960px) {
+  header,
+  header.solid {
+    height: 70px;
+  }
+
+  .menu {
+    display: flex;
+    width: 30px;
+    height: 44px;
+  }
+
+  nav {
+    display: none;
+  }
+
+  nav.open {
+    top: calc(100% - 3px);
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    width: calc(100% - 2 * var(--edge));
+    padding: 10px;
+  }
+
+  nav a {
+    width: 100%;
+    text-align: center;
+    border-radius: 10px;
+  }
+
+  .actions {
+    gap: 22px;
+  }
+
+  .lang {
+    gap: 3px;
+  }
+}
+
+@media (max-width: 650px) {
+  .brand {
+    gap: 5px;
+    font-size: 1.22rem;
+  }
+
+  .brand img {
+    width: 30px;
+    margin-left: -4px;
+  }
+
+  .github {
+    padding: 0;
+    background: none;
+    border: none;
+  }
+
+  .github span,
+  .lang svg + svg {
+    display: none;
+  }
+
+  .github img {
+    width: 21px;
+  }
+
+  .actions {
+    gap: 18px;
+  }
+
+  .menu {
+    width: 24px;
+  }
+
+  .popover {
+    right: -53px;
+  }
+}
+
+.listen {
+  width: 32px;
+  height: 40px;
+  color: #284f98;
+}
+
+.audio-error {
+  position: fixed;
+  top: 84px;
+  left: 50%;
+  z-index: 6;
+  padding: 12px 18px;
+  color: var(--night);
+  background: white;
+  border-radius: 14px;
+  box-shadow: 0 4px 30px #061b5030;
+  transform: translateX(-50%);
+}
+
+@media (min-width: 801px) and (max-width: 1060px) {
+  header.solid .github span {
+    display: none;
+  }
+
+  header.solid .github {
+    width: 36px;
+    padding: 0;
+  }
+}
+
+@media (max-width: 390px) {
+  header.solid .actions {
+    gap: 10px;
+  }
+
+  .listen {
+    width: 24px;
+  }
+}

@@ -3,10 +3,11 @@ AuroraBot landing page · Third-party notices
 KunUI (@kungal/ui-vue, ui-core, ui-tokens) 2.66.0 · AGPL-3.0-only
 Lucide Vue · ISC and MIT
 Vue · MIT
-Noto Serif CJK, Inter, Playfair Display · SIL Open Font License
+Black Sugar Plum Candy (黑糖话梅), Inter, Noto Serif CJK (Aurore.pdf) · SIL Open Font License
 GitHub icon · Simple Icons
 AuroraBot flame · Font Awesome Free 7.1.0, Fonticons, Inc. · CC BY 4.0
 https://fontawesome.com/license/free
+Coast recording · Generated with OpenAI Sound for AuroraBot, gain adjusted and faded
 Music · Erik Satie, Gymnopédie No. 1 · CC0 recording, source below
 
                     GNU AFFERO GENERAL PUBLIC LICENSE
@@ -670,6 +671,7 @@ specific requirements.
 if any, to sign a "copyright disclaimer" for the program, if necessary.
 For more information on this, and how to apply and follow the GNU AGPL, see
 <https://www.gnu.org/licenses/>.
+
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: noto-cjk
 Upstream-Contact: https://github.com/notofonts/noto-cjk/issues
@@ -1090,11 +1092,16 @@ INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
 DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
-Copyright 2017 The Playfair Display Project Authors (https://github.com/clauseggers/Playfair-Display), with Reserved Font Name "Playfair Display". PlayfairDisplay-Italic[wght].ttf: Copyright 2017 The Playfair Display Project Authors (https://github.com/clauseggers/Playfair-Display), with Reserved Font Name "Playfair Display".
+
+Black Sugar Plum Candy · WOFF2 subset for the landing page
+Copyright 2019-2026 LXGW (https://github.com/lxgw/BlackSugarPlumCandy)
+Copyright 2014-2025 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'. Source is a trademark of Adobe in the United States and/or other countries.
+Copyright 2015 M+ FONTS PROJECT
+Copyright 2018 The BM JUA Project Authors
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
-http://scripts.sil.org/OFL
+https://openfontlicense.org
 
 
 -----------------------------------------------------------
@@ -1183,6 +1190,7 @@ INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
 DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
+
 ISC License
 
 Copyright (c) 2026 Lucide Icons and Contributors

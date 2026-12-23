@@ -1,0 +1,97 @@
+.ending {
+  padding: clamp(90px, 10vw, 168px) 7vw;
+  text-align: center;
+}
+
+.farewell {
+  width: 64px;
+  filter: drop-shadow(0 0 18px #61f2fe99);
+  animation: float 5s ease-in-out infinite alternate;
+}
+
+.ending .ctas {
+  flex-direction: column;
+  justify-content: center;
+}
+
+.reread,
+footer button {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  padding: 8px 0;
+  font-size: 0.93rem;
+}
+
+.reread:hover,
+footer :is(a, button):hover {
+  text-decoration: underline;
+}
+
+.credit-links {
+  display: grid;
+  gap: 20px;
+  padding: 40px;
+  color: var(--night);
+  text-align: left;
+}
+
+.credit-links a:hover {
+  color: var(--blue);
+}
+
+footer {
+  flex-wrap: wrap;
+  gap: 28px;
+  padding: 44px var(--edge);
+  font-size: 0.9rem;
+  border-top: 1px solid #fff3;
+}
+
+footer .brand {
+  margin-right: auto;
+  font-size: 1.25rem;
+}
+
+.twilight footer .brand img {
+  filter: brightness(0) invert(1);
+}
+
+footer .brand img {
+  width: 31px;
+}
+
+@media (max-width: 650px) {
+  .ending h2 {
+    font-size: clamp(1.4rem, 6.65vw, 2.25rem);
+    text-wrap: balance;
+  }
+
+  footer {
+    gap: 12px;
+    padding: 24px 4vw;
+    font-size: 0.85rem;
+  }
+
+  footer button {
+    font-size: inherit;
+  }
+
+  footer .brand {
+    font-size: 1rem;
+  }
+
+  footer .brand img {
+    width: 22px;
+  }
+}
+
+@media (max-width: 370px) {
+  footer .brand {
+    font-size: 0;
+  }
+
+  footer .brand img {
+    width: 29px;
+  }
+}

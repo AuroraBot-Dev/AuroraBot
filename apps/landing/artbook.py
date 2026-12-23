@@ -19,7 +19,7 @@ data = json.loads(
             "node",
             "--input-type=module",
             "-e",
-            "import {texts,times} from './src/copy.js';console.log(JSON.stringify({...texts.zh,times}))",
+            "import {texts,times} from './src/content/copy.js';console.log(JSON.stringify({...texts.zh,times}))",
         ]
     )
 )
