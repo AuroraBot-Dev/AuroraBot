@@ -22,6 +22,7 @@
   --blue: #285ad3;
   --night: #101f40;
   --body: #43546f;
+  --bar-height: 70px;
   --edge: clamp(24px, 5.4vw, 140px);
   --display: candy, 'Hiragino Maru Gothic ProN', 'PingFang SC', sans-serif;
   --ease: cubic-bezier(0.22, 0.65, 0.25, 1);

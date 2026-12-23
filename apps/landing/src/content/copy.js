@@ -94,7 +94,7 @@ export const texts = {
     credits: '第三方许可',
     code: '本站源码',
     contribute: '参与贡献',
-    againStory: '重读故事',
+    top: '返回顶部',
     full: '查看全图',
   },
   en: {
@@ -192,7 +192,7 @@ export const texts = {
     credits: 'Licenses',
     code: 'Site source',
     contribute: 'Contribute',
-    againStory: 'Read again',
+    top: 'Back to top',
     full: 'See full sheet',
   },
   ja: {
@@ -290,7 +290,7 @@ export const texts = {
     credits: 'ライセンス',
     code: 'ソース',
     contribute: '貢献する',
-    againStory: 'もう一度読む',
+    top: 'ページ上部へ',
     full: '全体を見る',
   },
 };
