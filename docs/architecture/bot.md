@@ -2,7 +2,7 @@
 
 **Bot 是用户创建、命名和管理的独立运行个体。** 新建一个 Bot，意味着在 `data/` 下为它创建一个专属目录，并为它划出逻辑上独立的世界、感知、规划、行动和记忆空间。
 
-本文记录产品设计目标。当前版本仍由用户或启动入口指定数据目录，尚未实现按名称创建和管理多个 Bot 的流程。
+本文记录产品设计目标与当前已实现的个体身份、目录管理边界。当前版本已支持在 `data/` 下创建、发现、选择和迁移 Bot 数据根目录；Editor 入口和完整双 Bot 运行验收仍按路线推进。
 
 评估新功能时，先问它如何帮助一个 Bot 独立感知、作出决定、采取行动，并在重启后保留自己的经历。[开发路线](#开发路线)据此安排优先级。产品职责的划分沿用现有[包边界](overview.md)，具体的运行需求再决定是否调整底层接口。
 
@@ -20,12 +20,14 @@
 
 | 身份 | 回答的问题 |
 | --- | --- |
-| `bot_id`（拟议） | 这份数据和经历属于哪个个体？改名、更换模型或替换执行流程后，如何认出同一个 Bot？ |
+| `bot_id` | 这份数据和经历属于哪个个体？改名、更换模型或替换执行流程后，如何认出同一个 Bot？ |
 | `instance_id` | 当前装配中使用哪个组件实例？ |
 | `run_id` | 这是哪一次运行？ |
 | `execution_id` | 这是运行中的哪一次调用？ |
 
-现有[执行身份与状态地址](execution.md#身份与地址)继续定位组件和调用。运行所有者负责调度各自的 Agent。即使 Alice 和 Bob 的装配中都有名为 `main` 的 Agent，访问状态、调用工具和恢复数据时也必须能区分所属 Bot。`bot_id` 的生成、保存和传递方式仍待设计。
+现有[执行身份与状态地址](execution.md#身份与地址)继续定位组件和调用。运行所有者负责调度各自的 Agent。即使 Alice 和 Bob 的装配中都有名为 `main` 的 Agent，访问状态、调用工具和恢复数据时也必须能区分所属 Bot。
+
+`bot_id` 是显示名规范化（NFC、去除首尾空白）后 SHA-256 的前 16 位小写十六进制，稳定且可复算。每个 Bot 放在 `data/<bot_id>/`，目录内 `bot.toml` 保存 `schema_version`、`bot_id` 和 `display_name`；加载时核对三者一致，目录名或元数据被手工改动时明确拒绝。显示名支持 Unicode，并按 NFC + casefold 去重；改名只改显示名语义，但会重新计算 `bot_id` 并迁移目录。当前一个宿主实例只加载一个 Bot 数据根目录；后续若复用宿主实例，需要把 `bot_id` 继续传递到运行和存储边界。
 
 Alice 内部的对话 Agent 和规划 Agent 可以通过显式绑定读取同一份世界记录、使用她的记忆，并协作维护计划。每个 Agent 能访问哪些资源由 Alice 的装配决定。Bob 要了解 Alice 的计划，则需要 Alice 通过双方约定的渠道传递相关信息。
 
@@ -33,11 +35,12 @@ Alice 内部的对话 Agent 和规划 Agent 可以通过显式绑定读取同一
 
 用户在 Editor 选择「新建 Bot」并命名。系统为这个个体创建专属目录，在目录内初始化配置和装配。后续产生的日志、快照、插件数据和数据库都归这个 Bot 管理。新建操作不能复用或覆盖另一个 Bot 的已有目录。
 
-以下示例沿用当前数据目录内部的组织方式，展示 Alice 和 Bob 的数据归属。目录用显示名举例，具体命名规则仍待确定。
+以下示例沿用当前数据目录内部的组织方式，展示 Alice 和 Bob 的数据归属。目录名是稳定 `bot_id`，显示名保存在各自的 `bot.toml` 中。例如 Alice 对应 `3bc51062973c458d`，Bob 对应 `cd9fb1e148ccd844`。
 
 ```text
 data/
-├── Alice/
+├── 3bc51062973c458d/          # Alice
+│   ├── bot.toml               # bot_id、display_name 与 schema_version
 │   ├── config/
 │   │   ├── host.toml          # 选择装配文件
 │   │   ├── assembly.toml      # 插件、实例、状态地址和接线
@@ -45,7 +48,8 @@ data/
 │   ├── framework/             # 业务快照和框架存储
 │   ├── namespaces/            # 插件数据，含世界事件和记忆数据库
 │   └── logs/                  # 运行日志
-└── Bob/
+└── cd9fb1e148ccd844/          # Bob
+    ├── bot.toml
     ├── config/
     ├── framework/
     ├── namespaces/
@@ -90,9 +94,15 @@ data/
 
 ## 实现现状与迁移边界
 
-当前[正式启动入口](../../scripts/bot.py)默认把 `data/` 本身作为一个数据根目录，也可通过 `--data-dir` 指定其他目录。[预设初始化](../../packages/aurora_bot/src/aurora_bot/preset.py)在所选根目录下补齐配置，[框架存储](../../packages/aurora_core/src/aurora_core/directories.py)在该根目录下分配快照和命名空间目录。现有[双 Agent 装配](../reference/assembly-file.md#实例级配置绑定)验证了提示词分离和模型共享，跨 Bot 的独立性需要另行验收。
+[正式启动入口](../../scripts/bot.py)支持选择 Bot 数据根目录：
 
-目标布局将 `data/` 作为多个 Bot 目录的父目录。显示名与稳定身份如何对应、重名与改名如何处理、旧目录如何迁移仍待确定。迁移方案需保留现有配置、装配、快照和数据库，不能静默移动、覆盖或删除用户数据。
+- `--bot <bot_id>` 加载 `data/<bot_id>/`，并核对 `bot.toml` 与目录名；不存在或元数据不一致时明确报错。
+- 未指定 `--bot` 时，`data/` 根目录存在 `config/host.toml`（包括旧布局或直接传入的单个 Bot 目录）时沿用原目录；只有一个新 Bot 时自动选择该目录；存在多个新 Bot 时要求显式指定 `--bot`；空目录保持原有自动初始化根目录的行为。
+- `--data-dir` 仍可直接指向任意数据根目录，原用法不变。
+
+[Bot 目录管理](../../packages/aurora_bot/src/aurora_bot/bots.py)复用[预设初始化](../../packages/aurora_bot/src/aurora_bot/preset.py)和[框架目录分配](../../packages/aurora_core/src/aurora_core/directories.py)：创建时先在临时目录补齐预设配置并分配框架目录，再一次性改名为 `data/<bot_id>/`，不覆盖或复用已有目录；改名会重新计算 `bot_id` 并迁移目录，元数据替换或目录移动失败时回滚到原路径。旧数据不做自动迁移，根目录布局在显式迁移前继续可用；需要迁移时运行 `aurora bot migrate <显示名>`（或 `scripts/bot.py migrate <显示名>`），将旧根目录内容移入新身份目录并写入 `bot.toml`。其他管理入口为 `aurora bot create <显示名>`、`aurora bot list` 和 `aurora bot rename <bot_id> <新显示名>`。这些命令不启动模型或后台任务。
+
+当前已有用例验证了单个 Bot 的目录创建、发现、改名与迁移回滚，以及同一预设创建的两个 Bot 各自使用独立宿主实例启动、停止和重启时，提示词、快照和运行状态互不影响。共用事件来源下的世界消费、长期记忆隔离和备份恢复等完整双 Bot 场景仍待后续验收。
 
 ## 开发路线
 
