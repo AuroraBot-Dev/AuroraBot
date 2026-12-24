@@ -14,6 +14,8 @@ pnpm editor
 
 打开[本地工作区](http://127.0.0.1:5174/)，默认进入「我的 Bots」。新建时填写显示名，选择正式预设（`default`）或基础对话（`simple`），创建后直接进入工作区。要继续编辑已有 Bot，在列表中核对显示名和 `bot_id` 后打开。
 
+![「我的 Bots」左侧列出 Alice 和 Bob，右侧可填写显示名并选择初始预设](images/editor-bots.png)
+
 Editor 核对 `data/<bot_id>/bot.toml` 中的身份，按该目录下 `config/host.toml` 的 `assembly_file` 在这个 Bot 的 `config/` 内定位实际装配。工作区只展示该 Bot 的工作流程、装配和关联资产。切换 Agent 仍在同一个 Bot 内。没有 ReAct 实例时进入项目视图。
 
 从顶栏返回列表可改选 Bot。有未保存的装配草稿时，确认提示会列出当前 Bot 的显示名和 ID，核对后再决定继续编辑或放弃。**浏览器整页刷新会回到「我的 Bots」**，重新打开 Bot 时读取磁盘文件。
@@ -25,6 +27,8 @@ Editor 核对 `data/<bot_id>/bot.toml` 中的身份，按该目录下 `config/ho
 1. 在「推理」中选「调用模型」。右侧显示阶段、调用插头和优先级。点击实例状态 `output`，在「ID 与状态」查看同一地址的 `model_call.output`、`defaults.model_output` 和 `runtime.model_output`。搜索框也支持查找实例、角色和定位字段。
 2. 点击 `defaults.model_output`，从「资产与配置」进入 `infer` 下的「解析模型响应」。回到流程后可以改接、调整优先级、断开或添加调用。「在蓝图中打开」会定位到项目蓝图的相应阶段。
 3. 从「资产与配置」搜索 `chat` 可以查看模型档案名及使用它的实例。「共享」筛选列出多个 Agent 使用的同一实例或同一配置文件。一个模型实例可被多个 Agent 使用，各自的提示词也可以绑定到不同文件。
+
+![Alice 的 main 工作区：选中「调用模型」后，右侧显示已保存的优先级 5 和模型调用配置入口](images/editor-workspace.png)
 
 [工作区索引](../../apps/aurora_editor/src/agent/agents.ts)从 `aurora_agent.react` 的 `react` 实例出发，沿非生命周期调用、工具集合和借用的资源追踪依赖。运行所有者和主动节律由显式的 Agent、runtime 引用关联。引用关系随装配草稿更新，遇到另一个 Agent 时停止展开。共享状态和相同的名字都不会自动引入其他实例。ID 查询区分已绑定地址、端口、配置和关联插件的其他声明。运行时工具成员、实际调用次数和状态值需在运行中确认。
 
