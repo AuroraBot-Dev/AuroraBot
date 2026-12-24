@@ -1,20 +1,36 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
 
 import { KunButton, KunInput } from '@kungal/ui-vue';
 import { Link2, ShieldCheck } from '@lucide/vue';
 import { storeToRefs } from 'pinia';
 
 import { useWorkbenchStore } from '../../stores/workbench';
+import { botDetails, botName, targetLabel } from '../../utils/bot';
 
 const emit = defineEmits<{ change: [action: () => void] }>();
 const store = useWorkbenchStore();
-const { connecting, state } = storeToRefs(store);
-const { disconnect } = store;
-const endpoint = ref(state.value.url || (import.meta.env.DEV ? 'http://127.0.0.1:10270' : window.location.origin));
+const { connecting, connectionError, connections, state } = storeToRefs(store);
+const { cancelConnect, disconnect, disconnectAll, switchBot } = store;
+const origin = window.location.origin;
+const defaultUrl = import.meta.env.DEV ? 'http://127.0.0.1:10270' : origin;
+const endpoint = ref(connections.value.length > 0 ? '' : defaultUrl);
 const token = ref('');
 const error = ref('');
-const origin = window.location.origin;
+watch(
+  () => state.value.url,
+  () => {
+    endpoint.value = '';
+    token.value = '';
+  },
+);
+watch(
+  endpoint,
+  () => {
+    token.value = '';
+  },
+  { flush: 'sync' },
+);
 function connect() {
   if (connecting.value) return;
   error.value = '';
@@ -48,6 +64,24 @@ function connect() {
 </script>
 
 <template>
+  <div v-if="connections.length" class="connections">
+    <h3 class="subheading">已添加的 Bots</h3>
+    <button
+      v-for="connection in connections"
+      :key="connection.url"
+      class="nav-option connection-choice"
+      :data-bot-url="connection.url"
+      :aria-pressed="connection.url === state.url"
+      :title="targetLabel(connection)"
+      :disabled="connecting"
+      @click="emit('change', () => switchBot(connection.url))"
+    >
+      <strong>{{ botName(connection) }}</strong>
+      <small>{{ botDetails(connection) }}</small>
+    </button>
+    <p class="credential-note">当前：{{ targetLabel(state) }}</p>
+  </div>
+  <h3 class="subheading">添加运行中的 Bot</h3>
   <form class="connection-form" @submit.prevent="connect">
     <KunInput
       :model-value="endpoint"
@@ -70,14 +104,37 @@ function connect() {
       <ShieldCheck :size="17" />
       令牌仅用于本次连接
     </p>
-    <p v-if="error" class="form-error" role="alert">{{ error }}</p>
+    <p v-if="error || connectionError" class="form-error" role="alert">{{ error || connectionError }}</p>
     <div class="action-row">
       <KunButton type="submit" color="primary" :loading="connecting" :disabled="connecting">
         <Link2 :size="17" />
-        {{ connecting ? '正在连接…' : '连接' }}
+        {{ connecting ? '正在连接…' : '添加并切换' }}
       </KunButton>
-      <KunButton type="button" v-if="state.connection !== 'closed'" variant="light" @click="emit('change', disconnect)">
+      <KunButton
+        type="button"
+        v-if="state.connection !== 'closed'"
+        variant="light"
+        v-bind="{ title: `移除 ${targetLabel(state)}` }"
+        @click="emit('change', disconnect)"
+      >
         断开
+      </KunButton>
+      <KunButton
+        v-if="connecting"
+        type="button"
+        variant="light"
+        v-bind="{ 'data-testid': 'cancel-connect' }"
+        @click="cancelConnect()"
+      >
+        取消添加
+      </KunButton>
+      <KunButton
+        v-if="connections.length > 1 && !connecting"
+        type="button"
+        variant="light"
+        @click="emit('change', disconnectAll)"
+      >
+        移除全部连接
       </KunButton>
     </div>
   </form>
@@ -91,6 +148,22 @@ function connect() {
   </details>
 </template>
 <style scoped>
+.connection-choice {
+  display: block;
+  padding: 10px;
+  overflow-wrap: anywhere;
+}
+
+.connection-choice small {
+  display: block;
+  font-size: var(--type-caption);
+  color: var(--sub);
+}
+
+.connections {
+  margin-bottom: 20px;
+}
+
 .connection-form {
   display: grid;
   gap: 18px;

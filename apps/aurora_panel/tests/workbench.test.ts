@@ -1,9 +1,22 @@
+import { createPinia, disposePinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { BOT } from '../src/constants/bot.ts';
 import { PanelWorkbench } from '../src/services/workbench.ts';
+import { useWorkbenchStore } from '../src/stores/workbench.ts';
 import { FakeClient, settle } from './fake-client.ts';
 
+const prepared: FakeClient[] = [];
+function createClient() {
+  return prepared.shift() ?? new FakeClient();
+}
+vi.mock('@aurorabot/client', async (original) => {
+  const actual = await original<typeof import('@aurorabot/client')>();
+  return {
+    ...actual,
+    CtxClient: vi.fn(createClient),
+  };
+});
 const models: PanelWorkbench[] = [];
 async function setup(client = new FakeClient()) {
   const model = new PanelWorkbench(() => client);
@@ -170,4 +183,164 @@ describe('浏览器工作台的运行与连接边界', () => {
     expect(model.state.activities[0]?.text).toBe('处理中');
     expect(model.state.activities[0]?.results).toEqual([{ call_id: 'call-one', status: 'completed', value: '完成' }]);
   });
+});
+
+describe('多 Bot 连接与目标隔离', () => {
+  it('保留两端订阅和草稿，同址复用，跨 Agent 或后端不能重试旧请求', async () => {
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    const store = useWorkbenchStore();
+    const first = new FakeClient();
+    const second = new FakeClient();
+    first.bot = { bot_id: 'alice', display_name: 'Alice' };
+    second.bot = { bot_id: 'bob', display_name: 'Bob' };
+    prepared.push(first, second);
+    try {
+      await store.connect('http://localhost:10270/path', () => 'one');
+      first.loseRequest = true;
+      store.draft = 'message';
+      store.submit();
+      await settle();
+      const message = store.state.submissions[0]!;
+      store.select('other');
+      store.retry(message);
+      expect(first.sent).toHaveLength(1);
+      store.select('main');
+      store.draft = 'alice draft';
+      store.jumpTo = 'old-result';
+      await store.connect('http://localhost:10271', () => 'two');
+      expect(store.jumpTo).toBeUndefined();
+      expect(first.closed).toBe(false);
+      expect(store.state.bot?.bot_id).toBe('bob');
+      store.retry(message);
+      expect(second.sent).toHaveLength(0);
+      store.draft = 'bob draft';
+      await store.connect('http://localhost:10270/another', () => {
+        throw new Error();
+      });
+      expect(store.connections).toHaveLength(2);
+      expect(store.state.url).toBe('http://localhost:10270');
+      expect(store.draft).toBe('alice draft');
+      store.switchBot('http://localhost:10271');
+      expect(store.draft).toBe('bob draft');
+      await store.disconnect();
+      expect(second.closed).toBe(true);
+      expect(store.state.bot?.bot_id).toBe('alice');
+      prepared.push(new FakeClient());
+      await store.connect('http://localhost:10271', () => 'new');
+      expect(store.draft).toBe('');
+    } finally {
+      await store.disconnectAll();
+      disposePinia(pinia);
+      prepared.length = 0;
+    }
+    expect(first.closed).toBe(true);
+  });
+
+  it('添加失败释放客户端且保留选择，迟到的添加不抢用户切换', async () => {
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    const store = useWorkbenchStore();
+    const first = new FakeClient();
+    const failed = new FakeClient();
+    failed.conversation.info = async () => {
+      throw new Error('failed');
+    };
+    const slow = new FakeClient();
+    const info = Promise.withResolvers<Awaited<ReturnType<typeof slow.conversation.info>>>();
+    slow.conversation.info = () => info.promise;
+    prepared.push(first, failed, slow);
+    try {
+      await store.connect('http://localhost:10270', () => 'one');
+      const selected = store.state;
+      await store.connect('http://localhost:10271', () => 'two');
+      expect(store.state).toBe(selected);
+      expect(store.connections).toHaveLength(1);
+      expect(store.connectionError).not.toBe('');
+      expect(failed.closed).toBe(true);
+      const adding = store.connect('http://localhost:10272', () => 'three');
+      await settle();
+      store.switchBot('http://localhost:10270');
+      info.resolve({ instance_ids: ['main'], session_id: 'third' });
+      await adding;
+      expect(store.connections).toHaveLength(2);
+      expect(store.state).toBe(selected);
+    } finally {
+      await store.disconnectAll();
+      disposePinia(pinia);
+      prepared.length = 0;
+    }
+    expect(slow.closed).toBe(true);
+  });
+
+  it('重连身份确认前隔离快照，端口复用后阻断新 Bot 历史和旧请求', async () => {
+    const client = new FakeClient();
+    client.bot = { bot_id: 'alice', display_name: 'Alice' };
+    const { model } = await setup(client);
+    client.loseRequest = true;
+    model.submit('old');
+    await settle();
+    const message = model.state.submissions[0]!;
+    client.observer?.({ type: 'status', status: { state: 'reconnecting' } });
+    const info = Promise.withResolvers<Awaited<ReturnType<typeof client.conversation.info>>>();
+    client.conversation.info = () => info.promise;
+    client.emit({
+      id: BOT.work,
+      location: { instance_id: 'main', run_id: 'new', part: 'model_output' },
+      value: { execution_id: 'new', text: 'new bot output' },
+    });
+    client.observer?.({ type: 'status', status: { state: 'connected' } });
+    expect(model.state.activities).toHaveLength(0);
+    expect(model.state.records).toHaveLength(0);
+    expect(model.state.ready).toBe(false);
+    info.resolve({ session_id: 'session-two', instance_ids: ['main'], bot: { bot_id: 'bob', display_name: 'Bob' } });
+    await settle();
+    expect(model.state.ready).toBe(false);
+    expect(model.state.activities).toHaveLength(0);
+    expect(model.state.records).toHaveLength(0);
+    expect(model.state.submissions).toHaveLength(0);
+    expect(client.closed).toBe(true);
+    model.retry(message);
+    expect(client.sent).toHaveLength(1);
+  });
+});
+
+it('附件读取期间切换后端，迟到结果仅归原连接，移除重加后丢弃', async () => {
+  const readers: EventTarget[] = [];
+  vi.stubGlobal(
+    'FileReader',
+    class extends EventTarget {
+      result = 'data:text/plain;base64,eA==';
+      readAsDataURL() {
+        readers.push(this);
+      }
+    },
+  );
+  const pinia = createPinia();
+  setActivePinia(pinia);
+  const store = useWorkbenchStore();
+  prepared.push(new FakeClient(), new FakeClient());
+  try {
+    await store.connect('http://localhost:10270', () => 'one');
+    const reading = store.addFiles([new File(['x'], 'sample.txt')]);
+    await store.connect('http://localhost:10271', () => 'two');
+    expect(store.readingFiles).toBe(false);
+    readers[0]!.dispatchEvent(new Event('load'));
+    await reading;
+    expect(store.files).toHaveLength(0);
+    store.switchBot('http://localhost:10270');
+    expect(store.files).toHaveLength(1);
+    const removed = store.addFiles([new File(['x'], 'another.txt')]);
+    await store.disconnect();
+    prepared.push(new FakeClient());
+    await store.connect('http://localhost:10270', () => 'new');
+    readers[1]!.dispatchEvent(new Event('load'));
+    await removed;
+    expect(store.files).toHaveLength(0);
+  } finally {
+    await store.disconnectAll();
+    disposePinia(pinia);
+    prepared.length = 0;
+    vi.unstubAllGlobals();
+  }
 });

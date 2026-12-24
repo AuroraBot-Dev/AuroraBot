@@ -2,12 +2,13 @@
 import { useRouter } from 'vue-router';
 
 import { KunButton, KunChatConversationItem } from '@kungal/ui-vue';
-import { Check, PanelLeft, Settings } from '@lucide/vue';
+import { Check, PanelLeft, Plus, Settings } from '@lucide/vue';
 
 import { useConversation } from '../composables/useConversation';
 import { statusNames } from '../constants/status';
 import { usePreferences } from '../stores/preferences';
 import { useWorkbenchStore } from '../stores/workbench';
+import { botDetails, botName, targetLabel } from '../utils/bot';
 import BotAvatar from './BotAvatar.vue';
 import PixelLandscape from './PixelLandscape.vue';
 
@@ -18,9 +19,11 @@ const store = useWorkbenchStore();
 const prefs = usePreferences();
 const { recent } = useConversation();
 async function jump(key: string) {
+  const targetKey = store.targetKey;
   emit('choose');
   store.findOpen = false;
   await router.push('/conversation');
+  if (targetKey !== store.targetKey) return;
   store.jumpTo = key;
 }
 </script>
@@ -35,12 +38,46 @@ async function jump(key: string) {
       </KunButton>
     </header>
     <div class="side-body flex-1 overflow-y-auto">
-      <h3>Bot 实例</h3>
+      <div class="bot-heading flex items-center justify-between">
+        <h3>Bots</h3>
+        <button
+          class="icon-action"
+          aria-label="添加 Bot"
+          title="添加运行中的 Bot"
+          @click="store.settings = 'connection'"
+        >
+          <Plus :size="16" />
+        </button>
+      </div>
+      <button
+        v-for="(connection, index) in store.connections"
+        :key="connection.url"
+        class="bot-option nav-option gap-2.5 px-3 py-2"
+        :aria-pressed="connection.url === store.state.url"
+        :data-bot-url="connection.url"
+        :title="targetLabel(connection)"
+        @click="
+          store.switchBot(connection.url);
+          emit('choose');
+        "
+      >
+        <BotAvatar :index="index" />
+        <span class="min-w-0 flex-1">
+          <strong>{{ botName(connection) }}</strong>
+          <small v-if="connection.bot">{{ connection.bot.bot_id }}</small>
+          <small>{{ connection.url }}</small>
+          <small>{{ statusNames[connection.connection] }}</small>
+        </span>
+        <Check v-if="connection.url === store.state.url" :size="15" />
+      </button>
+      <p v-if="!store.connections.length">添加正在运行的后端以开始交流</p>
+      <h3 :title="botDetails(store.state)">当前 Bot 的 Agents</h3>
       <button
         v-for="(name, index) in store.state.instances"
         :key="name"
         class="instance nav-option gap-[11px] px-3 py-2"
         :aria-pressed="name === store.state.instance"
+        :title="targetLabel(store.state, name)"
         :disabled="!store.state.ready"
         @click="
           store.select(name);
@@ -53,7 +90,7 @@ async function jump(key: string) {
       </button>
       <p v-if="!store.state.instances.length">暂无可用实例</p>
       <div class="divider"></div>
-      <h3>最近对话</h3>
+      <h3 :title="targetLabel(store.state)">当前 Agent 的最近对话</h3>
       <div class="grid grid-cols-1 gap-0.5">
         <KunChatConversationItem
           v-for="item in recent"
@@ -126,6 +163,28 @@ aside.closed {
   padding: 6px 12px;
   font-size: var(--type-secondary);
   color: var(--sub);
+}
+
+.bot-option {
+  align-items: flex-start;
+}
+
+.bot-option > svg {
+  flex: none;
+  width: 23px;
+  height: 23px;
+}
+
+.bot-option strong,
+.bot-option small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.bot-option small {
+  margin-top: 3px;
+  font-size: var(--type-caption);
+  color: var(--muted);
 }
 
 .instance {

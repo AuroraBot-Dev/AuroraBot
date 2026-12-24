@@ -4,26 +4,27 @@
 
 ## 架构
 
-| 文档 | 回答的问题 |
-| --- | --- |
-| [系统边界](architecture/overview.md) | 各层负责什么，依赖如何组织 |
-| [Bot 个体与独立空间](architecture/bot.md) | Bot 与 Agent 如何区分，多个 Bot 如何独立管理世界、行为和数据（设计目标） |
-| [装配与生命周期](architecture/assembly.md) | 实例、状态和资源怎样连接与释放 |
-| [执行与状态](architecture/execution.md) | 输入如何变成一次运行，如何取消和恢复 |
-| [上下文与记忆](architecture/context.md) | 模型输入、证据、压缩和长期记忆怎样协作 |
+| 文档                                       | 回答的问题                                               |
+| ------------------------------------------ | -------------------------------------------------------- |
+| [系统边界](architecture/overview.md)       | 各层负责什么，依赖如何组织                               |
+| [Bot 个体与独立空间](architecture/bot.md)  | Bot 与 Agent 如何区分，已有目录管理与运行隔离的实现边界  |
+| [装配与生命周期](architecture/assembly.md) | 实例、状态和资源怎样连接与释放                           |
+| [执行与状态](architecture/execution.md)    | 输入如何变成一次运行，如何取消和恢复                     |
+| [Panel 运行工作台](architecture/panel.md)  | 两个独立后端如何同页添加和切换，凭证、草稿和重连如何隔离 |
+| [上下文与记忆](architecture/context.md)    | 模型输入、证据、压缩和长期记忆怎样协作                   |
 
 ## 决策记录
 
 以下记录从已实现行为中整理，每篇只保留一个决策的背景、约定和代价。改变决策时新增记录，并在原记录标注替代关系。
 
-| 记录 | 决策 |
-| --- | --- |
-| [ADR-001](decisions/001-package-boundaries.md) | 按独立安装与复用价值划分包 |
-| [ADR-002](decisions/002-metadata-source.md) | 以清单作为公开定义的唯一来源 |
-| [ADR-003](decisions/003-explicit-assembly.md) | 由宿主文件显式选择实例和连接 |
+| 记录                                            | 决策                         |
+| ----------------------------------------------- | ---------------------------- |
+| [ADR-001](decisions/001-package-boundaries.md)  | 按独立安装与复用价值划分包   |
+| [ADR-002](decisions/002-metadata-source.md)     | 以清单作为公开定义的唯一来源 |
+| [ADR-003](decisions/003-explicit-assembly.md)   | 由宿主文件显式选择实例和连接 |
 | [ADR-004](decisions/004-configuration-state.md) | 分离文件配置、业务状态与凭证 |
-| [ADR-005](decisions/005-run-ownership.md) | 由单一所有者管理运行和恢复 |
-| [ADR-006](decisions/006-memory-identity.md) | 按实际模型身份管理记忆索引 |
+| [ADR-005](decisions/005-run-ownership.md)       | 由单一所有者管理运行和恢复   |
+| [ADR-006](decisions/006-memory-identity.md)     | 按实际模型身份管理记忆索引   |
 
 ## 开发参考
 

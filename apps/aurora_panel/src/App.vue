@@ -6,7 +6,7 @@ import { useWorkbenchStore } from './stores/workbench';
 
 const store = useWorkbenchStore();
 const leave = () => {
-  void store.disconnect();
+  void store.disconnectAll();
 };
 onMounted(() => {
   window.addEventListener('pagehide', leave);

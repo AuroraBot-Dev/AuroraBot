@@ -8,6 +8,17 @@ import { BOT } from '../constants/bot.ts';
 import { address, object } from '../utils/state.ts';
 import { attachmentBytes, MAX_FILE_BYTES } from './attachments.ts';
 
+/** 后端地址仅接受 origin，拒绝路径、查询、片段及内嵌凭证。 */
+export function connectionOrigin(url: string): string {
+  const parsed = new URL(url);
+  if (
+    !/^https?://[^/?#\\\s@]+/?$/iu.test(url.trim()) ||
+    !['http:', 'https:'].includes(parsed.protocol) ||
+    parsed.username || parsed.password || parsed.pathname !== '/' || parsed.search || parsed.hash
+  ) throw new TypeError('连接地址须为 http(s)://主机:端口');
+  return parsed.origin;
+}
+
 /** 页面只持有观察与请求回执；关闭连接不取消 bot，也不重放消息。 */
 export class PanelWorkbench {
   readonly state: PanelState = {
@@ -24,15 +35,18 @@ export class PanelWorkbench {
     url: '',
   };
   get configuration() {
-    return this.state.connection === 'connected' ? this.client?.configuration : undefined;
+    return this.state.ready ? this.client?.configuration : undefined;
   }
   private client?: PanelClient;
   private defaultConnection?: AbortController;
   private defaultConnectionAttempted = false;
   private epoch = 0;
   private readonly factory: (url: string, token: string) => PanelClient;
+  private identityChanged = false;
+  private identityConfirmed = false;
   private readonly listeners = new Set<() => void>();
   private observationOrder = 0;
+  private pendingRecords: PanelState['records'] = [];
   private refreshGeneration = 0;
   private refreshTask?: Promise<void>;
   private timer?: ReturnType<typeof setInterval>;
@@ -45,6 +59,8 @@ export class PanelWorkbench {
     const client = this.client;
     if (!client || !this.state.ready || this.state.cancelling) return;
     const epoch = this.epoch;
+    const generation = this.refreshGeneration;
+    const instance = this.state.instance;
     this.state.cancelling = true;
     this.changed();
     try {
@@ -53,11 +69,12 @@ export class PanelWorkbench {
         instance_id: this.state.instance,
         run_id: run,
       });
-      if (epoch !== this.epoch) return;
+      if (epoch !== this.epoch || generation !== this.refreshGeneration || instance !== this.state.instance) return;
       this.state.notice = result.cancelled ? '运行已停止，清理完成。' : '该运行已经结束或不存在。';
       await this.refresh();
     } catch {
-      if (epoch === this.epoch) this.state.notice = '取消结果未确认，请核对运行状态。';
+      if (epoch === this.epoch && generation === this.refreshGeneration && instance === this.state.instance)
+        this.state.notice = '取消结果未确认，请核对运行状态。';
     } finally {
       if (epoch === this.epoch) {
         this.state.cancelling = false;
@@ -71,6 +88,10 @@ export class PanelWorkbench {
     const epoch = this.epoch;
     await closing;
     if (epoch !== this.epoch) return;
+    this.identityChanged = false;
+    this.identityConfirmed = false;
+    this.pendingRecords = [];
+    delete this.state.bot;
     this.state.connection = 'connecting';
     this.state.notice = '';
     this.state.records = [];
@@ -82,15 +103,23 @@ export class PanelWorkbench {
     this.state.url = '';
     this.changed();
     try {
-      const client = this.factory(url, token);
+      const origin = connectionOrigin(url);
+      if (!/^[A-Za-z0-9_-]{32,256}$/u.test(token)) throw new TypeError('访问令牌须为 32 至 256 位 URL 安全字符');
+      const client = this.factory(origin, token);
       this.client = client;
-      this.state.url = new URL(url).origin;
+      this.state.url = origin;
       const subscription = client.subscribe({}, (update) => this.observe(update, epoch));
       this.timer = setInterval(() => {
         void this.refresh();
       }, 1000);
       await subscription.ready;
       if (epoch === this.epoch) await this.refresh();
+      if (epoch === this.epoch && !this.state.ready && !this.identityChanged) {
+        const notice = this.state.notice;
+        await this.disconnect();
+        this.state.connection = 'failed';
+        this.state.notice = notice;
+      }
     } catch (error) {
       if (epoch !== this.epoch) return;
       clearInterval(this.timer);
@@ -136,6 +165,8 @@ export class PanelWorkbench {
     this.defaultConnection?.abort();
     this.defaultConnection = undefined;
     this.epoch++;
+    this.identityConfirmed = false;
+    this.pendingRecords = [];
     clearInterval(this.timer);
     const client = this.client;
     this.client = undefined;
@@ -153,7 +184,7 @@ export class PanelWorkbench {
   }
 
   refresh(): Promise<void> {
-    if (!this.client || this.state.connection !== 'connected') return Promise.resolve();
+    if (!this.client || this.identityChanged || this.state.connection !== 'connected') return Promise.resolve();
     if (this.refreshTask) return this.refreshTask;
     const epoch = this.epoch;
     const generation = this.refreshGeneration;
@@ -168,6 +199,8 @@ export class PanelWorkbench {
   retry(message: Submission): void {
     if (
       this.state.ready &&
+      this.state.submissions.includes(message) &&
+      message.request.instance_id === this.state.instance &&
       message.request.session_id === this.state.session &&
       ['missing', 'uncertain'].includes(message.status)
     ) {
@@ -270,19 +303,29 @@ export class PanelWorkbench {
         this.state.notice = '';
         void this.refresh();
       } else {
+        this.identityConfirmed = false;
+        this.pendingRecords = [];
         this.refreshGeneration++;
         this.refreshTask = undefined;
         this.state.ready = false;
+        for (const message of this.state.submissions) {
+          if (message.status === 'sending') message.status = 'uncertain';
+        }
         this.state.notice = update.status.error?.message ?? '';
       }
-    } else if (update.type === 'snapshot') {
-      this.state.records = update.records;
     } else {
-      const key = address(update.change);
-      this.state.records = this.state.records.filter((record) => address(record) !== key);
-      if (update.change.action === 'set') this.state.records.push(update.change);
+      const records = this.identityConfirmed ? this.state.records : this.pendingRecords;
+      const next =
+        update.type === 'snapshot'
+          ? update.records
+          : [
+              ...records.filter((record) => address(record) !== address(update.change)),
+              ...(update.change.action === 'set' ? [update.change] : []),
+            ];
+      if (this.identityConfirmed) this.state.records = next;
+      else this.pendingRecords = next;
     }
-    if (this.state.session) this.capture();
+    if (this.identityConfirmed) this.capture();
     this.changed();
   }
 
@@ -292,6 +335,26 @@ export class PanelWorkbench {
     try {
       const info = await client.conversation.info();
       if (!current()) return;
+      if (this.state.session && this.state.bot?.bot_id !== info.bot?.bot_id) {
+        this.identityChanged = true;
+        await this.disconnect();
+        this.state.records = [];
+        this.state.activities = [];
+        this.state.submissions = [];
+        this.state.instance = '';
+        this.state.instances = [];
+        this.state.session = '';
+        this.state.connection = 'failed';
+        this.state.notice = '该地址的 Bot 身份已变化，请移除连接后重新添加。';
+        this.changed();
+        return;
+      }
+      if (info.bot) this.state.bot = { ...info.bot };
+      if (!this.identityConfirmed) {
+        this.state.records = this.pendingRecords;
+        this.pendingRecords = [];
+        this.identityConfirmed = true;
+      }
       if (this.state.session && this.state.session !== info.session_id) {
         for (const message of this.state.submissions) {
           if (['accepted', 'missing', 'sending', 'uncertain'].includes(message.status)) message.status = 'expired';
@@ -335,17 +398,25 @@ export class PanelWorkbench {
     const client = this.client;
     if (!client) return;
     const epoch = this.epoch;
+    const generation = this.refreshGeneration;
+    const current = () => epoch === this.epoch && generation === this.refreshGeneration;
     message.status = 'sending';
     message.error = undefined;
     this.changed();
     try {
       const receipt = await client.conversation.submit(message.request);
-      if (epoch !== this.epoch) return;
+      if (!current()) {
+        if (epoch === this.epoch && message.status === 'sending') message.status = 'uncertain';
+        return;
+      }
       message.receipt = receipt;
       message.status = receipt.session_id === this.state.session ? 'accepted' : 'expired';
       await this.refresh();
     } catch (error) {
-      if (epoch !== this.epoch) return;
+      if (!current()) {
+        if (epoch === this.epoch && message.status === 'sending') message.status = 'uncertain';
+        return;
+      }
       message.status =
         error instanceof RemoteError && error.status !== undefined && error.status < 500 ? 'rejected' : 'uncertain';
       if (
