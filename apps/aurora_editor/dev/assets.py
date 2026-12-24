@@ -4,6 +4,7 @@ import hashlib
 import os
 import tempfile
 import tomllib
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -67,16 +68,21 @@ def _read(path: Path) -> bytes:
     return content
 
 
-def _replace(target: Path, content: bytes, original: bytes, assembly: Path, revision: str) -> None:
+def replace_file(target: Path, content: bytes, original: bytes, verify: Callable[[], None]) -> None:
+    """在同目录写入副本，替换前复核当前选择和磁盘版本。"""
     temporary = None
     try:
-        with tempfile.NamedTemporaryFile(dir=target.parent, prefix=".aurora-editor-", delete=False) as stream:
+        with tempfile.NamedTemporaryFile(
+            dir=checked_path(target).parent, prefix=".aurora-editor-", delete=False
+        ) as stream:
             temporary = Path(stream.name)
             stream.write(content)
             stream.flush()
             os.fsync(stream.fileno())
-        if fingerprint(assembly, checked_path(assembly).read_bytes()) != revision or _read(target) != original:
-            raise ValueError("装配或资产已变更，未覆盖磁盘文件")
+        verify()
+        with checked_path(target).open("rb") as stream:
+            if stream.read(len(original) + 1) != original:
+                raise ValueError("文件已变更，未覆盖磁盘版本")
         os.replace(temporary, target)
     finally:
         if temporary is not None:
@@ -87,7 +93,9 @@ def fingerprint(path: Path, data: bytes) -> str:
     return hashlib.sha256(str(path).encode() + b"\0" + data).hexdigest()
 
 
-def edit_asset(asset: Asset, assembly: Path, request: dict) -> dict:
+def edit_asset(
+    asset: Asset, assembly: Path, request: dict, *, check_selection: Callable[[], None] | None = None
+) -> dict:
     """按字段覆盖 TOML，保留模板展示信息、注释和未编辑字段。"""
     path, spec = asset.path, asset.source.spec
     fields = spec.template.presentation()["ui"]["fields"]
@@ -120,5 +128,12 @@ def edit_asset(asset: Asset, assembly: Path, request: dict) -> dict:
     if len(content) > LIMIT:
         raise ValueError("资产文件超过 256 KiB")
     values = parse(content)
-    _replace(path, content, original, assembly, request["revision"])
+
+    def verify():
+        if check_selection is not None:
+            check_selection()
+        if fingerprint(assembly, checked_path(assembly).read_bytes()) != request["revision"]:
+            raise ValueError("装配已变更，未覆盖磁盘文件")
+
+    replace_file(path, content, original, verify)
     return {"values": values, "revision": fingerprint(path, content)}
