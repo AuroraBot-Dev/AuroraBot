@@ -38,8 +38,8 @@ export function useConfiguration(active: Ref<SettingsFile | undefined>) {
   );
   let generation = 0;
   watch(
-    [() => store.state.connection, () => store.state.url, () => store.state.bot?.bot_id, () => store.state.session],
-    async ([state], _, cleanup) => {
+    [() => store.configuration(), () => store.state.session],
+    async ([client], _, cleanup) => {
       generation++;
       files.value = [];
       drafts.clear();
@@ -47,8 +47,7 @@ export function useConfiguration(active: Ref<SettingsFile | undefined>) {
       saving.value = false;
       message.value = '';
       active.value = undefined;
-      const client = store.configuration();
-      if (state !== 'connected' || !client) {
+      if (!client) {
         status.value = '连接后可查看后端开放的配置。';
         return;
       }

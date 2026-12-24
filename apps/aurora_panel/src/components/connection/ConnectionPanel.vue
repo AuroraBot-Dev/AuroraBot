@@ -5,6 +5,7 @@ import { KunButton, KunInput } from '@kungal/ui-vue';
 import { Link2, ShieldCheck } from '@lucide/vue';
 import { storeToRefs } from 'pinia';
 
+import { connectionOrigin } from '../../services/workbench';
 import { useWorkbenchStore } from '../../stores/workbench';
 import { botDetails, botName, targetLabel } from '../../utils/bot';
 
@@ -35,16 +36,7 @@ function connect() {
   if (connecting.value) return;
   error.value = '';
   try {
-    const url = new URL(endpoint.value.trim());
-    if (
-      !['http:', 'https:'].includes(url.protocol) ||
-      url.username ||
-      url.password ||
-      url.search ||
-      url.hash ||
-      !['', '/'].includes(url.pathname)
-    )
-      throw new Error('invalid');
+    connectionOrigin(endpoint.value.trim());
   } catch {
     error.value = '请填写完整的 http(s)://主机:端口，不含路径';
     return;

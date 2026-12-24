@@ -160,11 +160,7 @@ export const useWorkbenchStore = defineStore('workbench', () => {
     reads.set(key, reading);
     try {
       const attachments = await readAttachments(selected, existing);
-      if (
-        services.get(service.state.url) === service &&
-        service.state.instance &&
-        key === JSON.stringify([service.state.url, service.state.bot?.bot_id ?? '', service.state.instance])
-      ) {
+      if (reads.get(key) === reading) {
         fileDrafts.set(key, [...existing, ...attachments]);
       }
     } catch (error) {
