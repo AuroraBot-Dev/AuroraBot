@@ -16,6 +16,7 @@ from aurora_host import read_assembly
 from jsonschema import Draft202012Validator
 from test_product_presets import two_agent_assembly
 
+from apps.aurora_editor.dev import __main__ as editor
 from apps.aurora_editor.dev.assets import asset_files, edit_asset, fingerprint
 from tests.fixtures.bot import seed, setup
 
@@ -156,3 +157,44 @@ def test_editor_saves_only_the_selected_prompt_at_its_read_revision(tmp_path):
     with pytest.raises(ValueError):
         edit_asset(alice, assembly, request)
     assert tomllib.loads(alice.path.read_text(encoding="utf-8")) == {"system_prompt": "external"}
+
+
+def test_editor_bot_saves_are_bound_to_the_selected_config(tmp_path, monkeypatch):
+    """同预设的两个 Bot 不能互用修订，嵌套装配仍从所属配置根目录读取资产。"""
+    monkeypatch.setattr(editor, "ROOT", tmp_path)
+    alice, bob = [
+        editor.query("bots", "--create", {"displayName": name, "preset": "simple"})["bot"] for name in ("Alice", "Bob")
+    ]
+    assert editor.query("bots")["bots"] == [alice, bob]
+    first, second = (f"bot/{bot['botId']}" for bot in (alice, bob))
+    directory = tmp_path / "data" / alice["botId"] / "config"
+    host = directory / "host.toml"
+    nested = directory / "plans/main.toml"
+    nested.parent.mkdir()
+    nested.write_bytes((directory / "assembly.toml").read_bytes())
+    host.write_text('assembly_file = "plans/main.toml"', encoding="utf-8")
+    other = tmp_path / "data" / bob["botId"] / "config"
+    before = {path: path.read_bytes() for path in other.rglob("*.toml")}
+
+    a, b = editor.query(first), editor.query(second)
+    assert a["bot"] == alice and a["files"] == {first: nested.relative_to(tmp_path).as_posix()}
+    asset = {"instance": "defaults", "revision": a["revision"]}
+    prompt = editor.query(first, "--asset", asset)
+    edit = {**asset, "assetRevision": prompt["revision"], "changes": {"system_prompt": "Alice 专属"}}
+    assert "error" in editor.query(second, "--asset", {**edit, "revision": b["revision"]})
+    assert editor.query(first, "--asset", edit)["values"]["system_prompt"] == "Alice 专属"
+
+    change = {"kind": "option", "name": "chat", "role": "profile", "value": "alice"}
+    draft = {"revision": a["revision"], "changes": [change]}
+    assert "error" in editor.query(second, "--save", draft)
+    saved = editor.query(first, "--save", draft)
+    assert "error" in editor.query(first, "--save", draft)
+    reopened = editor.query(first)
+    assert reopened["revision"] == saved["revision"]
+    assert reopened["plan"]["instances"]["chat"]["options"]["profile"] == "alice"
+    current = editor.query(first, "--asset", {**asset, "revision": saved["revision"]})
+    assert current["values"]["system_prompt"] == "Alice 专属"
+
+    host.write_text(f'assembly_file = "{(other / "assembly.toml").as_posix()}"', encoding="utf-8")
+    assert "error" in editor.query(first, "--save", {**draft, "revision": b["revision"]})
+    assert {path: path.read_bytes() for path in other.rglob("*.toml")} == before

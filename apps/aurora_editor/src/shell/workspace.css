@@ -1,3 +1,42 @@
+.bot-identity {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 148px;
+  padding-left: 16px;
+  margin-left: 6px;
+  border-left: 1px solid var(--line);
+}
+
+.bot-identity b,
+header .back-agent span {
+  max-width: 24vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bot-identity code {
+  font-size: 12px;
+  color: var(--hint);
+  white-space: nowrap;
+}
+
+header > button,
+header .actions {
+  flex: none;
+}
+
+header .back-agent {
+  flex-shrink: 1;
+  min-width: 0;
+}
+
+.discard p,
+.file-scope,
+.preview h2 {
+  overflow-wrap: anywhere;
+}
+
 .blueprint {
   position: relative;
   flex: 1;
