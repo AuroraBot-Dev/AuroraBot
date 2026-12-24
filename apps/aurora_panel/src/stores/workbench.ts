@@ -198,10 +198,9 @@ export const useWorkbenchStore = defineStore('workbench', () => {
   }
 
   async function disconnectAll(): Promise<void> {
-    lifecycle++;
     selection++;
-    stopDefault();
-    const closing = [...services.values(), ...pendingServices];
+    const cancelling = cancelConnect();
+    const closing = [...services.values()];
     services.clear();
     for (const unlisten of listeners.values()) unlisten();
     listeners.clear();

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { PanelWorkbench } from '../src/services/workbench.ts';
 import { useWorkbenchStore } from '../src/stores/workbench.ts';
-import { FakeClient } from './fake-client.ts';
+import { FakeClient, settle, token } from './fake-client.ts';
 
 const prepared: FakeClient[] = [];
 function createClient() {
@@ -17,7 +17,6 @@ vi.mock('@aurorabot/client', async (original) => {
   };
 });
 
-const token = 'test-panel-runtime-token-1234567890';
 const models: PanelWorkbench[] = [];
 function setup() {
   const client = new FakeClient();
@@ -84,7 +83,7 @@ describe('本地默认连接', () => {
     vi.stubGlobal('fetch', fetcher);
     const { model, factory } = setup();
     const pending = model.connectDefault();
-    await (action === 'connect' ? model.connect('http://localhost:10271', 'manual-token') : model.disconnect());
+    await (action === 'connect' ? model.connect('http://localhost:10271', token) : model.disconnect());
     delayed.resolve(Response.json({ url: 'http://localhost:10270', token }));
     await pending;
     expect(factory).toHaveBeenCalledTimes(action === 'connect' ? 1 : 0);
@@ -126,8 +125,8 @@ it('默认握手迟到时释放资源，不抢手动连接的选择', async () =
   const store = useWorkbenchStore();
   try {
     const automatic = store.connectDefault();
-    for (let index = 0; index < 20; index++) await Promise.resolve();
-    await store.connect('http://localhost:10271', () => 'manual');
+    await settle();
+    await store.connect('http://localhost:10271', () => token);
     info.resolve({ session_id: 'default', instance_ids: ['main'] });
     await automatic;
     expect(store.state.url).toBe('http://localhost:10271');

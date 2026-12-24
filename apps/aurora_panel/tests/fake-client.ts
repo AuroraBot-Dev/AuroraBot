@@ -11,6 +11,8 @@ import type { PanelClient } from '../src/types/workbench.ts';
 
 import { RemoteError } from '@aurorabot/client';
 
+export const token = 'test-panel-runtime-token-1234567890';
+
 export class FakeClient implements PanelClient {
   bot?: { bot_id: string; display_name: string };
   cancelled: ConversationCancelRequest[] = [];

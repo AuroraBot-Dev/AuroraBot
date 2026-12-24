@@ -12,7 +12,7 @@ import { attachmentBytes, MAX_FILE_BYTES } from './attachments.ts';
 export function connectionOrigin(url: string): string {
   const parsed = new URL(url);
   if (
-    !/^https?://[^/?#\\\s@]+/?$/iu.test(url.trim()) ||
+    !/^https?:\/\/[^/?#\\\s@]+\/?$/iu.test(url.trim()) ||
     !['http:', 'https:'].includes(parsed.protocol) ||
     parsed.username || parsed.password || parsed.pathname !== '/' || parsed.search || parsed.hash
   ) throw new TypeError('连接地址须为 http(s)://主机:端口');
