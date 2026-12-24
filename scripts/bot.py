@@ -112,8 +112,6 @@ async def run(argv: list[str] | None = None) -> int:
             str(args.port),
             "--keys",
             "[]",
-            "--read-only-keys",
-            json.dumps([str(key) for key in READ_ONLY_KEYS]),
             "--endpoints",
             json.dumps([str(CONVERSATION), *([str(CONFIGURATION)] if args.edit_config else [])]),
             "--token-env",
@@ -126,6 +124,8 @@ async def run(argv: list[str] | None = None) -> int:
     )
     runtime = Host.create(read_assembly(select_assembly(bot_root)), (), bot_root, workspace_root=ROOT)
     try:
+        registered = {entry.id for entry in runtime.registry.view(kind="state_key")}
+        arguments.extend(["--read-only-keys", json.dumps([str(key) for key in READ_ONLY_KEYS if key in registered])])
         return await run_cli(arguments, runtime=runtime)
     finally:
         await runtime.stop()

@@ -204,3 +204,24 @@ def test_full_product_from_explicit_host_config(tmp_path, monkeypatch, edit_conf
             assert "org.aurora.bot:state/cadence" in snapshot
 
     asyncio.run(scenario())
+
+
+def test_simple_preset_exposes_only_registered_whitelisted_keys(tmp_path, monkeypatch):
+    from aurora_api.server import create_application
+    from aurora_core.ids import Id
+
+    monkeypatch.setattr(bot, "ROOT", tmp_path)
+    monkeypatch.setenv(TOKEN_ENV, TOKEN)
+    bot.initialize(tmp_path / "data", preset="simple", output=StringIO())
+
+    async def capture(argv, *, runtime):
+        readonly = json.loads(argv[argv.index("--read-only-keys") + 1])
+        registered = {str(entry.id) for entry in runtime.registry.view(kind="state_key")}
+        assert set(readonly) == {str(key) for key in bot.READ_ONLY_KEYS} & registered
+        assert str(bot.RUN) in readonly and str(bot.WORLD_STATUS) not in readonly
+        assert json.loads(argv[argv.index("--keys") + 1]) == []
+        create_application(runtime.registry, keys=[], read_only_keys=[Id(key) for key in readonly])
+        return 0
+
+    monkeypatch.setattr(bot, "run_cli", capture)
+    assert asyncio.run(bot.run(["--token-env", TOKEN_ENV])) == 0

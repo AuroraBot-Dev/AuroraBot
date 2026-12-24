@@ -344,6 +344,22 @@
                 "maxLength": 256,
                 "pattern": "\\S"
               }
+            },
+            "bot": {
+              "type": "object",
+              "properties": {
+                "bot_id": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{16}$"
+                },
+                "display_name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                }
+              },
+              "required": ["bot_id", "display_name"],
+              "additionalProperties": false
             }
           },
           "required": ["session_id", "instance_ids"],
