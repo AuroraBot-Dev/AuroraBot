@@ -423,7 +423,7 @@ describe('浏览器工作台页面交互', () => {
       save,
     };
     prepared.push(second);
-    await store.connect('http://127.0.0.1:10271', () => 'token');
+    await store.connect('http://127.0.0.1:10271', () => 'test-panel-runtime-token-1234567890');
     store.switchBot(firstUrl);
     clickButton('设置');
     await settle();

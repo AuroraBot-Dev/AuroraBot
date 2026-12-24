@@ -17,4 +17,4 @@ Panel 可在同页添加多个运行中的后端，按 Bot 选择 Agent。输入
 - `uv run --locked pytest packages/aurora_bot/tests/unit/test_conversation.py tests/e2e/test_bot_entry.py tests/contract/test_plugin_metadata.py -q`：21 项通过。`pnpm exec vitest run packages/aurora_client/src/__tests__`：51 项通过。覆盖装配身份、旧目录及未登记键问题。
 - `uv run --locked python scripts/generate.py --check`、`uv run --locked aurora-meta generate packages/aurora_bot --check`、Pyright 及工作区 wheel 构建通过；隔离安装核对 control、agent 边界及 Bot 契约。
 - 使用独立宿主和 FakeModel 在 Chromium 验证 Alice、Bob 同名 `main` 的对话、草稿切换、并发运行与定向停止、公开状态及窄屏布局。页面卸载修正后待复验。
-- `pnpm --filter @aurorabot/panel typecheck` 通过。`pnpm exec vitest run apps/aurora_panel/tests` 最近 50/51 通过，配置草稿切换用例未找到第二个连接按钮。新增回归用于核对重连快照、跨连接操作及异步附件归属。待完成 `uv run --locked aurora check` 和 `uv run --locked aurora check --full` 并记录墙钟时间。
+- `pnpm --filter @aurorabot/panel typecheck` 和 Panel oxlint 通过。`pnpm exec vitest run apps/aurora_panel/tests` 51 项通过。新增回归用于核对重连快照、跨连接操作及异步附件归属。待完成 `uv run --locked aurora check` 和 `uv run --locked aurora check --full` 并记录墙钟时间。
