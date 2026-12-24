@@ -16,7 +16,7 @@ export const useWorkbenchStore = defineStore('workbench', () => {
   const connections = shallowRef<PanelState[]>([]);
   const services = new Map<string, PanelWorkbench>();
   const listeners = new Map<PanelWorkbench, () => void>();
-  const pending = shallowRef<{ service: PanelWorkbench; automatic: boolean }>();
+  const pending = shallowRef<{ automatic: boolean; service: PanelWorkbench; }>();
   const settings = ref<'appearance' | 'connection'>();
   const findOpen = ref(false);
   const jumpTo = ref<string>();

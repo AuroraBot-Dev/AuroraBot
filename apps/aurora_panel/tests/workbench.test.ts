@@ -275,39 +275,44 @@ describe('多 Bot 连接与目标隔离', () => {
   });
 
   it.each([undefined, { bot_id: 'alice', display_name: 'Alice' }])(
-    '重连身份确认前隔离快照，身份变化后阻断旧归属 %j', async (bot) => {
-    const client = new FakeClient();
-    client.bot = bot;
-    const { model } = await setup(client);
-    client.emit({ id: BOT.work, location: { instance_id: 'main', run_id: 'old', part: 'model_output' },
-      value: { execution_id: 'old', text: 'old output' } });
-    client.loseRequest = true;
-    model.submit('old');
-    await settle();
-    const message = model.state.submissions[0];
-    if (!message) throw new Error('未创建请求');
-    client.observer?.({ type: 'status', status: { state: 'reconnecting' } });
-    const info = Promise.withResolvers<Awaited<ReturnType<typeof client.conversation.info>>>();
-    client.conversation.info = () => info.promise;
-    client.emit({
-      id: BOT.work,
-      location: { instance_id: 'main', run_id: 'new', part: 'model_output' },
-      value: { execution_id: 'new', text: 'new bot output' },
-    });
-    client.observer?.({ type: 'status', status: { state: 'connected' } });
-    expect(model.state.activities).toHaveLength(1);
-    expect(model.state.records).toHaveLength(1);
-    expect(model.state.ready).toBe(false);
-    info.resolve({ session_id: 'session-two', instance_ids: ['main'], bot: { bot_id: 'bob', display_name: 'Bob' } });
-    await settle();
-    expect(model.state.ready).toBe(false);
-    expect(model.state.activities).toHaveLength(0);
-    expect(model.state.records).toHaveLength(0);
-    expect(model.state.submissions).toHaveLength(0);
-    expect(client.closed).toBe(true);
-    model.retry(message);
-    expect(client.sent).toHaveLength(1);
-  });
+    '重连身份确认前隔离快照，身份变化后阻断旧归属 %j',
+    async (bot) => {
+      const client = new FakeClient();
+      client.bot = bot;
+      const { model } = await setup(client);
+      client.emit({
+        id: BOT.work,
+        location: { instance_id: 'main', run_id: 'old', part: 'model_output' },
+        value: { execution_id: 'old', text: 'old output' },
+      });
+      client.loseRequest = true;
+      model.submit('old');
+      await settle();
+      const message = model.state.submissions[0];
+      if (!message) throw new Error('未创建请求');
+      client.observer?.({ type: 'status', status: { state: 'reconnecting' } });
+      const info = Promise.withResolvers<Awaited<ReturnType<typeof client.conversation.info>>>();
+      client.conversation.info = () => info.promise;
+      client.emit({
+        id: BOT.work,
+        location: { instance_id: 'main', run_id: 'new', part: 'model_output' },
+        value: { execution_id: 'new', text: 'new bot output' },
+      });
+      client.observer?.({ type: 'status', status: { state: 'connected' } });
+      expect(model.state.activities).toHaveLength(1);
+      expect(model.state.records).toHaveLength(1);
+      expect(model.state.ready).toBe(false);
+      info.resolve({ session_id: 'session-two', instance_ids: ['main'], bot: { bot_id: 'bob', display_name: 'Bob' } });
+      await settle();
+      expect(model.state.ready).toBe(false);
+      expect(model.state.activities).toHaveLength(0);
+      expect(model.state.records).toHaveLength(0);
+      expect(model.state.submissions).toHaveLength(0);
+      expect(client.closed).toBe(true);
+      model.retry(message);
+      expect(client.sent).toHaveLength(1);
+    },
+  );
 });
 
 it('附件读取期间切换后端，迟到结果仅归原连接，移除重加后丢弃', async () => {
@@ -353,7 +358,6 @@ it('附件读取期间切换后端，迟到结果仅归原连接，移除重加�
     vi.unstubAllGlobals();
   }
 });
-
 
 it('取消尚在握手的添加仅关闭待添加连接，保留已添加对象及其草稿', async () => {
   const pinia = createPinia();

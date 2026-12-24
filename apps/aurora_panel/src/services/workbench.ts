@@ -14,8 +14,13 @@ export function connectionOrigin(url: string): string {
   if (
     !/^https?:\/\/[^/?#\\\s@]+\/?$/iu.test(url.trim()) ||
     !['http:', 'https:'].includes(parsed.protocol) ||
-    parsed.username || parsed.password || parsed.pathname !== '/' || parsed.search || parsed.hash
-  ) throw new TypeError('连接地址须为 http(s)://主机:端口');
+    parsed.username ||
+    parsed.password ||
+    parsed.pathname !== '/' ||
+    parsed.search ||
+    parsed.hash
+  )
+    throw new TypeError('连接地址须为 http(s)://主机:端口');
   return parsed.origin;
 }
 
