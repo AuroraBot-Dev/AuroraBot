@@ -6,13 +6,14 @@ import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { Check, FilePenLine, X } from '@lucide/vue';
 
 import { optionSchema } from '../shared/plan';
-import { useWorkspace } from '../shared/workspace';
+import { post, useWorkspace } from '../shared/workspace';
 import { useAgents } from './store';
 
 type Values = Record<string, boolean | null | number | string>;
 const props = defineProps<{ file: AssetFile; name: string }>();
 const emit = defineEmits<{ close: [] }>();
 const w = useWorkspace();
+const generation = w.generation;
 const a = useAgents();
 const dialog = ref<HTMLDialogElement>();
 const revision = ref('');
@@ -41,22 +42,20 @@ const changes = computed(() =>
 );
 const dirty = computed(() => Object.keys(changes.value).length > 0);
 async function request(save = false) {
-  if (busy.value) return;
+  if (busy.value || w.writing || generation !== w.generation) return;
+  if (save) w.writing = true;
   busy.value = true;
   error.value = '';
   confirm.value = undefined;
   try {
-    const response = await fetch(`/__editor/${w.file}/asset`, {
-      method: 'POST',
-      headers: { 'X-Aurora-Editor': '1', 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        instance: props.name,
-        revision: w.snapshot?.revision,
-        ...(save ? { assetRevision: revision.value, changes: changes.value } : {}),
-      }),
+    const response = await post(`${w.file}/asset`, {
+      instance: props.name,
+      revision: w.snapshot?.revision,
+      ...(save ? { assetRevision: revision.value, changes: changes.value } : {}),
     });
     if (response.status === 413) throw new Error('文件超过大小限制');
     const result = await response.json();
+    if (generation !== w.generation) return;
     if (!response.ok || !result.values || !result.revision) throw new Error(result.error ?? '资产请求失败');
     const pending = save ? {} : changes.value;
     comparing.value = !save && dirty.value;
@@ -65,8 +64,9 @@ async function request(save = false) {
     values.value = { ...result.values, ...pending };
     saved.value = save;
   } catch (error_) {
-    error.value = error_ instanceof Error ? error_.message : String(error_);
+    if (generation === w.generation) error.value = error_ instanceof Error ? error_.message : String(error_);
   } finally {
+    if (save) w.writing = false;
     busy.value = false;
   }
 }
@@ -100,6 +100,7 @@ onUnmounted(() => window.removeEventListener('beforeunload', guard));
     </div>
     <code>{{ file.path }}</code>
     <p class="file-scope">
+      <template v-if="w.snapshot?.bot">{{ w.snapshot.bot.displayName }} · {{ w.snapshot.bot.botId }}<br /></template>
       {{
         file.template
           ? '发行模板 · 影响后续初始化，已有项目配置保持不变'

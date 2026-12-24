@@ -29,14 +29,17 @@ watch([() => w.changes, fail], () => {
   if (!calls.value.some((c) => c.plug.instance === fail.value)) fail.value = '';
 });
 async function run() {
+  const changes = w.changes;
+  const source = w.portRequest;
+  const current = () => changes === w.changes && source === w.portRequest;
   error.value = '';
   frames.value = [];
   pending.value = true;
   try {
     const result = await w.preview({ owner: props.owner, fail: fail.value || null });
-    frames.value = result.frames;
+    if (current()) frames.value = result.frames;
   } catch (error_) {
-    error.value = String(error_);
+    if (current()) error.value = String(error_);
   } finally {
     pending.value = false;
   }

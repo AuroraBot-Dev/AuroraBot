@@ -25,6 +25,7 @@ import { usePaneWidth } from './assembly/layout';
 import PluginView from './assembly/PluginView.vue';
 import ResourceCanvas from './assembly/resources/ResourceCanvas.vue';
 import { useWorkspace } from './shared/workspace';
+import BotLibrary from './shell/BotLibrary.vue';
 import Dock from './shell/Dock.vue';
 import Preview from './shell/Preview.vue';
 
@@ -60,6 +61,7 @@ watch(
 const confirmation = ref<HTMLDialogElement>();
 const pending = ref<string>();
 function replace(key?: string) {
+  if (w.writing || document.querySelector('dialog[open]')) return;
   if (w.changes.length > 0) {
     pending.value = key;
     confirmation.value?.showModal();
@@ -67,11 +69,11 @@ function replace(key?: string) {
 }
 function discard(key?: string) {
   confirmation.value?.close();
-  if (key) void w.load(key);
-  else w.reset();
+  if (key === undefined) w.reset();
+  else void w.load(key);
 }
 function shortcut(e: KeyboardEvent) {
-  if (document.querySelector('dialog[open]')) return;
+  if (!w.file || w.writing || document.querySelector('dialog[open]')) return;
   if (!(e.ctrlKey || e.metaKey) || e.isComposing || (e.target as HTMLElement).closest('input,textarea,select')) return;
   const key = e.key.toLowerCase();
   if (key === 'z' || key === 'y') {
@@ -80,12 +82,11 @@ function shortcut(e: KeyboardEvent) {
   }
 }
 function guard(e: BeforeUnloadEvent) {
-  if (w.changes.length > 0) e.preventDefault();
+  if (w.writing || w.changes.length > 0) e.preventDefault();
 }
 onMounted(() => {
   window.addEventListener('keydown', shortcut);
   window.addEventListener('beforeunload', guard);
-  void w.load();
 });
 onUnmounted(() => {
   window.removeEventListener('keydown', shortcut);
@@ -95,13 +96,19 @@ onUnmounted(() => {
 <template>
   <header>
     <img src="./aurora.svg" width="28" alt="" />
-    <strong>Aurora Editor</strong>
+    <strong v-if="!w.file">Aurora Editor</strong>
+    <button v-else :disabled="w.writing" @click="replace('')"><ArrowLeft />我的 Bots</button>
+    <div v-if="w.file.startsWith('bot/')" class="bot-identity" :title="w.snapshot?.bot?.displayName">
+      <b>{{ w.snapshot?.bot?.displayName ?? 'Bot' }}</b>
+      <code>{{ w.file.slice(4) }}</code>
+    </div>
+    <div v-else-if="w.file" class="project" :title="w.snapshot?.root"><FolderOpen />开发入口</div>
     <button v-if="w.project && agents.current" class="back-agent" @click="w.project = false">
-      <ArrowLeft /> 返回 {{ agents.current.name }}
+      <ArrowLeft /><span>返回 {{ agents.current.name }}</span>
     </button>
-    <div class="project" :title="w.snapshot?.root"><FolderOpen />{{ w.snapshot?.root.split(/[\\/]/u).at(-1) }}</div>
     <div class="actions">
-      <template v-if="!agents.visible || w.canUndo || w.canRedo">
+      <small v-if="w.saved && !w.changes.length" role="status">装配已保存</small>
+      <template v-if="w.file && (!agents.visible || w.canUndo || w.canRedo)">
         <button aria-label="撤销" title="撤销 Ctrl+Z" :disabled="!w.canUndo" @click="w.step(true)"><Undo2 /></button>
         <button aria-label="重做" title="重做 Ctrl+Y" :disabled="!w.canRedo" @click="w.step(false)"><Redo2 /></button>
         <button title="重置草稿" aria-label="重置草稿" :disabled="!w.canUndo && !w.canRedo" @click="replace()">
@@ -110,10 +117,11 @@ onUnmounted(() => {
         <button class="draft-count" @click="w.showDock('changes')">
           {{ w.changes.length ? `草稿 · ${w.changes.length} 项修改` : '装配草稿' }}
         </button>
-        <Preview />
+        <Preview :key="w.generation" />
       </template>
     </div>
     <select
+      v-if="w.file && !w.file.startsWith('bot/')"
       aria-label="装配文件"
       :title="w.files[w.file]"
       :value="w.file"
@@ -126,7 +134,9 @@ onUnmounted(() => {
       <option value="catalog">仅浏览插件库</option>
       <option v-for="(path, key) in w.files" :key="key" :value="key">{{ labels[key] ?? path }}</option>
     </select>
-    <button aria-label="刷新" title="刷新" :disabled="w.loading" @click="replace(w.file)"><RefreshCw /></button>
+    <button v-if="w.file" aria-label="刷新" title="刷新" :disabled="w.loading || w.writing" @click="replace(w.file)">
+      <RefreshCw />
+    </button>
     <button
       :aria-label="w.dark ? '切换浅色模式' : '切换暗色模式'"
       :title="w.dark ? '切换浅色模式' : '切换暗色模式'"
@@ -141,13 +151,18 @@ onUnmounted(() => {
   </dialog>
   <dialog ref="confirmation" class="preview discard" aria-label="放弃装配草稿">
     <h2>放弃当前草稿？</h2>
-    <p>有 {{ w.changes.length }} 项改动。继续后将清空这些改动和撤销记录。</p>
+    <p>
+      {{ w.snapshot?.bot?.displayName ?? labels[w.file] ?? w.file }}
+      <code v-if="w.snapshot?.bot">{{ w.snapshot.bot.botId }}</code> 有
+      {{ w.changes.length }} 项未保存的装配改动。继续后将清空这些改动和撤销记录。
+    </p>
     <div class="tools-row">
       <button @click="confirmation?.close()">继续编辑</button
       ><button class="preview-button" @click="discard(pending)">放弃草稿</button>
     </div>
   </dialog>
-  <AgentWorkspace v-if="agents.visible && agents.current" :key="agents.current.name" :agent="agents.current" />
+  <BotLibrary v-if="!w.file" :labels="labels" />
+  <AgentWorkspace v-else-if="agents.visible && agents.current" :key="agents.current.name" :agent="agents.current" />
   <KunSplitPane
     v-else
     class="work-area"
@@ -198,5 +213,5 @@ onUnmounted(() => {
       </KunSplitPane>
     </template>
   </KunSplitPane>
-  <Dock />
+  <Dock v-if="w.file" />
 </template>

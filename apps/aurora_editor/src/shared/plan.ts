@@ -102,7 +102,13 @@ export interface AssetFile {
   };
 }
 
+export interface Bot {
+  botId: string;
+  displayName: string;
+}
+
 export interface Snapshot {
+  bot?: Bot;
   root: string;
   python: string;
   files: Record<string, string>;
