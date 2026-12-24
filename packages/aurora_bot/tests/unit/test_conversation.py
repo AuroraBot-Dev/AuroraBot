@@ -2,10 +2,16 @@
 
 import asyncio
 import base64
+from typing import cast
 
 import pytest
-from aurora_bot.conversation import ConversationEndpoint
+from aurora_bot.bots import bot_id_for
+from aurora_bot.conversation import ConversationEndpoint, plugin
+from aurora_bot.conversation_contract import describe_conversation
 from aurora_bot.operations import RunOperations
+from aurora_core.registry import DefinitionRegistry
+from aurora_core.storage import StorageService
+from jsonschema import Draft202012Validator
 
 
 def test_attachment_only_submission_deduplication_and_validation(standalone):
@@ -241,3 +247,36 @@ def test_failed_run_keeps_original_receipt_without_retrying_work(standalone):
                 await runtime.close()
 
     asyncio.run(scenario())
+
+
+@pytest.mark.parametrize("metadata", ["valid", "legacy", "invalid"])
+def test_assembled_endpoint_reports_only_validated_public_identity(tmp_path, metadata):
+    bot_id = bot_id_for("Alice")
+    root = tmp_path / ("legacy" if metadata == "legacy" else bot_id)
+    root.mkdir()
+    if metadata != "legacy":
+        display_name = "Alice" if metadata == "valid" else "Bob"
+        (root / "bot.toml").write_text(
+            f'schema_version = 1\nbot_id = "{bot_id}"\ndisplay_name = "{display_name}"\n',
+            encoding="utf-8",
+        )
+    selected = plugin()
+    registry = DefinitionRegistry()
+    registry.register_many(selected.entries)
+    with StorageService(root) as storage:
+        component = selected.components["endpoint"]
+        if metadata == "invalid":
+            with pytest.raises(ValueError):
+                component.create({"registry": registry, "storage": storage}, instance_id="conversation")
+            return
+        instance = component.create({"registry": registry, "storage": storage}, instance_id="conversation")
+        instance.bind({"operations": RunOperations()})
+        endpoint = cast(ConversationEndpoint, instance.exports.resources["endpoint"])
+        status, body = asyncio.run(endpoint.handle("conversationInfo", {}))
+        assert status == 200
+        result = body["result"]
+        expected: dict[str, object] = {"session_id": endpoint.session_id, "instance_ids": []}
+        if metadata == "valid":
+            expected["bot"] = {"bot_id": bot_id, "display_name": "Alice"}
+        assert result == expected
+        Draft202012Validator(describe_conversation()["$defs"]["ConversationInfoResponse"]).validate(body)

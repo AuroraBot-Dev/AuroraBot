@@ -89,6 +89,10 @@ export type ConversationInfoRequest = Record<string, never>;
 
 export type ConversationInfoResponse = {
   result: {
+    bot?: {
+      bot_id: string;
+      display_name: string;
+    };
     instance_ids: string[];
     session_id: string;
   };

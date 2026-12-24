@@ -11,6 +11,7 @@ import SubmissionMessage from '../components/conversation/SubmissionMessage.vue'
 import { useAutoScroll } from '../composables/useAutoScroll';
 import { useConversation } from '../composables/useConversation';
 import { useWorkbenchStore } from '../stores/workbench';
+import { targetLabel, targetName } from '../utils/bot';
 
 const store = useWorkbenchStore();
 const { busy, current, groups, history, pending } = useConversation();
@@ -21,9 +22,11 @@ const term = computed(() => (store.findOpen ? filter.value.trim() : ''));
 const historyOpen = ref(false);
 const historyText = computed(() => (historyOpen.value ? JSON.stringify(history.value, null, 2) : ''));
 const { follow, following, onScroll } = useAutoScroll(feed, () => groups.value);
-const conversationKey = computed(() => JSON.stringify([store.state.url, store.state.instance]));
+const conversationKey = computed(() => store.targetKey);
 watch(conversationKey, () => {
   historyOpen.value = false;
+  filter.value = '';
+  store.findOpen = false;
   follow();
 });
 watch(
@@ -36,7 +39,9 @@ watch(
   () => store.jumpTo,
   async (key) => {
     if (!key) return;
+    const targetKey = store.targetKey;
     await nextTick();
+    if (targetKey !== store.targetKey) return;
     const target = [...(feed.value?.querySelectorAll<HTMLElement>('.run-group') ?? [])].find(
       (element) => element.dataset.run === key,
     );
@@ -81,9 +86,17 @@ async function toggleHistory(event: Event) {
             <ChevronRight :size="16" />
           </KunButton>
         </div>
-        <section v-for="group in groups" :key="group.key" class="run-group" :data-run="group.key" aria-label="运行记录">
-          <div class="run-status">
-            <span>运行 {{ group.id.slice(0, 8) }}</span>
+        <section
+          v-for="group in groups"
+          :key="`${conversationKey}/${group.key}`"
+          class="run-group"
+          :data-run="group.key"
+          aria-label="运行记录"
+        >
+          <div class="run-status wrap-anywhere">
+            <span :title="targetLabel(store.state)"
+              >{{ targetName(store.state) }} · 运行 {{ group.id.slice(0, 8) }}</span
+            >
             <KunButton
               v-if="group.session === store.state.session && group.messages.some((item) => item.status === 'accepted')"
               size="sm"
@@ -98,7 +111,7 @@ async function toggleHistory(event: Event) {
           </div>
           <SubmissionMessage
             v-for="message in group.messages"
-            :key="message.request.request_id"
+            :key="`${conversationKey}/${message.request.request_id}`"
             v-bind="message"
             :term="term"
             @retry="store.retry(message)"
@@ -132,7 +145,7 @@ async function toggleHistory(event: Event) {
         <ArrowDown :size="15" />
       </button>
       <div v-if="current?.status === 'running' && typeof current.run_id === 'string'" class="run-status">
-        <span>Aurora 正在运行</span>
+        <span :title="targetLabel(store.state)">{{ targetName(store.state) }} 正在运行</span>
         <KunButton
           size="sm"
           variant="light"
@@ -179,12 +192,14 @@ async function toggleHistory(event: Event) {
 
 .run-status {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   align-items: center;
   justify-content: center;
   margin-bottom: 16px;
   font-size: var(--type-caption);
   color: var(--muted);
+  overflow-wrap: anywhere;
 }
 
 .composer-dock {

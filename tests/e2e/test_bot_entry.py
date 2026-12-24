@@ -81,7 +81,7 @@ def test_full_product_from_explicit_host_config(tmp_path, monkeypatch, edit_conf
     env_file.write_text("", encoding="utf-8")
 
     async def scenario():
-        async with service(tmp_path, "local") as (server, calls):
+        async with service(tmp_path, "remote") as (server, calls):
             name = seed(tmp_path, server)
             world = tmp_path / "config/org.aurora.world/plugin.config.toml"
             world.parent.mkdir(exist_ok=True)
@@ -151,6 +151,9 @@ def test_full_product_from_explicit_host_config(tmp_path, monkeypatch, edit_conf
                             await asyncio.sleep(0.02)
                     info = response.json()["result"]
                     assert len(clients) == 1
+                    # API 就绪时首次主动运行可能尚未创建 RUN 状态。
+                    while not clients[0].requests:
+                        await asyncio.sleep(0.02)
                     while True:
                         state = await http.post(
                             "/ctx/get", json={"key": str(bot.RUN), "location": {"instance_id": "main"}}
@@ -159,7 +162,6 @@ def test_full_product_from_explicit_host_config(tmp_path, monkeypatch, edit_conf
                         if state.json()["result"]["status"] == "completed":
                             break
                         await asyncio.sleep(0.02)
-                    assert clients[0].requests
                     assert (await http.post("/configuration/list", json={})).status_code == (
                         200 if edit_config else 404
                     )
@@ -204,3 +206,24 @@ def test_full_product_from_explicit_host_config(tmp_path, monkeypatch, edit_conf
             assert "org.aurora.bot:state/cadence" in snapshot
 
     asyncio.run(scenario())
+
+
+def test_simple_preset_exposes_only_registered_whitelisted_keys(tmp_path, monkeypatch):
+    from aurora_api.server import create_application
+    from aurora_core.ids import Id
+
+    monkeypatch.setattr(bot, "ROOT", tmp_path)
+    monkeypatch.setenv(TOKEN_ENV, TOKEN)
+    bot.initialize(tmp_path / "data", preset="simple", output=StringIO())
+
+    async def capture(argv, *, runtime):
+        readonly = json.loads(argv[argv.index("--read-only-keys") + 1])
+        registered = {str(entry.id) for entry in runtime.registry.view(kind="state_key")}
+        assert set(readonly) == {str(key) for key in bot.READ_ONLY_KEYS} & registered
+        assert str(bot.RUN) in readonly and str(bot.WORLD_STATUS) not in readonly
+        assert json.loads(argv[argv.index("--keys") + 1]) == []
+        create_application(runtime.registry, keys=[], read_only_keys=[Id(key) for key in readonly])
+        return 0
+
+    monkeypatch.setattr(bot, "run_cli", capture)
+    assert asyncio.run(bot.run(["--token-env", TOKEN_ENV])) == 0

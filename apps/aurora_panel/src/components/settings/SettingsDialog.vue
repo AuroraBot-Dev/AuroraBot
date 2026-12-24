@@ -7,6 +7,8 @@ import { KunButton, KunInput, KunTab } from '@kungal/ui-vue';
 import { ChevronLeft, ChevronRight, FileCode2, Folder, Info, LockKeyhole, RotateCcw, Search, X } from '@lucide/vue';
 
 import { usePreferences } from '../../stores/preferences';
+import { useWorkbenchStore } from '../../stores/workbench';
+import { targetLabel } from '../../utils/bot';
 import ConnectionPanel from '../connection/ConnectionPanel.vue';
 import AppearanceSettings from './AppearanceSettings.vue';
 import { searchSection, settingsSections } from './catalog';
@@ -20,6 +22,7 @@ import './settings.css';
 const props = defineProps<{ initial: 'appearance' | 'connection' }>();
 const emit = defineEmits<{ close: [] }>();
 const prefs = usePreferences();
+const store = useWorkbenchStore();
 const modal = ref<HTMLDialogElement>();
 const search = ref('');
 const menu = ref(prefs.narrow && props.initial === 'appearance');
@@ -100,6 +103,14 @@ function close() {
 function reload() {
   guard('重新读取将丢弃当前文件的草稿，继续吗？', reread, changes.value.length > 0);
 }
+watch([() => store.state.url, () => store.state.bot?.bot_id, () => store.state.session], () => {
+  active.value = undefined;
+  search.value = '';
+  review.value = false;
+  raw.value = false;
+  pending.value = undefined;
+  sectionId.value = 'connection';
+});
 watch(section, (value) => {
   if (!value) {
     const connection = sections.value.find((item) => item.id === 'connection');
@@ -173,6 +184,9 @@ onMounted(() => {
           <button class="icon-action" aria-label="关闭设置" :disabled="saving" @click="close"><X :size="18" /></button>
         </div>
         <div :key="review ? 'review' : (active?.id ?? sectionId)" class="settings-content min-h-0 flex-1 overflow-auto">
+          <p v-if="store.state.url && active" class="target-context">
+            配置所属：{{ targetLabel(store.state) }}（共享于该 Bot 的 Agents）
+          </p>
           <AppearanceSettings v-if="sectionId === 'appearance'" />
           <template v-else-if="sectionId === 'connection'">
             <ConnectionPanel @change="guard('切换连接将丢弃未保存的配置修改，继续吗？', $event)" />
@@ -279,7 +293,7 @@ onMounted(() => {
             </template>
           </template>
           <small v-else-if="sectionId === 'appearance'">偏好在当前页面生效，刷新后恢复默认值。</small>
-          <small v-else-if="sectionId === 'connection'">连接设置适用于当前工作台的所有实例。</small>
+          <small v-else-if="sectionId === 'connection'">移除连接只关闭面板连接，不会停止 Bot。</small>
           <small v-else>请在后端所在机器上管理。</small>
         </footer>
       </div>

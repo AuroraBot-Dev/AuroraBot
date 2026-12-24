@@ -9,6 +9,7 @@ import SettingsDialog from '../components/settings/SettingsDialog.vue';
 import WorkspaceSidebar from '../components/WorkspaceSidebar.vue';
 import { usePreferences } from '../stores/preferences';
 import { useWorkbenchStore } from '../stores/workbench';
+import { targetLabel } from '../utils/bot';
 
 const route = useRoute();
 const router = useRouter();
@@ -41,7 +42,7 @@ function shortcuts(event: KeyboardEvent) {
     store.findOpen = true;
   }
 }
-watch([() => prefs.narrow, () => route.name, () => store.settings, () => store.state.instance], () => {
+watch([() => prefs.narrow, () => route.name, () => store.settings, () => store.targetKey], () => {
   drawer.value = false;
   store.findOpen = false;
 });
@@ -109,6 +110,7 @@ onUnmounted(() => window.removeEventListener('keydown', shortcuts));
           <component :is="prefs.dark ? Sun : Moon" :size="17" />
         </KunButton>
       </header>
+      <div v-if="store.state.url" class="target-context" role="status">{{ targetLabel(store.state) }}</div>
       <div v-if="store.state.notice" class="workspace-notice" role="status">{{ store.state.notice }}</div>
       <div v-if="!store.state.ready && store.state.url" class="workspace-notice" role="status">
         连接未就绪，显示上次同步内容。

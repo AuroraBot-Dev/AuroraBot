@@ -89,6 +89,23 @@ ReAct、默认阶段、模型调用、工具执行器和四个控制组件使用
 
 运行期间追加的输入在推理边界接纳。`execute` 等待激活与清理完成，`is_executing` 覆盖整个占用期。接纳回执用于确认投递，运行结果用于确认执行结束，外部动作结果由工具证据核实。
 
+## 交流协议与多后端身份
+
+Panel 对每个 API 来源建立独立客户端。后端交流端点只服务该宿主加载的数据根目录，不通过请求中的 Bot ID 路由到其他个体。请求先由地址和凭证选择后端，再由会话、实例与请求或运行身份限定目标；两端同名的 `main` 不共享请求作用域。
+
+| HTTP 操作（均为 POST） | 请求与响应边界 |
+| --- | --- |
+| `/conversation/info` | 请求为空对象；返回 session_id、instance_ids，以及可选的 bot（bot_id、display_name） |
+| `/conversation/submit` | 提交 session_id、instance_id、request_id、text 和可选 files；返回 accepted、guidance_id、sequence、run_id 等回执，不等待业务完成 |
+| `/conversation/query` | 用原 session_id、instance_id、request_id 查询；run_status 为 pending、completed、cancelled 或 failed |
+| `/conversation/cancel` | 指定 session_id、instance_id、run_id，等待清理后返回 cancelled；关闭客户端不等同于此操作 |
+
+公开 Bot 身份在交流端点装配时从数据根目录的 `bot.toml` 核对，只返回 ID 和显示名，不返回路径、配置或凭证。旧根目录没有元数据时省略 bot，Panel 保留地址并显示身份未提供；无效元数据拒绝装配。身份是可选响应字段，提交、查询和取消信封不增加 bot_id。
+
+同一宿主会话内，request_id 按 instance_id 去重，重试必须保持原文本和附件；不同内容返回 `request_conflict`。回执只存在于该端点会话内，不进入快照。宿主重启后 session_id 改变，旧请求返回 `session_expired`，客户端核实结果后才能明确提交新请求。
+
+Panel 在每次重连后先核对 info，再接纳新状态快照并查询未确认的回执。Bot ID 变化时关闭该连接、清空旧观察和请求，要求用户移除后重加，避免原端口被另一 Bot 使用时混入新状态。同一 Bot 仅会话变化时使旧请求过期，不自动重发。若两端均为未提供 Bot ID 的旧布局，同址更换后端无法与宿主重启区分；会话变化只能使旧请求过期，不能保证观察缓存和聊天草稿的个体隔离，需主动移除后重加。切换 Bot 保留其他连接与运行；聊天草稿按来源、Bot ID、Agent 分开，配置草稿另受连接与会话边界约束。完整操作与可复现检查见 [Panel 运行指南](panel.md)。
+
 ## 取消与恢复
 
 等待者取消只结束自身等待。显式取消指定 run_id，并等待任务清理；关闭先收束自有任务，再释放工具与模型。

@@ -239,7 +239,7 @@
       "components": {
         "endpoint": {
           "plugin": "conversation",
-          "inject": ["registry"],
+          "inject": ["registry", "storage"],
           "resources": ["endpoint"],
           "inputs": ["operations"],
           "plugs": [],

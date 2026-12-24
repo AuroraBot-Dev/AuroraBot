@@ -6,6 +6,7 @@ import { ArrowUp, FileText, Maximize2, Minimize2, Paperclip, X } from '@lucide/v
 
 import { usePreferences } from '../../stores/preferences';
 import { useWorkbenchStore } from '../../stores/workbench';
+import { targetLabel, targetName } from '../../utils/bot';
 const props = defineProps<{ busy: boolean }>();
 const emit = defineEmits<{ sent: [] }>();
 const store = useWorkbenchStore();
@@ -39,8 +40,9 @@ if (!nativeSizing) {
 }
 
 async function submit() {
+  const target = store.targetKey;
   await nextTick();
-  if (!ready.value || !store.submit()) return;
+  if (target !== store.targetKey || !ready.value || !store.submit()) return;
   expanded.value = false;
   emit('sent');
   field.value?.focus();
@@ -68,6 +70,9 @@ async function selectFiles(event: Event) {
     @submit.prevent="submit"
     @keydown="keydown"
   >
+    <p v-if="store.state.url" class="composer-target muted mb-2 wrap-anywhere" :title="targetLabel(store.state)">
+      发送至 {{ targetName(store.state) }}
+    </p>
     <div class="attachments flex items-center gap-1.5 overflow-auto" v-if="store.files.length" aria-label="待发送附件">
       <button
         type="button"
@@ -88,7 +93,7 @@ async function selectFiles(event: Event) {
       v-model="store.draft"
       ref="field"
       :disabled="!store.state.ready"
-      :placeholder="store.state.ready ? `给 ${store.state.instance} 发消息…` : '请先连接 Aurora'"
+      :placeholder="store.state.ready ? `给 ${targetName(store.state)} 发消息…` : '请先连接 Aurora'"
       aria-label="发送给 Bot 的消息"
       :rows="prefs.rows"
       class="composer-input"
@@ -143,6 +148,10 @@ async function selectFiles(event: Event) {
 </template>
 
 <style scoped>
+.composer-target {
+  font-size: var(--type-caption);
+}
+
 .composer {
   --input-line-height: 24px;
   --input-font-size: var(--type-message);

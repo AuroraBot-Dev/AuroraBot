@@ -7,9 +7,10 @@
 | 文档 | 回答的问题 |
 | --- | --- |
 | [系统边界](architecture/overview.md) | 各层负责什么，依赖如何组织 |
-| [Bot 个体与独立空间](architecture/bot.md) | Bot 与 Agent 如何区分，多个 Bot 如何独立管理世界、行为和数据（设计目标） |
+| [Bot 个体与独立空间](architecture/bot.md) | Bot 与 Agent 如何区分，已有目录管理与运行隔离的实现边界 |
 | [装配与生命周期](architecture/assembly.md) | 实例、状态和资源怎样连接与释放 |
 | [执行与状态](architecture/execution.md) | 输入如何变成一次运行，如何取消和恢复 |
+| [Panel 运行工作台](architecture/panel.md) | 两个独立后端如何同页添加和切换，凭证、草稿和重连如何隔离 |
 | [上下文与记忆](architecture/context.md) | 模型输入、证据、压缩和长期记忆怎样协作 |
 
 ## 决策记录

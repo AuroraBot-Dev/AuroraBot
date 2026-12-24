@@ -8,8 +8,10 @@ from uuid import uuid4
 from aurora_agent.react import AgentBusyError
 from aurora_agent.runtime import Submission
 from aurora_core.json_data import JsonValue
+from aurora_core.storage import StorageService
 
 from .attachments import message_content
+from .bots import METADATA_FILE, load_bot
 from .conversation_contract import describe_conversation
 from .operations import RunOperations
 from .plugins.conversation._meta import CONVERSATION, conversation_plugin
@@ -46,6 +48,22 @@ class ConversationEndpoint:
         self.receipt_limit = receipt_limit
         self._receipts: dict[tuple[str, str], Receipt] = {}
         self.http = describe_conversation()["http"]
+        self._bot: dict[str, str] | None = None
+
+    def configure(self, storage: StorageService) -> "ConversationEndpoint":
+        """装配时核对数据根目录的身份；旧目录省略身份，错误元数据拒绝装配。"""
+        try:
+            root = storage.configuration_directory().parent
+            try:
+                (root / METADATA_FILE).lstat()
+            except FileNotFoundError:
+                self._bot = None
+                return self
+            record = load_bot(root)
+        except (OSError, TypeError, ValueError):
+            raise ValueError("Bot 元数据无效，无法装配交流端点") from None
+        self._bot = {"bot_id": record.bot_id, "display_name": record.display_name}
+        return self
 
     def bind(self, *, operations: RunOperations) -> None:
         self.operations = operations
@@ -83,7 +101,11 @@ class ConversationEndpoint:
             if not isinstance(value, str) or (key != "text" and not value.strip()) or len(value) > limit:
                 raise ConversationError(400, "invalid_request", "字段须为长度受限的非空字符串")
         if action == "conversationInfo":
-            return {"session_id": self.session_id, "instance_ids": list(self.operations.instances)}
+            return {
+                "session_id": self.session_id,
+                "instance_ids": list(self.operations.instances),
+                **({"bot": dict(self._bot)} if self._bot is not None else {}),
+            }
         if data["session_id"] != self.session_id:
             raise ConversationError(409, "session_expired", "宿主会话已变更，请核对状态，不要自动重发")
         instance_id = data["instance_id"]
@@ -139,7 +161,7 @@ def plugin():
         targets={CONVERSATION: endpoint},
         components={
             "endpoint": ComponentFactory(
-                lambda registry: registry.get(CONVERSATION).target,
+                lambda registry, storage: registry.get(CONVERSATION).target.configure(storage),
                 lambda instance: InstanceExport(resources={"endpoint": instance}),
                 bind=bind_by_name,
             ),

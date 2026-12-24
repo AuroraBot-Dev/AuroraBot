@@ -38,15 +38,16 @@ export function useConfiguration(active: Ref<SettingsFile | undefined>) {
   );
   let generation = 0;
   watch(
-    [() => store.state.connection, () => store.state.session],
-    async ([state], _, cleanup) => {
+    [() => store.configuration(), () => store.state.session],
+    async ([client], _, cleanup) => {
       generation++;
       files.value = [];
       drafts.clear();
       restart.clear();
       saving.value = false;
-      const client = store.configuration();
-      if (state !== 'connected' || !client) {
+      message.value = '';
+      active.value = undefined;
+      if (!client) {
         status.value = '连接后可查看后端开放的配置。';
         return;
       }
@@ -72,16 +73,17 @@ export function useConfiguration(active: Ref<SettingsFile | undefined>) {
     { immediate: true },
   );
   watch(
-    [active, reload],
+    [active, reload, () => store.state.url, () => store.state.bot?.bot_id, () => store.state.session],
     async ([file], _, cleanup) => {
       message.value = '';
       const client = store.configuration();
       if (!file || !client || drafts.has(file.id)) return;
+      const version = generation;
       const controller = new AbortController();
       cleanup(() => controller.abort());
       try {
         const source = await client.get({ id: file.id }, controller.signal);
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted || version !== generation) return;
         let fields: Field[] = [];
         let warning = '';
         try {
@@ -91,7 +93,8 @@ export function useConfiguration(active: Ref<SettingsFile | undefined>) {
         }
         drafts.set(file.id, { source, fields, warning });
       } catch {
-        if (!controller.signal.aborted) message.value = '读取失败，请检查连接或重新读取文件。';
+        if (!controller.signal.aborted && version === generation)
+          message.value = '读取失败，请检查连接或重新读取文件。';
       }
     },
     { immediate: true },
