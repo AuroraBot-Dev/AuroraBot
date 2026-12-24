@@ -16,7 +16,7 @@ export const useWorkbenchStore = defineStore('workbench', () => {
   const connections = shallowRef<PanelState[]>([]);
   const services = new Map<string, PanelWorkbench>();
   const listeners = new Map<PanelWorkbench, () => void>();
-  const pending = shallowRef<{ automatic: boolean; service: PanelWorkbench; }>();
+  const pending = shallowRef<{ automatic: boolean; service: PanelWorkbench }>();
   const settings = ref<'appearance' | 'connection'>();
   const findOpen = ref(false);
   const jumpTo = ref<string>();
@@ -108,6 +108,7 @@ export const useWorkbenchStore = defineStore('workbench', () => {
         if (automatic && connectionError.value) settings.value = 'connection';
         return;
       }
+      pending.value = undefined;
       register(attempt.service);
       if (ticket === selection) {
         choose(attempt.service);
@@ -138,7 +139,6 @@ export const useWorkbenchStore = defineStore('workbench', () => {
     }
     if (pending.value && !pending.value.automatic) return;
     selection++;
-    // 关闭立即使默认握手失效；其收尾不阻塞手动添加。
     void cancelConnect();
     await addConnection(false, (service) => service.connect(origin, readToken()));
   }
