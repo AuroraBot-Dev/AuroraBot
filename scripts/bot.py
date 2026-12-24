@@ -134,11 +134,15 @@ async def run(argv: list[str] | None = None) -> int:
 def main() -> int:
     """Ctrl+C 交由现有宿主收尾，启动失败不回显环境变量内容。"""
     configure_logging(console_level=logging.INFO, console_tracebacks=False)
+    managing = bool(sys.argv[1:2]) and sys.argv[1] in MANAGEMENT_COMMANDS
     try:
         return asyncio.run(run())
     except KeyboardInterrupt:
         return 130
     except Exception as error:
+        if managing:
+            print(str(error), file=sys.stderr)
+            return 1
         logging.getLogger(__name__).exception("启动失败（%s）：%s", type(error).__name__, error)  # noqa: TRY401
         return 1
 

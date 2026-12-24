@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import sys
 import tomllib
 from io import StringIO
 from typing import cast
@@ -95,6 +96,18 @@ def test_script_creates_and_selects_bot_directory(tmp_path, monkeypatch, capsys)
     assert not (root / "config").exists()
     with pytest.raises(ValueError, match="多个 Bot"):
         asyncio.run(bot.run(["--data-dir", str(root), "--env-file", str(env_file), "--token-env", TOKEN_ENV]))
+
+
+def test_management_error_is_not_reported_as_startup_failure(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["bot.py", "rename", "--data-dir", str(tmp_path / "data"), "0000000000000000", "Bob"],
+    )
+    assert bot.main() == 1
+    captured = capsys.readouterr()
+    assert "不是 Bot 目录" in captured.err
+    assert "启动失败" not in captured.err + captured.out
 
 
 def test_two_bots_have_isolated_prompt_state_and_lifecycle(tmp_path):
