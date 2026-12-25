@@ -2,7 +2,7 @@
 
 - 日期：2026-12-25
 - 贡献者：Churk_Ben
-- 关联 PR：[集成 #131](https://github.com/AuroraBot-Dev/AuroraBot/pull/131)；版本 PR 待创建
+- 关联 PR：[集成 #131](https://github.com/AuroraBot-Dev/AuroraBot/pull/131)、[发布准备 #132](https://github.com/AuroraBot-Dev/AuroraBot/pull/132)
 
 ## 行为变化
 
@@ -16,3 +16,4 @@
 
 - `uv sync --locked --all-packages`、`pnpm install --frozen-lockfile`、`uv run --locked aurora donk verify` 通过；`uv run --locked aurora --version` 显示 `0.9.0`。`uv.lock` 仅变更 16 个工作区项目的版本。CLI 仍提示 `org.aurora.cli:configs/default` 登记接收方缺席。
 - `uv build --package aurora-meta-build --wheel --out-dir build/release-090a1/meta` 和 `uv build --all-packages --wheel --find-links build/release-090a1/meta --out-dir build/release-090a1/wheels` 构建成功；全部 16 个 wheel 的包名与版本匹配。`uv run --locked python scripts/verify_wheels.py --wheels build/release-090a1/wheels --python 3.12` 通过 12 组隔离安装、代表运行和恢复验收。
+- 以版本分支提交在临时仓库验证实际说明，移除待发布状态并转换 14 个链接后逐字比对通过。源码检查与运行环境见[改名修复验收](20261225-Churk_Ben-bot-rename-lock.md#验证)。

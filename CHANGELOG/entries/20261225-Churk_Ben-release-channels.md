@@ -2,7 +2,7 @@
 
 - 日期：2026-12-25
 - 贡献者：Churk_Ben
-- 关联 PR：待创建
+- 关联 PR：[发布准备 #132](https://github.com/AuroraBot-Dev/AuroraBot/pull/132)
 
 ## 行为变化
 
