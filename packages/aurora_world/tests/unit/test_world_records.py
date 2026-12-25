@@ -27,7 +27,8 @@ def world():
 
 def test_discovery_and_construction_do_not_initialize_state_or_require_consumers(world):
     ctx, records = world
-    assert records_plugin(), plugin().requires == ()
+    assert records_plugin().requires == ()
+    assert plugin().requires == ("aurora_world.records",)
     assert ctx.list() == () and records.read() == ()
     assert ctx.list() == ()
     with pytest.raises(KeyError):

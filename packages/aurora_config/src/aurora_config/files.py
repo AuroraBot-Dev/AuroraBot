@@ -17,6 +17,8 @@ from ._meta import CONFIGS
 from .declarations import ConfigReceiver, ConfigSpec
 from .templates import checked_path, read_toml
 
+_MAX_EDIT_BYTES = 256 * 1024
+
 
 @dataclass(frozen=True)
 class ConfigFile:
@@ -154,8 +156,8 @@ class ConfigurationFiles:
         contents = {}
         for source in sources:
             with source.path.open("rb") as stream:
-                content = stream.read(262145)
-            if len(content) > 262144:
+                content = stream.read(_MAX_EDIT_BYTES + 1)
+            if len(content) > _MAX_EDIT_BYTES:
                 raise ValueError("配置文件超过编辑大小上限")
             contents[source.identity] = content
         fingerprints = sorted((str(key), hashlib.sha256(value).hexdigest()) for key, value in contents.items())
@@ -173,7 +175,7 @@ class ConfigurationFiles:
         if current != revision:
             raise ConfigurationConflict
         candidate = content.encode("utf-8")
-        if len(candidate) > 262144:
+        if len(candidate) > _MAX_EDIT_BYTES:
             raise ValueError("配置文件超过编辑大小上限")
         contents[identity] = candidate
         values = {source.identity: tomllib.loads(contents[source.identity].decode("utf-8-sig")) for source in sources}

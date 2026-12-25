@@ -74,7 +74,7 @@ def test_auto_instances_share_definition_but_keep_targets_and_execution_ids(runt
     other = ExecutionSlot(Serial.definition_id, hooks)
     assert UUID(slot.instance_id).version == 4 and slot.instance_id != other.instance_id
     root = Serial(ctx, slot)
-    assert root.plug.reference == slot.reference == root.plug.reference
+    assert root.plug.reference == slot.reference
     links = [slot.connect(first), slot.connect(second)]
     assert links[0].connection.handler == links[1].connection.handler == first.execute_id
     assert links[0].connection.handler_instance != links[1].connection.handler_instance
