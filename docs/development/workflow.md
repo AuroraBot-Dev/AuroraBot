@@ -125,10 +125,19 @@ GitHub 的 `CI` 工作流面向 `nightly`、`dev`、`main` 的 push 和 PR，按
 
 - `docs/`、`apps/docsite/`、README、CHANGELOG 等说明类变更只做轻量格式和本地链接检查。文档站的类型检查、构建和死链检查由独立 `Docs` 工作流负责。
 - Python 源码改动运行 Ruff、Python 类型检查、Python 3.12 / 3.13 全部 pytest 和 3.12 的 wheel 验收。跨端测试需要 Node 和 pnpm。
-- 前端应用和共享客户端源码改动运行格式、lint、TypeScript 类型、Vitest、原生终端和跨端回归，构建 Panel，不构建 wheel。
+- 前端应用和共享客户端源码改动运行格式、lint、TypeScript 类型、Vitest、原生终端和跨端回归，构建 Panel、Editor 和 Landing，不构建 wheel。
 - 随代码提交的说明仍会检查，不会单独扩大代码检查范围。前后端混合、共享配置、工作流、未知路径、无法确定差异、手动运行及 Release 调用均执行全量验证。
 
 全量验证使用锁定环境，包含 Python 3.12 / 3.13 的 `aurora check --full`、原生 TUI 验收，以及 Python 3.12 下的全部 wheel 和 Panel 构建、工作区外安装矩阵与产物保存。普通 CI 不以 `donk verify` 为硬门槛。当前 `main` / `dev` 未配置 required status checks；工作流运行不等于 GitHub 已强制保护合并。
+
+CI 在前端检查和常规全量检查中分别验证 Editor、Landing 能否构建。全量检查只在 Python 3.12 作业中执行这两步，Release 指定提交的验证跳过这两步。任一应用构建失败或未匹配到包，CI 都会失败。
+
+这两个应用的构建结果目前没有下游消费方，CI 不上传也不部署。`aurora check` 的快速档和完整档均不包含这两项构建。在仓库根目录安装依赖后，可分别运行：
+
+```powershell
+pnpm --filter @aurorabot/editor --fail-if-no-match build
+pnpm --filter @aurorabot/landing --fail-if-no-match build
+```
 
 `apps/docsite` 使用 VitePress 2.x，独立维护使用指南；`docs/` 维护架构、决策和开发参考。根目录执行 `pnpm --filter @aurorabot/docsite dev` 启动文档站，`pnpm --filter @aurorabot/docsite build` 构建静态产物到 `apps/docsite/.vitepress/dist`。独立 `Docs` 工作流在相关 PR 中验证构建，合入 `main` 后自动发布到 GitHub Pages；支持从 `main` 手动重新发布，未绑定自定义域名。部署路径、环境设置与维护说明见[维护文档站](docsite.md)。
 
