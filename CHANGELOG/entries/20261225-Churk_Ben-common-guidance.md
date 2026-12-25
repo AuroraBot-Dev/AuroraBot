@@ -2,7 +2,7 @@
 
 - 日期：2026-12-25
 - 贡献者：Churk_Ben
-- 关联 PR：待创建
+- 关联 PR：[main #137](https://github.com/AuroraBot-Dev/AuroraBot/pull/137)、[dev #138](https://github.com/AuroraBot-Dev/AuroraBot/pull/138)、[nightly #139](https://github.com/AuroraBot-Dev/AuroraBot/pull/139)
 
 ## 行为变化
 
@@ -17,3 +17,4 @@
 
 - 对照安装助手模板和 `aurora-cli` 的 `pyproject.toml` 核对配置路径、命令入口及可选依赖；Markdown 本地链接检查、`git diff --check` 和 `pnpm exec prettier --check .github/ISSUE_TEMPLATE/feature.yml` 通过。
 - `pnpm --filter @aurorabot/docsite typecheck` 和 `pnpm --filter @aurorabot/docsite build` 通过，构建使用 `DOCS_BASE=/AuroraBot/`。
+- 三个分支的勘误补丁经 `git patch-id --stable` 核对一致。dev 和 nightly 的 `aurora ci docs` 均检查了 6 份 Markdown，全部通过。
