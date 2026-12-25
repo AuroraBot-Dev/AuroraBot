@@ -15,3 +15,4 @@
 ## 验证
 
 - `uv sync --locked --all-packages`、`pnpm install --frozen-lockfile`、`uv run --locked aurora donk verify` 通过；`uv run --locked aurora --version` 显示 `0.9.0`。`uv.lock` 仅变更 16 个工作区项目的版本。CLI 仍提示 `org.aurora.cli:configs/default` 登记接收方缺席。
+- `uv build --package aurora-meta-build --wheel --out-dir build/release-090a1/meta` 和 `uv build --all-packages --wheel --find-links build/release-090a1/meta --out-dir build/release-090a1/wheels` 构建成功；全部 16 个 wheel 的包名与版本匹配。`uv run --locked python scripts/verify_wheels.py --wheels build/release-090a1/wheels --python 3.12` 通过 12 组隔离安装、代表运行和恢复验收。
