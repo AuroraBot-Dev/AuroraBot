@@ -1,23 +1,23 @@
 [project]
 name = "aurora-bot"
-version = "0.9.0"
+version = "0.10.0"
 description = "AuroraBot default composition and plugins"
 requires-python = ">=3.12"
 dependencies = [
-    "aurora-agent>=0.9.0,<0.10.0",
-    "aurora-tools>=0.9.0,<0.10.0",
-    "aurora-host>=0.9.0,<0.10.0",
-    "aurora-core>=0.9.0,<0.10.0", "aurora-config>=0.9.0,<0.10.0",
-    "aurora-control>=0.9.0,<0.10.0",
-    "aurora-model[config]>=0.9.0,<0.10.0",
+    "aurora-agent>=0.10.0,<0.11.0",
+    "aurora-tools>=0.10.0,<0.11.0",
+    "aurora-host>=0.10.0,<0.11.0",
+    "aurora-core>=0.10.0,<0.11.0", "aurora-config>=0.10.0,<0.11.0",
+    "aurora-control>=0.10.0,<0.11.0",
+    "aurora-model[config]>=0.10.0,<0.11.0",
 ]
 
 [project.optional-dependencies]
-world = ["aurora-world[config]>=0.9.0,<0.10.0"]
-litellm = ["aurora-model[litellm]>=0.9.0,<0.10.0"]
-memory = ["aurora-memory>=0.9.0,<0.10.0"]
-mcp = ["aurora-mcp[tools]>=0.9.0,<0.10.0"]
-mcp-world = ["aurora-mcp[tools,world]>=0.9.0,<0.10.0"]
+world = ["aurora-world[config]>=0.10.0,<0.11.0"]
+litellm = ["aurora-model[litellm]>=0.10.0,<0.11.0"]
+memory = ["aurora-memory>=0.10.0,<0.11.0"]
+mcp = ["aurora-mcp[tools]>=0.10.0,<0.11.0"]
+mcp-world = ["aurora-mcp[tools,world]>=0.10.0,<0.11.0"]
 
 [project.entry-points."aurora.plugins"]
 "aurora_bot.runtime" = "aurora_bot.runtime:plugin"
@@ -30,7 +30,7 @@ mcp-world = ["aurora-mcp[tools,world]>=0.9.0,<0.10.0"]
 "aurora_bot.cadence" = "aurora_bot.cadence:plugin"
 
 [build-system]
-requires = ["hatchling", "aurora-meta-build==0.9.0"]
+requires = ["hatchling", "aurora-meta-build==0.10.0"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
