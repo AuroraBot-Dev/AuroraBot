@@ -1,19 +1,19 @@
 [project]
 name = "aurora-memory"
-version = "0.8.0"
+version = "0.9.0"
 description = "Aurora owner-scoped text memory and tools"
 requires-python = ">=3.12"
-dependencies = ["aurora-core>=0.8.0,<0.9.0", "aurora-config>=0.8.0,<0.9.0", "aurora-control>=0.8.0,<0.9.0", "aurora-model>=0.8.0,<0.9.0", "aurora-tools>=0.8.0,<0.9.0"]
+dependencies = ["aurora-core>=0.9.0,<0.10.0", "aurora-config>=0.9.0,<0.10.0", "aurora-control>=0.9.0,<0.10.0", "aurora-model>=0.9.0,<0.10.0", "aurora-tools>=0.9.0,<0.10.0"]
 
 [project.optional-dependencies]
-compaction = ["aurora-agent>=0.8.0,<0.9.0"]
+compaction = ["aurora-agent>=0.9.0,<0.10.0"]
 
 [project.entry-points."aurora.plugins"]
 aurora_memory = "aurora_memory:plugin"
 "aurora_memory.compaction" = "aurora_memory.compaction:plugin"
 
 [build-system]
-requires = ["hatchling", "aurora-meta-build==0.8.0"]
+requires = ["hatchling", "aurora-meta-build==0.9.0"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]

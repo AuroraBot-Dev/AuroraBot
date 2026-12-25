@@ -1,0 +1,17 @@
+# 同步 0.9.0 工作区版本并整理首个预发布版
+
+- 日期：2026-12-25
+- 贡献者：Churk_Ben
+- 关联 PR：[集成 #131](https://github.com/AuroraBot-Dev/AuroraBot/pull/131)；版本 PR 待创建
+
+## 行为变化
+
+使用 `uv run --locked aurora donk bump 0.9.0` 同步 16 个 Python 项目、7 个前端项目、12 份插件目录与 `uv.lock`。从 `v0.8.0-alpha.1` 起核对实际纳入的变更，整理 [v0.9.0-alpha.1 发布说明](../releases/v0.9.0-alpha.1.md)。上版发布记录的回填不重复计入本版功能。
+
+## 兼容性与迁移
+
+内部 Python 运行依赖范围为 `>=0.9.0,<0.10.0`，构建工具精确匹配 `0.9.0`。预发布后缀只用于 Git 标签和 GitHub Release，wheel、包元数据与 CLI 使用基础版本；同一基础版本的不同批次请分目录保存并整套安装。升级和回退前请核对发布说明中的数据备份与状态兼容要求。
+
+## 验证
+
+- `uv sync --locked --all-packages`、`pnpm install --frozen-lockfile`、`uv run --locked aurora donk verify` 通过；`uv run --locked aurora --version` 显示 `0.9.0`。`uv.lock` 仅变更 16 个工作区项目的版本。CLI 仍提示 `org.aurora.cli:configs/default` 登记接收方缺席。
