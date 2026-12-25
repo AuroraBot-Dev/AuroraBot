@@ -19,3 +19,4 @@
 
 - `.venv\Scripts\python.exe -m pytest packages/aurora_bot/tests/unit/test_action_evidence.py tests/e2e/test_action_evidence_integration.py -q`：28 项通过（pytest 报告 3.74 秒）。
 - 对照原实现运行扩展后的 `test_result_is_durable_bounded_and_independent_of_notes`，成功复现多余截断。Ruff 与生产代码 Pyright 通过；单独将测试文件加入 Pyright 时仍报告两处既有的 `ContextViewConfig` 类型错误。
+- `uv run --locked aurora check` 12.20 秒、`uv run --locked aurora check --full` 56.36 秒，均通过。

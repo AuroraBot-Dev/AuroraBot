@@ -112,6 +112,10 @@ Panel 在每次重连后先核对 info，再接纳新状态快照并查询未确
 
 恢复后保留历史和已落盘状态，将未完成运行标记为中断。运行所有者按所属状态范围裁剪；未完成外部动作留给调用方核实。记忆后台索引等可恢复任务使用自身协议继续处理。
 
+默认 ReAct 阶段在下一次输入时结算已保存的 `pending` 工具轮次：按原运行、轮次与调用身份收录已有结果，缺失的结果标为 `interrupted`，不会将原批次再送进执行器。启用行动证据时，进入调用前独立提交的 `unknown` 仍需对照外部系统核实。计划唤醒的 `pending` 恢复为 `uncertain`；cadence 发现待核实的投递时暂停，避免自行重投。尚未到期的已登记计划仍按原规则调度。
+
+这一边界取决于**实际保存的状态**。[ctx 持久化](../../packages/aurora_core/src/aurora_core/persistence.py)默认间隔 0.5 秒合并写入，正常关闭时等待最终保存。事件、记忆和行动证据各自使用数据库事务，与快照之间没有共同事务。若进程异常退出、写入失败或恢复了较早的备份，消费位置与计划可能落后于外部动作，后续可能再次触发引导。恢复前须核对外部结果，不能从缺失的证据推断动作未发生。独立的新请求或模型新生成的调用也不按业务含义去重。
+
 客户端断线后恢复观察。结果未确认的消息通过原请求身份核对，明确重试保持原内容；宿主重启使旧会话过期。
 
 决策见 [ADR-005](../decisions/005-run-ownership.md)。实现入口：[AgentRuntime](../../packages/aurora_agent/src/aurora_agent/runtime.py)、[产品运行所有者](../../packages/aurora_bot/src/aurora_bot/runtime.py)、[交流契约](../../packages/aurora_bot/src/aurora_bot/conversation_contract.py)。
