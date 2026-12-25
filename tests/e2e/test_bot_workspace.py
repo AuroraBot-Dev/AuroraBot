@@ -21,6 +21,8 @@ from aurora_model.testing import FakeModel, FakeReply
 
 from scripts import bot
 
+pytestmark = pytest.mark.usefixtures("bot_home")
+
 TOKEN = "test-bot-workspace-token-1234567890"
 TOKEN_ENV = "AURORA_TEST_BOT_WORKSPACE_TOKEN"
 ADAPTER = Id("dev.botworkspace:adapters/chat")

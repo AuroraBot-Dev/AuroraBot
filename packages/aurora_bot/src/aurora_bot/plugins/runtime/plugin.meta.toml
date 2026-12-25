@@ -115,6 +115,7 @@ id = "org.aurora.core:registries/hook_handlers"
 [components.operations]
 inject = [
     "registry",
+    "storage",
 ]
 
 [components.operations.resources]
