@@ -4,7 +4,7 @@
 
 ## 环境与检查
 
-Python 使用 uv workspace，版本以各包 pyproject.toml 为准。Node / pnpm 以根 package.json 为准；pnpm 会按声明准备项目 Node 运行时，通过 pnpm exec 使用，系统全局 Node 不随之修改。
+Python 使用 uv workspace，版本以各包 pyproject.toml 为准。Node / pnpm 以根 package.json 为准；pnpm 会按声明准备项目 Node 运行时，根脚本和 `pnpm exec` 使用该运行时，系统全局 Node 不随之修改。以下工作区命令均在仓库根目录运行，先准备两套依赖：
 
 ```powershell
 uv sync --locked --all-packages
@@ -13,7 +13,20 @@ uv run --locked aurora check
 uv run --locked aurora check --full
 ```
 
-默认检查包含格式、lint、Python / TypeScript 类型与快速边界测试；--test 跳过静态检查，--full 运行全部保留的包内单测、契约、前端、原生终端和集成测试；--coverage 也使用完整测试范围。
+### 根快捷入口
+
+| 用途 | 入口与范围 |
+| --- | --- |
+| 产品与界面 | `pnpm bot`、`pnpm panel`、`pnpm tui` 调用对应 Python 工作区脚本；`pnpm editor` 委托 `@aurorabot/editor` 的 `dev` |
+| ctx 契约生成 | `pnpm generate:ctx`，只读核对使用 `pnpm generate:ctx --check` |
+| 统一检查 | `pnpm check`；完整范围使用 `pnpm check --full` |
+| 前端测试 | `pnpm test` 运行 Vitest，不包含 Python 与原生终端测试 |
+| lint 与格式 | `pnpm lint` 组合 `lint:oxlint`、`lint:eslint`、`lint:style`；`pnpm format` 写入格式，`pnpm format:check` 只读检查；Python Ruff 由统一检查执行 |
+| 类型检查 | `pnpm typecheck` 组合 `typecheck:python` 与 `typecheck:typescript`，也可分别执行 |
+
+根快捷入口面向源码工作区。直接调用包内脚本使用 `pnpm --filter <包名> <脚本>`，工作目录为该包。需要项目 Node 的 Python 脚本或跨端测试使用 `pnpm exec uv run --locked ...`。
+
+`aurora check` 将参数转发给 `pnpm check`，检查计划统一由 `scripts/check.ts` 维护。默认检查包含格式、lint、Python / TypeScript 类型与快速边界测试；`--test` 跳过静态检查，`--full` 运行全部保留的包内单测、契约、前端、原生终端和集成测试；`--coverage` 也使用完整测试范围。
 
 在依赖已安装的开发环境中，日常检查目标不超过 15 秒，完整检查目标不超过 60 秒，按整个 `uv run --locked aurora check` 命令的墙钟时间验收。只读检查并行执行，按任务集中输出日志；--fix 顺序执行，避免格式修复与其他检查竞争文件。完整档与覆盖率档的 Python 测试使用 pytest-xdist 的 4 个 worker 和 worksteal 调度，快速档及直接调用 pytest 仍为单进程。
 
@@ -21,12 +34,25 @@ uv run --locked aurora check --full
 
 ```powershell
 pnpm exec uv run --locked pytest tests/e2e/test_onboarding.py tests/e2e/test_package_boundaries.py -q
-uv build tooling/aurora_meta_build --wheel --out-dir build/meta
-uv build --all-packages --wheel --find-links build/meta --out-dir build/wheels
-uv run --locked python scripts/verify_wheels.py --wheels build/wheels --python 3.12
 ```
 
-依赖或分发内容变化时，在干净环境安装 wheel，确认 control 无需 agent / 模型，agent 无需 bot / CLI / API；工作区导入不能替代验收。verify_wheels 在临时目录安装指定 wheel，复用现有夹具验证 control/tools/model/agent/host、MCP 三种安装组合、memory、无 API 的 CLI、最小 Bot、onboarding、两份产品预设和记忆集成夹具；不会调用真实供应商。此分发验收单独执行，不计入源码检查的 60 秒预算。
+### wheel 本地验收
+
+依赖或分发内容变化时，在干净环境安装 wheel，确认 control 无需 agent / 模型，agent 无需 bot / CLI / API；工作区导入不能替代验收。以下 PowerShell 命令先构建工作区的元信息构建工具，再用它构建全部 wheel，最后调用现有验收脚本。每轮使用全新的隔离输出路径，避免混入旧版本或上次构建产物；任一步失败即停止，不继续验收残缺产物。
+
+```powershell
+$wheelRun = Join-Path (Get-Location).Path ("build/wheel-check-" + [guid]::NewGuid().ToString("N"))
+$metaDir = Join-Path $wheelRun "meta"
+$wheelDir = Join-Path $wheelRun "wheels"
+uv build --package aurora-meta-build --wheel --out-dir $metaDir
+if ($LASTEXITCODE -ne 0) { throw "元信息构建工具 wheel 构建失败" }
+uv build --all-packages --wheel --find-links $metaDir --out-dir $wheelDir
+if ($LASTEXITCODE -ne 0) { throw "工作区 wheel 构建失败" }
+uv run --locked python scripts/verify_wheels.py --wheels $wheelDir --python 3.12
+if ($LASTEXITCODE -ne 0) { throw "wheel 安装验收失败" }
+```
+
+`scripts/verify_wheels.py` 在工作区外的临时环境安装本轮 wheel，复用现有夹具验证 control/tools/model/agent/host、MCP 三种安装组合、memory、无 API 的 CLI、最小 Bot、onboarding、两份产品预设和记忆集成夹具；不会调用真实供应商。此分发验收单独执行，不加入 `pnpm check`，不计入源码检查的 60 秒预算；构建与安装仍需可用的依赖源。
 
 ## 测试与夹具
 
@@ -37,6 +63,17 @@ uv run --locked python scripts/verify_wheels.py --wheels build/wheels --python 3
 测试优先验证可观察结果、数据隔离、资源释放和故障恢复；跨层验收选择能覆盖不同路径的代表组合，协议与校验细节集中在所属包，避免在每个宿主重复参数笛卡尔积。不要通过删除有效断言或放宽容错掩盖失败；运行夹具需要的配置资源随夹具一起保留。涉及原生终端的针对性 pytest 命令也通过 pnpm exec 使用工作区 Node。
 
 ## 清单生成与静态目录
+
+### ctx 传输契约
+
+```powershell
+pnpm generate:ctx
+pnpm generate:ctx --check
+```
+
+根入口委托 `uv run --locked python scripts/generate.py`，并由 pnpm 提供项目 Node 供脚本调用 Prettier。它从 `aurora_api`、`aurora_bot` 和 `aurora_config` 的显式传输契约生成 `packages/aurora_client/src/generated/ctx-contract.json` 与 `ctx-contract.ts`。`--check` 透传给生成脚本，不写产物，文件缺失或过期时返回非零；修改契约后先生成，再核对。此命令不生成插件清单产物，也不启动宿主、模型或 MCP。
+
+### 插件元信息
 
 每个插件的公开身份和组件角色以 `plugin.meta.toml` 为源，发行信息与入口工厂以 pyproject.toml 为源。修改后生成并检查一致性：
 
@@ -76,7 +113,8 @@ uv run --locked aurora donk verify
 
 目标使用 `X.Y.Z`，不含标签前缀。也可以用 `donk patch`、`donk minor` 或 `donk major` 递增对应部分。版本不一致时先按 `show` 的输出核对各包。命令不会提交、创建标签或发布。
 
-- 根安装包、uv 工作区成员、前端根项目和 `apps/`、`packages/` 下的 `@aurorabot/*` 共用版本。外部工具链保留各自版本。
+- 根安装包、uv 工作区成员、前端根项目和 pnpm 工作区内的 `@aurorabot/*` 共用版本。`@vben/*` 等工具包保留各自版本，仍参与内部依赖检查。
+- 在混合工作区中，`donk` 通过 `pnpm -r list --depth -1 --json --no-lockfile` 读取成员。根项目及 `apps/*`、`packages/*` 下的自有包必须纳入工作区。`verify` 和版本写入前会核对 `dependencies`、`devDependencies`、`peerDependencies`、`optionalDependencies`：引用成员须使用 `workspace:*`，使用 `workspace:` 的引用必须指向现有成员。发现错误时先修正成员声明或依赖，不自动改写协议。
 - 内部运行依赖包含可选功能，最低版本为本次版本，上界为下一个次版本。例如 `0.9.0` 使用 `>=0.9.0,<0.10.0`。同一系列的补丁须保持向后兼容。构建和开发使用的 `aurora-meta-build` 精确匹配工作区版本。
 - 命令从清单重新生成受影响的 `plugin.meta.json`，使用工作区 Prettier 格式化，再执行 `uv lock`。写入、格式化或锁定失败时恢复原文件。前端内部依赖保留 `workspace:*`，通过 `pnpm install --frozen-lockfile` 验证现有锁文件。
 - `donk verify` 核对当前工作区各包版本、内部依赖范围、插件产物与 `uv.lock`，用于本地检查和发布调用，不是普通 CI 的硬门槛。版本调整涉及分发时，仍需按影响范围检查并验收 wheel；发布始终执行全套验证。

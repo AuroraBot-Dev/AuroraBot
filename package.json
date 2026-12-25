@@ -5,20 +5,21 @@
   "type": "module",
   "scripts": {
     "bot": "uv run --locked python scripts/bot.py",
-    "editor": "vite apps/aurora_editor",
     "panel": "uv run --locked python scripts/panel.py",
     "tui": "uv run --locked python scripts/tui.py",
+    "editor": "pnpm --filter @aurorabot/editor dev",
+    "generate:ctx": "uv run --locked python scripts/generate.py",
     "check": "node scripts/check.ts",
     "typecheck": "pnpm typecheck:python && pnpm typecheck:typescript",
+    "typecheck:python": "pyright --project pyproject.toml",
+    "typecheck:typescript": "tsc -p tsconfig.json && pnpm -r --if-present typecheck",
     "lint": "pnpm lint:oxlint && pnpm lint:eslint && pnpm lint:style",
     "lint:oxlint": "oxlint -c oxlint.config.ts --deny-warnings .",
     "lint:eslint": "eslint . --max-warnings 0",
     "lint:style": "stylelint \"{apps,packages}/**/*.{css,scss,vue,html}\" --allow-empty-input --max-warnings 0",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "vitest run",
-    "typecheck:typescript": "tsc -p tsconfig.json && pnpm -r --if-present typecheck",
-    "typecheck:python": "pyright --project pyproject.toml"
+    "test": "vitest run"
   },
   "devDependencies": {
     "@types/node": "catalog:",
