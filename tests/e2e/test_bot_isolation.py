@@ -13,6 +13,7 @@ import tomli_w
 from aurora_bot.bots import BotRecord, create_bot, load_bot
 from aurora_bot.cadence.state import CHECKPOINT
 from aurora_bot.cadence.timing import CadenceTiming
+from aurora_bot.runtime import AUTONOMY_TRACE
 from aurora_control import ExecutionRequest
 from aurora_core import Id
 from aurora_core.discovery import Plugin
@@ -258,6 +259,11 @@ class BotNode:
         except KeyError as error:
             raise AssertionError("cadence 尚未写入消费状态") from error
 
+    def trace(self) -> list[dict]:
+        assert self.host is not None
+        value = cast(dict, self.host.ctx.get(AUTONOMY_TRACE, location={"instance_id": "main"}))
+        return value["entries"]
+
     def model_requests(self) -> str:
         return json.dumps([model.requests for model in self.models], ensure_ascii=False)
 
@@ -287,18 +293,35 @@ def create_node(data_root: Path, name: str, chat: GroupChat, workspace_root: Pat
 
 
 def test_two_bots_share_event_source_with_independent_consumption_and_wakeup(tmp_path):
+    private = "Bob 到期后写入的私有记忆"
+
     async def scenario():
         data, chat = tmp_path / "data", GroupChat()
         alice = create_node(data, "Alice", chat, tmp_path)
         bob = create_node(data, "Bob", chat, tmp_path)
-        alice.choices.values = ["attend_events"]
+        alice.choices.values = ["observe", "attend_events"]
         bob.choices.values = ["attend_events", "attend_events"]
         alice.respond = lambda _request: FakeReply(("Alice 已处理第一条",))
 
         def bob_respond(request: ChatRequest) -> FakeReply:
             current = latest_user_text(request)
             if "planned_wakeup" in current:
-                return FakeReply(("Bob 按计划回来处理",))
+                return FakeReply(
+                    tool_calls=(
+                        {"id": "verify", "name": "bot_status", "arguments": {}},
+                        {
+                            "id": "remember-wake",
+                            "name": "memory_write",
+                            "arguments": {
+                                "memory_id": "follow-up",
+                                "expected_revision": "",
+                                "text": private,
+                                "source": "群聊计划验收",
+                            },
+                        },
+                        {"id": "finish-wake", "name": "bot_finish", "arguments": {}},
+                    )
+                )
             if "cadence_decision" in current:
                 if "第一条群消息" in current:
                     return FakeReply(
@@ -329,6 +352,22 @@ def test_two_bots_share_event_source_with_independent_consumption_and_wakeup(tmp
             assert [record.message_id for record in bob.records.read()] == ["m1"]
 
             await alice.advance()
+            await until(lambda: alice.checkpoint()["observation"] is not None)
+            silent = next(item for item in alice.trace() if item["id"] == alice.checkpoint()["observation"]["id"])
+            assert silent["choice"] == "observe" and silent["disposition"] == "observed"
+            event = alice.records.read()[0]
+            assert any(
+                reference["kind"] == "world_event"
+                and reference.get("record_id") == event.record_id
+                and reference.get("journal_id") == event.position.journal_id
+                for reference in silent["references"]
+            )
+            assert silent["admissions"] == silent["wakes"] == silent["actions"] == []
+            assert "receipt" not in silent
+            assert alice.checkpoint()["receipts"] == [] and alice.checkpoint()["event_position"] is None
+            assert all(not model.requests for model in alice.models)
+
+            await alice.advance()
             await alice.wait_settled(1)
             alice_state = alice.checkpoint()
             assert alice_state["position"]["sequence"] == 1
@@ -347,13 +386,19 @@ def test_two_bots_share_event_source_with_independent_consumption_and_wakeup(tmp
             assert bob_state["event_position"]["sequence"] == 1
             assert bob.control.state()["wakes"][0]["status"] == "scheduled"
             assert "第一条群消息" in bob.model_requests()
+            receipt = bob_state["receipts"][-1]
+            submitted = next(item for item in bob.trace() if item["id"] == receipt["decision"]["id"])
+            assert submitted["choice"] == "attend_events" and submitted["disposition"] == "submitted"
+            assert submitted["receipt"] == {key: receipt[key] for key in ("guidance_id", "sequence", "run_id")}
+            assert {**submitted["receipt"], "shared": False} in submitted["admissions"]
+            assert any(item["wake_id"] == "follow-up" and item["status"] == "scheduled" for item in submitted["wakes"])
 
             chat.publish("m2", {"kind": "chat", "text": "第二条群消息"})
             await until(lambda: len(alice.records.read()) == 2 and len(bob.records.read()) == 2)
             alice.clock.advance(100)
             await asyncio.sleep(0)
             assert alice.checkpoint() == alice_state
-            assert len(alice.choices.requests) == 1
+            assert len(alice.choices.requests) == 2
 
             await bob.advance()
             await bob.wait_settled(2)
@@ -370,6 +415,74 @@ def test_two_bots_share_event_source_with_independent_consumption_and_wakeup(tmp
             assert "planned_wakeup" in bob.model_requests()
             assert "planned_wakeup" not in alice.model_requests()
             assert alice.checkpoint() == alice_state
+            wake = bob.control.state()["wakes"][0]
+            history = bob.trace()
+            origin = next(entry for entry in history if entry["id"] == submitted["id"])
+            assert origin["receipt"] == submitted["receipt"]
+            traced_wake = next(
+                item for item in origin["wakes"] if item["wake_id"] == "follow-up" and item["status"] == "submitted"
+            )
+            assert traced_wake["revision"] == wake["revision"]
+            assert traced_wake["due_at"] == wake["due_at"]
+            assert traced_wake["run_id"] == wake["writer"]["run_id"] == receipt["run_id"]
+            assert traced_wake["call_id"] == wake["writer"]["call_id"]
+            assert traced_wake["receipt"] == wake["receipt"]
+            wake_run = traced_wake["receipt"]["run_id"]
+            admission = next(
+                item for item in origin["admissions"] if item["guidance_id"] == traced_wake["receipt"]["guidance_id"]
+            )
+            assert {key: admission[key] for key in ("guidance_id", "sequence", "run_id")} == traced_wake["receipt"]
+            actions = [item for item in origin["actions"] if item["run_id"] == wake_run]
+            other_entries = [entry for entry in history if entry["id"] != origin["id"]]
+            assert not any(wake["wake_id"] == "follow-up" for entry in other_entries for wake in entry["wakes"])
+            assert not any(
+                item["run_id"] == wake_run
+                for entry in other_entries
+                for name in ("admissions", "actions")
+                for item in entry[name]
+            )
+            assert {item["name"] for item in actions} >= {"bot_status", "memory_write"}
+            assert bob.host is not None
+            evidence = bob.host.graph.instances["actions"].instance
+            for action in actions:
+                recorded = json.loads(evidence.read(action["run_id"], action["call_id"])["text"])
+                assert recorded["instance_id"] == "main"
+                for key in ("run_id", "turn_id", "call_id", "name", "outcome"):
+                    assert action[key] == recorded[key]
+            memory_action = next(item for item in actions if item["name"] == "memory_write")
+            assert memory_action["outcome"] == "completed"
+            memory = bob.memory.store.read(memory_action["memory"]["memory_id"])
+            assert memory_action["memory"] == {key: memory[key] for key in ("memory_id", "revision")}
+            assert memory["text"] == private
+            assert bob.memory_rows() == [("main", "follow-up", private)]
+            assert alice.memory_rows() == []
+            alice_history = alice.trace()
+            assert next(item for item in alice_history if item["id"] == silent["id"]) == silent
+            assert not any(action.get("memory") for entry in alice_history for action in entry["actions"])
+            assert origin["id"] not in {entry["id"] for entry in alice_history}
+            assert not any(wake["wake_id"] == "follow-up" for entry in alice_history for wake in entry["wakes"])
+            assert not any(
+                item["run_id"] in {receipt["run_id"], wake_run}
+                for entry in alice_history
+                for name in ("admissions", "actions")
+                for item in entry[name]
+            )
+            encoded = json.dumps([alice_history, history], ensure_ascii=False)
+            for body in (private, "第一条群消息", "第二条群消息", "回来继续回复群消息", "群聊计划验收"):
+                assert body not in encoded
+            assert private not in alice.model_requests()
+
+            await alice.stop()
+            await bob.stop()
+            alice = BotNode(alice.record, chat, tmp_path, clock=alice.clock, configure=False)
+            bob = BotNode(bob.record, chat, tmp_path, clock=bob.clock, configure=False)
+            await alice.start()
+            await bob.start()
+            assert alice.trace()[: len(alice_history)] == alice_history
+            assert bob.trace()[: len(history)] == history
+            assert bob.memory.store.read(memory["memory_id"]) == memory
+            assert alice.memory_rows() == []
+            assert all(not model.requests for node in (alice, bob) for model in node.models)
         finally:
             await alice.stop()
             await bob.stop()

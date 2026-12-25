@@ -72,6 +72,14 @@ summary = "按运行隔离的产品工作状态"
 [definitions.WORK.register_to]
 id = "org.aurora.core:registries/state_keys"
 
+[definitions.AUTONOMY_TRACE]
+id = "org.aurora.bot:state/autonomy_trace"
+kind = "state_key"
+summary = "按 owner 隔离的最近自主决定与实际接纳后关联元数据"
+
+[definitions.AUTONOMY_TRACE.register_to]
+id = "org.aurora.core:registries/state_keys"
+
 [definitions.PREPARE]
 id = "org.aurora.bot:handlers/runtime/prepare"
 kind = "hook_handler"

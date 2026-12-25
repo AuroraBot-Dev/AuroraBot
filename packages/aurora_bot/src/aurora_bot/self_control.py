@@ -21,6 +21,7 @@ from aurora_tools.execution import ToolExecutionError, ToolSpec
 
 from ._service_tool import ServiceTool
 from ._timing import wait_for_change_or_timer
+from .autonomy_trace import record_wakes
 from .plugins.self_control._meta import (
     AUTONOMY,
     CANCEL,
@@ -100,8 +101,11 @@ class SelfControl:
         return cast(dict, value)
 
     def _save(self, **changes: object) -> None:
-        self.ctx.set(SELF_CONTROL, {**self.state(), **changes}, location=self.location)
+        state = {**self.state(), **changes}
+        self.ctx.set(SELF_CONTROL, state, location=self.location)
         self._changed.set()
+        if "wakes" in changes:
+            record_wakes(self.ctx, self.instance_id, state["wakes"])
 
     def _replace(self, item: dict, **changes: object) -> dict:
         updated = {
