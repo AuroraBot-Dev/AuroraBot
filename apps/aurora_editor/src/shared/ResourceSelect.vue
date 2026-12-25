@@ -13,7 +13,7 @@ function choose(role: string, event: Event) {
   const raw = (event.target as HTMLSelectElement).value;
   const value = providers.value.find((p) => JSON.stringify(p) === raw) ?? null;
   w.edit({ kind: 'bind', name: props.name, role, value });
-  w.dock = w.problems.length > 0 ? 'problems' : 'changes';
+  w.selectDraftDock();
 }
 </script>
 <template>

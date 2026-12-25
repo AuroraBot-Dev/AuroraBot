@@ -50,6 +50,10 @@ export const useWorkspace = defineStore('workspace', () => {
     dock.value = name;
     collapsed.value = false;
   }
+  /** 仅选择草稿结果面板，保留当前折叠状态。 */
+  function selectDraftDock() {
+    dock.value = problems.value.length > 0 ? 'problems' : 'changes';
+  }
   function showPorts(owner: null | string = null, id = '') {
     source.value = owner;
     portRequest.value = { slot: id };
@@ -128,7 +132,7 @@ export const useWorkspace = defineStore('workspace', () => {
   function wire(name: string, role: string, calls: Call[]) {
     const value = calls.toSorted((a, b) => a.priority - b.priority);
     draft.edit({ kind: 'calls', name, role, value });
-    dock.value = problems.value.length > 0 ? 'problems' : 'changes';
+    selectDraftDock();
   }
   const focus = ref('');
   const all = ref(false);
@@ -152,7 +156,7 @@ export const useWorkspace = defineStore('workspace', () => {
     if (position) addedAt.set(name, position);
     else addedAt.delete(name);
     canvas(name, !position);
-    dock.value = problems.value.length > 0 ? 'problems' : 'changes';
+    selectDraftDock();
   }
   function repairSelection() {
     if (source.value !== null && !index.value.instances.has(source.value)) {
@@ -411,6 +415,7 @@ export const useWorkspace = defineStore('workspace', () => {
     dark,
     collapsed,
     showDock,
+    selectDraftDock,
     detail,
     ports,
     source,

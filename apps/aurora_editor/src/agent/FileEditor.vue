@@ -7,6 +7,7 @@ import { Check, FilePenLine, X } from '@lucide/vue';
 
 import { optionSchema } from '../shared/plan';
 import { post, useWorkspace } from '../shared/workspace';
+import { fileTitle } from './files';
 import { useAgents } from './store';
 
 type Values = Record<string, boolean | null | number | string>;
@@ -95,7 +96,7 @@ onUnmounted(() => window.removeEventListener('beforeunload', guard));
     @close="emit('close')"
   >
     <div class="tools-row">
-      <h2><FilePenLine />{{ file.ui.fields.system_prompt ? '系统提示词' : file.ui.title }}</h2>
+      <h2><FilePenLine />{{ fileTitle(file) }}</h2>
       <button aria-label="关闭文件" :disabled="busy" @click="cancel"><X /></button>
     </div>
     <code>{{ file.path }}</code>
