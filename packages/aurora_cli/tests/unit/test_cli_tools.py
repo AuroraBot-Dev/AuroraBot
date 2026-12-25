@@ -110,7 +110,16 @@ def test_help_preserves_plugin_description_as_literal_text():
 
 
 @pytest.mark.parametrize(
-    "flags", [[], ["--lint", "--fix", "--check"], ["--test"], ["--test", "--full"], ["--coverage"]]
+    "flags",
+    [
+        [],
+        ["--lint", "--fix", "--check"],
+        ["--test"],
+        ["--test", "--full"],
+        ["--coverage"],
+        ["--full", "--scope", "python"],
+        ["--full", "--scope", "frontend"],
+    ],
 )
 def test_check_dispatches_flags_and_preserves_failure_status(tmp_path, monkeypatch, flags):
     (tmp_path / "scripts").mkdir()
@@ -126,3 +135,20 @@ def test_check_dispatches_flags_and_preserves_failure_status(tmp_path, monkeypat
     status = asyncio.run(run_cli(["--root", str(tmp_path), "check", *flags]))
     assert status == 7
     assert calls == [(["pnpm", "run", "check", *flags], tmp_path)]
+
+
+@pytest.mark.parametrize(
+    "options",
+    [{"full": True, "scope": "other"}, {"scope": "python"}, {"full": True, "scope": "frontend", "test": True}],
+)
+def test_check_rejects_invalid_scope_before_starting_process(tmp_path, monkeypatch, options):
+    (tmp_path / "scripts").mkdir()
+    (tmp_path / "scripts" / "check.ts").touch()
+    (tmp_path / "package.json").write_text("{}")
+
+    def unexpected_process(*args, **kwargs):
+        pytest.fail("无效选项不得启动进程")
+
+    monkeypatch.setattr(check, "run_process", unexpected_process)
+    with pytest.raises(ValueError):
+        check.execute(tmp_path, StringIO(), **options)

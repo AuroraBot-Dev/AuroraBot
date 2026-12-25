@@ -35,9 +35,11 @@ PowerShell 可先设置 `$env:DOCS_BASE = '/AuroraBot/'`。
 
 文档站发布到 [GitHub Pages](https://aurorabot-dev.github.io/AuroraBot/)，使用仓库子路径 `/AuroraBot/`，未绑定自定义域名。[Docs 工作流](../../.github/workflows/docs.yml)读取根目录声明的 Node、pnpm 版本，以锁定依赖执行类型检查与生产构建，构建同时检查文档死链。
 
-- 面向 `nightly`、`dev`、`main` 或 `release/**` 的 PR 修改站点、依赖、TypeScript 共享配置或部署工作流时，只执行构建验证。
+- 面向 `nightly`、`dev`、`main` 的 PR 修改站点、依赖、TypeScript 共享配置或部署工作流时，只执行构建验证。
 - 对应改动合入 `main` 后，上传 `apps/docsite/.vitepress/dist` 并部署到 `github-pages` 环境。
 - 需要重新发布时，在 Actions 中选择 `Docs` → `Run workflow`，分支选择 `main`。其他分支手动运行只验证构建。
+
+说明类文档改动在普通 CI 中仅检查链接与格式，不因此运行前后端全套测试；`Docs` 仍保留文档站构建和死链检查。站点工程配置、共享依赖及无法确定影响的改动按代码范围选择 CI，手动 CI 与 Release 调用始终全量验证，详见[CI 与发布](workflow.md#ci-与发布)。文档站部署不等于产品 Release，不使用专门发布分支。
 
 仓库 Settings → Pages → Build and deployment 的 Source 使用 `GitHub Actions`；`github-pages` 环境的部署分支规则允许 `main`。部署权限仅授予发布作业，使用 `GITHUB_TOKEN` 和 OIDC，无需额外密钥；部署串行执行，不取消正在发布的任务。Actions 的部署环境链接指向线上站点。
 

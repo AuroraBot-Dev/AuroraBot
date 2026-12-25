@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main, dev, nightly, 'release/**']
+    branches: [main, dev, nightly]
   pull_request:
-    branches: [main, dev, nightly, 'release/**']
+    branches: [main, dev, nightly]
   workflow_dispatch:
   workflow_call:
     inputs:
@@ -21,8 +21,44 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  changes:
+    name: 分类变更与说明检查
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.after }}
+    outputs:
+      scope: ${{ steps.scope.outputs.scope || 'full' }}
+    steps:
+      - name: 固定提交或手动运行使用完整检查
+        if: inputs.ref != '' || github.event_name == 'workflow_dispatch'
+        run: echo '执行全量验证，跳过路径分类'
+      - uses: actions/checkout@v5
+        id: checkout
+        if: inputs.ref == '' && (github.event_name == 'push' || github.event_name == 'pull_request')
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v7
+        if: steps.checkout.outcome == 'success'
+        with:
+          python-version: '3.12'
+      - name: 按本地完整差异分类
+        if: steps.checkout.outcome == 'success'
+        id: scope
+        run: |
+          uv run --locked --no-dev --package aurora-cli aurora ci classify \
+            --event "$GITHUB_EVENT_NAME" --base "$BASE" --head "$HEAD_SHA" --github-output "$GITHUB_OUTPUT"
+      - name: 检查改动说明的格式与本地链接
+        if: steps.scope.outputs.docs == 'true'
+        run: uv run --no-sync aurora ci docs --event "$GITHUB_EVENT_NAME" --base "$BASE" --head "$HEAD_SHA"
+
   quality:
     name: Python ${{ matrix.python }} 完整检查
+    needs: changes
+    if: needs.changes.outputs.scope == 'full' || needs.changes.outputs.scope == 'python'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -32,7 +68,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ${{ inputs.ref || github.ref }}
+          ref: ${{ inputs.ref || github.sha }}
           persist-credentials: false
       - uses: astral-sh/setup-uv@v7
         with:
@@ -49,15 +85,22 @@ jobs:
           uv sync --locked --all-packages
           pnpm install --frozen-lockfile
       - name: 核对工作区版本和内部依赖
+        if: inputs.ref != ''
         run: uv run --locked aurora donk verify
       - name: 完整检查
+        if: needs.changes.outputs.scope == 'full'
         run: pnpm exec uv run --locked aurora check --full
-      - name: 构建全部 wheel 与 Panel
+      - name: Python 格式、lint、类型与完整 pytest
+        if: needs.changes.outputs.scope == 'python'
+        run: pnpm exec uv run --locked aurora check --full --scope python
+      - name: 构建全部 wheel
         if: matrix.python == '3.12'
         run: |
           uv build --package aurora-meta-build --wheel --out-dir build/meta
           UV_FIND_LINKS="$PWD/build/meta" uv build --all-packages --wheel --out-dir build/wheels
-          pnpm --filter @aurorabot/panel build
+      - name: 构建 Panel
+        if: matrix.python == '3.12' && needs.changes.outputs.scope == 'full'
+        run: pnpm --filter @aurorabot/panel build
       - name: 验证 wheel 独立安装与代表运行
         if: matrix.python == '3.12'
         run: uv run --locked python scripts/verify_wheels.py --wheels build/wheels --python 3.12
@@ -69,7 +112,43 @@ jobs:
           path: build/wheels/*.whl
           if-no-files-found: error
       - name: 保存 Panel
-        if: matrix.python == '3.12'
+        if: matrix.python == '3.12' && needs.changes.outputs.scope == 'full'
+        uses: actions/upload-artifact@v6
+        with:
+          name: aurorabot-panel
+          path: apps/aurora_panel/dist/
+          if-no-files-found: error
+
+  frontend:
+    name: 前端与跨端检查
+    needs: changes
+    if: needs.changes.outputs.scope == 'frontend'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: '3.12'
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - name: 安装锁定工作区依赖
+        run: |
+          uv sync --locked --all-packages
+          pnpm install --frozen-lockfile
+      - name: 前端格式、lint、类型与运行回归
+        run: pnpm exec uv run --locked aurora check --full --scope frontend
+      - name: 构建 Panel
+        run: pnpm --filter @aurorabot/panel build
+      - name: 保存 Panel
         uses: actions/upload-artifact@v6
         with:
           name: aurorabot-panel

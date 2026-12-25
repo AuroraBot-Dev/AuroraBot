@@ -87,6 +87,8 @@ Consequences of violations:
 3. Target `nightly` for everyday contributions and describe behavioral changes, verification results, and related Issues. Integration proceeds through `nightly → dev → main`.
 4. Wait for CI and review, then delete the finished branch.
 
+Everyday contributions need not track release versions. Run `aurora donk bump` when needed; branches may use different versions. `nightly → dev` is the prerelease and stable-candidate channel: tag and manually publish prereleases from `dev`; when stable, merge `dev → main`, then tag and publish stable releases from `main`. Do not create dedicated release branches or propagate version numbers back across branches after publishing; a dedicated version PR is not required. See [CI and releases](../docs/development/workflow.md#ci-与发布) for release validation and full release-note rules.
+
 ## Verification
 
 Run the unified check before submitting:
@@ -108,7 +110,7 @@ pnpm typecheck
 
 Install development dependencies with `uv sync --locked --all-packages` and `pnpm install --frozen-lockfile`.
 Package tests live in `packages/<package>/tests/unit` and `tests/contract`; cross-package contracts live in root `tests/contract`, and process/integration tests in `tests/e2e`. Shared fixtures live in `tests/fixtures` and root `conftest.py`.
-Default checks run fast boundary tests; `--full` and `--coverage` use the full test scope. CI runs `--full`; explicit coverage checks have a 20% minimum. This is a floor, not a target for deleting tests.
+Default checks run fast boundary tests; `--full` and `--coverage` use the full test scope. CI follows impact: explanatory documentation gets link and format checks, while Docs retains the site build; backend-only and frontend-only changes get their respective checks. Mixed changes, shared configuration, uncertain scope, manual runs, and Release calls get full verification. `donk verify` is for local checks and release calls, not a mandatory ordinary-CI gate. Explicit coverage checks have a 20% minimum. This is a floor, not a target for deleting tests.
 Prefer behavior, boundary, and recovery tests over duplicate cases, tests of test helpers, or assertions added only for coverage.
 
 Tests must be offline, deterministic, and repeatable. Models, clocks, and MCP use fakes; no real quota is consumed and no public network is needed. Bug fixes should cover the original failure path; event and effect tests should also verify transactional boundaries, idempotency, and execution identity associations.

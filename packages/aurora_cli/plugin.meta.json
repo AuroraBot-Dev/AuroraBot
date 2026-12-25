@@ -2,19 +2,19 @@
   "schema_version": 2,
   "distribution": {
     "name": "aurora-cli",
-    "version": "0.8.0",
+    "version": "0.9.0",
     "description": "AuroraBot command-line interface",
     "requires-python": ">=3.12",
     "dependencies": [
-      "aurora-host>=0.8.0,<0.9.0",
-      "aurora-core>=0.8.0,<0.9.0",
-      "aurora-config>=0.8.0,<0.9.0",
-      "aurora-logging>=0.8.0,<0.9.0",
+      "aurora-host>=0.9.0,<0.10.0",
+      "aurora-core>=0.9.0,<0.10.0",
+      "aurora-config>=0.9.0,<0.10.0",
+      "aurora-logging>=0.9.0,<0.10.0",
       "rich>=14,<15",
       "tomlkit>=0.13,<1"
     ],
     "optional-dependencies": {
-      "api": ["aurora-api>=0.8.0,<0.9.0"]
+      "api": ["aurora-api>=0.9.0,<0.10.0"]
     },
     "scripts": {
       "aurora": "aurora_cli.main:main"
@@ -74,9 +74,29 @@
         "CMD_CHECK": {
           "id": "org.aurora.cli:commands/check",
           "kind": "command",
-          "summary": "默认运行静态检查与快速边界测试；--full 运行完整测试，--coverage 统计完整覆盖率",
+          "summary": "默认运行静态检查与快速边界测试；--full 可按 --scope 选择 Python 或前端，--coverage 统计完整覆盖率",
           "provider": "aurora_cli.commands.check",
           "contract": "check",
+          "register_to": {
+            "id": "org.aurora.cli:registries/commands"
+          }
+        },
+        "CMD_CI_CLASSIFY": {
+          "id": "org.aurora.cli:commands/ci/classify",
+          "kind": "command",
+          "summary": "按 Git 变更范围选择持续集成检查",
+          "provider": "aurora_cli.commands.ci",
+          "contract": "ci_classify",
+          "register_to": {
+            "id": "org.aurora.cli:registries/commands"
+          }
+        },
+        "CMD_CI_DOCS": {
+          "id": "org.aurora.cli:commands/ci/docs",
+          "kind": "command",
+          "summary": "检查 Markdown 格式与仓库内链接",
+          "provider": "aurora_cli.commands.ci",
+          "contract": "ci_docs",
           "register_to": {
             "id": "org.aurora.cli:registries/commands"
           }
@@ -187,6 +207,26 @@
           "summary": "升级修订版本号",
           "provider": "aurora_cli.commands.donk",
           "contract": "donk_patch",
+          "register_to": {
+            "id": "org.aurora.cli:registries/commands"
+          }
+        },
+        "CMD_RELEASE_VALIDATE": {
+          "id": "org.aurora.cli:commands/release/validate",
+          "kind": "command",
+          "summary": "核对发布标签、分支归属与工作区版本，生成发布正文",
+          "provider": "aurora_cli.commands.release",
+          "contract": "release_validate",
+          "register_to": {
+            "id": "org.aurora.cli:registries/commands"
+          }
+        },
+        "CMD_RELEASE_PREFLIGHT": {
+          "id": "org.aurora.cli:commands/release/preflight",
+          "kind": "command",
+          "summary": "只读核对远端标签和现有 GitHub Release",
+          "provider": "aurora_cli.commands.release",
+          "contract": "release_preflight",
           "register_to": {
             "id": "org.aurora.cli:registries/commands"
           }
@@ -314,7 +354,7 @@
           "format": "json",
           "file": "contracts/check.json",
           "content": {
-            "help": "默认运行静态检查与快速边界测试；--full 运行完整测试，--coverage 统计完整覆盖率",
+            "help": "默认运行静态检查与快速边界测试；--full 运行完整测试，可单独配套 --scope python 或 frontend；--coverage 统计完整覆盖率",
             "arguments": [
               {
                 "name": "lint",
@@ -329,6 +369,11 @@
               {
                 "name": "full",
                 "type": "flag",
+                "option": true
+              },
+              {
+                "name": "scope",
+                "type": "string",
                 "option": true
               },
               {
@@ -352,6 +397,56 @@
                 "option": true
               }
             ]
+          }
+        },
+        "ci_classify": {
+          "format": "json",
+          "file": "contracts/ci_classify.json",
+          "content": {
+            "help": "按变更选择 docs、python、frontend 或 full。--event pull_request 比较共同祖先到 head，push 比较 base 到 head；基线不可靠时执行全量。",
+            "runtime": false,
+            "arguments": [
+              {
+                "name": "event",
+                "option": true,
+                "required": true
+              },
+              {
+                "name": "base",
+                "option": true
+              },
+              {
+                "name": "head",
+                "option": true
+              },
+              {
+                "name": "github_output",
+                "option": true
+              }
+            ]
+          }
+        },
+        "ci_docs": {
+          "format": "json",
+          "file": "contracts/ci_docs.json",
+          "content": {
+            "help": "检查 Git 变更涉及的文档格式和本地链接，或在 -- 后显式指定文件路径。",
+            "runtime": false,
+            "arguments": [
+              {
+                "name": "event",
+                "option": true
+              },
+              {
+                "name": "base",
+                "option": true
+              },
+              {
+                "name": "head",
+                "option": true
+              }
+            ],
+            "passthrough": "相对于项目根目录的文档路径，例如 -- README.md docs/INDEX.md"
           }
         },
         "ctx_get": {
@@ -500,6 +595,74 @@
           "file": "contracts/donk_patch.json",
           "content": {
             "help": "升级修订版本号"
+          }
+        },
+        "release_validate": {
+          "format": "json",
+          "file": "contracts/release_validate.json",
+          "content": {
+            "help": "从本地 Git 标签和显式分支 SHA 验证发布准入，输出说明及 sha/prerelease",
+            "runtime": false,
+            "arguments": [
+              {
+                "name": "tag",
+                "option": true,
+                "required": true
+              },
+              {
+                "name": "ref",
+                "option": true,
+                "required": true
+              },
+              {
+                "name": "sha",
+                "option": true,
+                "required": true
+              },
+              {
+                "name": "repository",
+                "option": true,
+                "required": true
+              },
+              {
+                "name": "notes_file",
+                "option": true,
+                "required": true
+              },
+              {
+                "name": "github_output",
+                "option": true
+              },
+              {
+                "name": "server_url",
+                "option": true
+              }
+            ]
+          }
+        },
+        "release_preflight": {
+          "format": "json",
+          "file": "contracts/release_preflight.json",
+          "content": {
+            "help": "使用只读 gh API 检查远端标签 SHA 和已有 Release（含草稿），不执行发布",
+            "runtime": false,
+            "arguments": [
+              {
+                "name": "tag",
+                "option": true,
+                "required": true
+              },
+              {
+                "name": "sha",
+                "option": true,
+                "required": true
+              },
+              {
+                "name": "repository",
+                "option": true,
+                "required": true
+              }
+            ]
           }
         },
         "help": {

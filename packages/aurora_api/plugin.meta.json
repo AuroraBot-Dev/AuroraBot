@@ -2,10 +2,10 @@
   "schema_version": 2,
   "distribution": {
     "name": "aurora-api",
-    "version": "0.8.0",
+    "version": "0.9.0",
     "description": "AuroraBot HTTP and WebSocket transport",
     "requires-python": ">=3.12",
-    "dependencies": ["aurora-core>=0.8.0,<0.9.0", "aiohttp>=3.14.5,<4"],
+    "dependencies": ["aurora-core>=0.9.0,<0.10.0", "aiohttp>=3.14.5,<4"],
     "entry-points": {
       "aurora.plugins": {
         "aurora_api": "aurora_api.endpoints:plugin"

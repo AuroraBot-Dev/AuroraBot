@@ -1,0 +1,10 @@
+{
+  "help": "检查 Git 变更涉及的文档格式和本地链接，或在 -- 后显式指定文件路径。",
+  "runtime": false,
+  "arguments": [
+    { "name": "event", "option": true },
+    { "name": "base", "option": true },
+    { "name": "head", "option": true }
+  ],
+  "passthrough": "相对于项目根目录的文档路径，例如 -- README.md docs/INDEX.md"
+}

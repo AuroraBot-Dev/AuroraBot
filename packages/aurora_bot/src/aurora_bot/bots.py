@@ -215,33 +215,40 @@ def create_bot(root: Path, display_name: str, *, preset: str = "default", output
 
 
 def rename_bot(root: Path, bot_id: str, new_display_name: str) -> BotRecord:
-    """改名后重算 bot_id 并迁移目录；任一步失败都回滚到原目录。"""
+    """独占新旧 Bot 身份后改名并迁移目录；失败时持锁回滚到原目录。"""
+    from contextlib import ExitStack
+
+    from .ownership import bot_lock
+
     root = Path(root)
-    current = load_bot(root / bot_id)
     name = normalize_display_name(new_display_name)
-    if name == current.display_name:
-        raise ValueError("Bot 名称未变化")
-    _ensure_unique_name(root, name, ignore=current.bot_id)
     new_id = bot_id_for(name)
-    target = root / new_id
-    if target.exists():
-        raise FileExistsError(f"目标 Bot 目录已存在：{target}")
-    temporary = current.root / f".{METADATA_FILE}.{os.getpid()}.tmp"
-    _write_atomic(temporary, _metadata_bytes(new_id, name))
-    try:
-        current.root.rename(target)
-    except BaseException:
-        temporary.unlink(missing_ok=True)
-        raise
-    try:
-        os.replace(target / temporary.name, target / METADATA_FILE)
-    except BaseException:
+    with ExitStack() as locks:
+        for identity in sorted({bot_id, new_id}):
+            locks.enter_context(bot_lock(identity))
+        current = load_bot(root / bot_id)
+        if name == current.display_name:
+            raise ValueError("Bot 名称未变化")
+        _ensure_unique_name(root, name, ignore=current.bot_id)
+        target = root / new_id
+        if target.exists():
+            raise FileExistsError(f"目标 Bot 目录已存在：{target}")
+        temporary = current.root / f".{METADATA_FILE}.{os.getpid()}.tmp"
+        _write_atomic(temporary, _metadata_bytes(new_id, name))
         try:
-            target.rename(current.root)
-        except BaseException as rollback:
-            raise RuntimeError(f"Bot 改名失败且回滚目录失败：{rollback}") from rollback
-        temporary.unlink(missing_ok=True)
-        raise
+            current.root.rename(target)
+        except BaseException:
+            temporary.unlink(missing_ok=True)
+            raise
+        try:
+            os.replace(target / temporary.name, target / METADATA_FILE)
+        except BaseException:
+            try:
+                target.rename(current.root)
+            except BaseException as rollback:
+                raise RuntimeError(f"Bot 改名失败且回滚目录失败：{rollback}") from rollback
+            temporary.unlink(missing_ok=True)
+            raise
     return BotRecord(new_id, name, target)
 
 

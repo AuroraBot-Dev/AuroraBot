@@ -1,5 +1,5 @@
 {
-  "help": "默认运行静态检查与快速边界测试；--full 运行完整测试，--coverage 统计完整覆盖率",
+  "help": "默认运行静态检查与快速边界测试；--full 运行完整测试，可单独配套 --scope python 或 frontend；--coverage 统计完整覆盖率",
   "arguments": [
     {
       "name": "lint",
@@ -14,6 +14,11 @@
     {
       "name": "full",
       "type": "flag",
+      "option": true
+    },
+    {
+      "name": "scope",
+      "type": "string",
       "option": true
     },
     {

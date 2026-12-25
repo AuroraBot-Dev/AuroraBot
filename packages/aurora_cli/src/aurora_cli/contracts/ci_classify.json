@@ -1,0 +1,10 @@
+{
+  "help": "按变更选择 docs、python、frontend 或 full。--event pull_request 比较共同祖先到 head，push 比较 base 到 head；基线不可靠时执行全量。",
+  "runtime": false,
+  "arguments": [
+    { "name": "event", "option": true, "required": true },
+    { "name": "base", "option": true },
+    { "name": "head", "option": true },
+    { "name": "github_output", "option": true }
+  ]
+}

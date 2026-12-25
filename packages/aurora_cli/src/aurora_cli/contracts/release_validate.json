@@ -1,0 +1,13 @@
+{
+  "help": "从本地 Git 标签和显式分支 SHA 验证发布准入，输出说明及 sha/prerelease",
+  "runtime": false,
+  "arguments": [
+    { "name": "tag", "option": true, "required": true },
+    { "name": "ref", "option": true, "required": true },
+    { "name": "sha", "option": true, "required": true },
+    { "name": "repository", "option": true, "required": true },
+    { "name": "notes_file", "option": true, "required": true },
+    { "name": "github_output", "option": true },
+    { "name": "server_url", "option": true }
+  ]
+}
