@@ -561,14 +561,14 @@
           "format": "json",
           "file": "contracts/donk_verify.json",
           "content": {
-            "help": "只读核对工作区版本、内部依赖、插件目录和 uv.lock"
+            "help": "只读核对工作区版本、Python 内部依赖范围、pnpm 成员及 workspace:* 引用、插件目录和 uv.lock"
           }
         },
         "donk_bump": {
           "format": "json",
           "file": "contracts/donk_bump.json",
           "content": {
-            "help": "将工作区升级到指定的 X.Y.Z，同步内部依赖、插件目录和 uv.lock",
+            "help": "核对 pnpm 成员和 workspace:* 引用后，将工作区升级到 X.Y.Z，同步 Python 内部依赖、插件目录和 uv.lock",
             "arguments": [
               {
                 "name": "target"

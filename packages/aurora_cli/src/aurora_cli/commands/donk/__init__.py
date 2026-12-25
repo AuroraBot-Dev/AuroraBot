@@ -2,6 +2,8 @@
 
 import json
 import re
+import shutil
+import subprocess
 import tomllib
 from functools import partial
 from pathlib import Path
@@ -40,17 +42,81 @@ def _projects(root: Path) -> list[Path]:
     return sorted(paths)
 
 
+def _pnpm_manifests(root: Path) -> set[Path]:
+    """只读查询 pnpm 的实际成员清单路径。"""
+    executable = shutil.which("pnpm")
+    if executable is None:
+        raise FileNotFoundError("找不到工具：pnpm")
+    result = subprocess.check_output(
+        [executable, "-r", "list", "--depth", "-1", "--json", "--no-lockfile"],
+        cwd=root,
+        timeout=30,
+    )
+    members = json.loads(result)
+    if not isinstance(members, list) or not members:
+        raise ValueError("pnpm 未返回有效的工作区成员列表")
+    paths = set()
+    for member in members:
+        if not isinstance(member, dict) or not isinstance(member.get("path"), str):
+            raise TypeError("pnpm 工作区成员缺少有效路径")
+        directory = Path(member["path"])
+        if not directory.is_absolute():
+            raise ValueError("pnpm 工作区成员路径必须为绝对路径")
+        path = (directory / "package.json").resolve()
+        if path in paths:
+            raise ValueError(f"pnpm 工作区成员重复：{path}")
+        paths.add(path)
+    return paths
+
+
 def _frontend(root: Path) -> dict[Path, dict]:
+    """核对 pnpm 成员，同时检查应用和共享包是否遗漏工作区声明。"""
+    existing = {
+        path.resolve()
+        for pattern in ("package.json", "apps/*/package.json", "packages/*/package.json")
+        for path in root.glob(pattern)
+    }
+    workspace = root / "pnpm-workspace.yaml"
+    if not existing and not workspace.exists():
+        return {}
+    manifest = (root / "package.json").resolve()
+    if not manifest.is_file() or not workspace.is_file():
+        raise ValueError("JS 工作区需要根 package.json 和 pnpm-workspace.yaml")
+    members = _pnpm_manifests(root)
     packages = {}
-    for pattern in ("package.json", "apps/*/package.json", "packages/*/package.json"):
-        for path in sorted(root.glob(pattern)):
-            if not path.resolve().is_relative_to(root):
-                raise ValueError(f"前端项目文件必须位于根目录内：{path}")
-            data = json.loads(path.read_bytes())
-            name = data.get("name", "")
-            if name == "aurorabot-workspace" or name.startswith("@aurorabot/"):
-                packages[path] = data
+    names = set()
+    for path in sorted(existing | members):
+        if not path.is_relative_to(root):
+            raise ValueError(f"前端工作区成员必须位于根目录内：{path}")
+        data = json.loads(path.read_bytes())
+        name = data.get("name")
+        if path == manifest and name != "aurorabot-workspace":
+            raise ValueError(f"前端根项目名称应为 aurorabot-workspace：{path}")
+        if path not in members:
+            if _managed(name or ""):
+                raise ValueError(f"pnpm 工作区遗漏受管清单：{path}")
+            continue
+        if not isinstance(name, str) or not name or name in names:
+            raise ValueError(f"前端工作区成员名称缺失或重复：{path}")
+        names.add(name)
+        packages[path] = data
     return packages
+
+
+def _managed(name: str) -> bool:
+    return name == "aurorabot-workspace" or name.startswith("@aurorabot/")
+
+
+def _frontend_dependencies(packages: dict[Path, dict]) -> None:
+    names = {package["name"] for package in packages.values()}
+    for path, package in packages.items():
+        for group in ("dependencies", "devDependencies", "peerDependencies", "optionalDependencies"):
+            for name, constraint in package.get(group, {}).items():
+                if name in names:
+                    if constraint != "workspace:*":
+                        raise ValueError(f"{path} 的 {group}.{name} 必须使用 workspace:*")
+                elif isinstance(constraint, str) and constraint.startswith("workspace:"):
+                    raise ValueError(f"{path} 的 {group}.{name} 引用了不存在的工作区成员")
 
 
 def _version(value: str) -> str:
@@ -121,11 +187,13 @@ def execute(action: str, root: Path, output: TextIO, *, target: str | None = Non
     documents: dict[Path, Any] = {path: tomlkit.parse(path.read_text(encoding="utf-8")) for path in _projects(root)}
     frontend = _frontend(root)
     projects = [doc["project"] for doc in documents.values()]
-    packages = [*projects, *frontend.values()]
+    managed = {path: package for path, package in frontend.items() if _managed(package["name"])}
+    packages = [*projects, *managed.values()]
     if action == "show":
         for package in packages:
             print(f"{package['name']}: {package['version']}", file=output)
         return 0
+    _frontend_dependencies(frontend)
     versions = {str(package["version"]) for package in packages}
     if len(versions) != 1:
         raise ValueError("工作区版本不一致，请使用 donk show 核对")
@@ -152,13 +220,13 @@ def execute(action: str, root: Path, output: TextIO, *, target: str | None = Non
         print(f"工作区版本一致：{current}", file=output)
         return 0
 
-    originals = {path: path.read_bytes() for path in [*documents, *frontend, *catalogs]}
+    originals = {path: path.read_bytes() for path in [*documents, *managed, *catalogs]}
     previous_lock = lock.read_bytes() if lock.exists() else None
     try:
         for path, document in documents.items():
             document["project"]["version"] = updated
             path.write_text(tomlkit.dumps(document), encoding="utf-8", newline="")
-        for path, package in frontend.items():
+        for path, package in managed.items():
             package["version"] = updated
             path.write_text(json.dumps(package, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
         if catalogs:
