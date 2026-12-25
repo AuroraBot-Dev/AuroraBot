@@ -10,13 +10,15 @@
 - 配置编辑统一使用 256 KiB 上限，模型绑定检查及 CLI `serve` 的 ID 数组解析保留各入口的校验顺序和错误。API 契约测试共用宿主工厂并直接核对错误码；简化 control 重复比较，修正 world 测试将依赖检查误写成断言消息的问题。
 - 行动证据、事件归档与上下文视图共用预算内前缀长度搜索。各自保留编码、分页、元数据检查和错误处理。
 - Editor 统一文件标题和草稿底栏选择，保留无文件时的插件标题、配置排序及底栏折叠状态。
+- CI 的检出、uv、pnpm、Node 安装和产物上传步骤使用原生支持 Node.js 24 的 Action 版本，消除 GitHub 强制切换运行时的弃用告警。保留项目 Node.js 版本、缓存配置、检查矩阵及产物名称和路径。
 
 ## 兼容性与迁移
 
-公共导出、ID、命令参数、插件、依赖、配置、快照及版本不变，无需迁移。独立验收脚本仍可直接运行，配置与可选能力按需导入。
+公共导出、ID、命令参数、插件、项目依赖、配置、快照及产品版本不变，无需迁移。独立验收脚本仍可直接运行，配置与可选能力按需导入。
 
 ## 验证
 
+- `go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 .github/workflows/ci.yml`、`pnpm exec prettier --check .github/workflows/ci.yml` 通过。工作流差异仅含六处 `uses` 版本更新。
 - `uv run --locked ruff check tests packages`、`uv run --locked ruff format --check tests packages`：通过。
 - `uv run --locked pytest -q` 分组运行已有用例：MCP、世界与 Bot 集成 39 项，配置、模型、CLI、API、control 和 world 相关测试 231 项，预算与归档回归 65 项，均通过。各组有交集。
 - `pnpm run lint:oxlint`、`pnpm --filter @aurorabot/editor build`、`pnpm exec vitest run` 通过（146 项）。另用 Chrome 和 Playwright 打开 Editor 构建产物，在临时目录通过实际编辑服务创建演示 Bot，核对系统提示词、普通配置标题与编辑弹窗，确认添加缺少绑定的组件后底栏保持折叠，展开后显示问题。
