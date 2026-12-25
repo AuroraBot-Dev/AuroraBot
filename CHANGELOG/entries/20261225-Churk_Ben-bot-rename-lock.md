@@ -16,7 +16,7 @@
 
 ## 验证
 
-- `uv run --no-sync pytest packages/aurora_bot/tests/unit/test_bots.py -q`：24 项通过，pytest 报告耗时 1.91 秒。
+- `uv run --locked pytest packages/aurora_bot/tests/unit/test_bots.py -q`：22 项通过，pytest 报告耗时 1.80 秒。
 - `uv run --no-sync ruff check packages/aurora_bot/src/aurora_bot/bots.py packages/aurora_bot/tests/unit/test_bots.py`：通过。
 - `uv run --no-sync ruff format --check packages/aurora_bot/src/aurora_bot/bots.py packages/aurora_bot/tests/unit/test_bots.py`：通过，2 个文件无需调整。
-- 改名用例使用隔离用户目录。扩展既有成功与回滚用例，验证数据保留、目录移动/元数据替换失败、回滚期间两把锁仍被占用及退出后的锁释放；新增参数化占用用例分别验证新旧身份拒绝、不改动数据和重试成功，不断言报错文案。
+- 改名用例使用隔离用户目录。扩展既有成功与回滚用例，在同一份数据上依次验证新旧身份占用时拒绝、文件内容不变及释放后重试成功；分别验证目录移动和元数据替换失败、回滚期间两把锁仍被占用及退出后的锁释放。

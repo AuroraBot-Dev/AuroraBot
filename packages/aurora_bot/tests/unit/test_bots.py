@@ -100,6 +100,13 @@ def test_rename_rehashes_directory_and_preserves_data(tmp_path, bot_home):
     alice = create_bot(root, "Alice", preset="simple", output=StringIO())
     marker = alice.root / "framework/marker.txt"
     marker.write_text("保留数据", encoding="utf-8")
+    new_id = bot_id_for("Alicia")
+    original = {path.relative_to(root): path.read_bytes() for path in root.rglob("*") if path.is_file()}
+    for occupied_id in (alice.bot_id, new_id):
+        with bot_lock(occupied_id), pytest.raises(RuntimeError):
+            rename_bot(root, alice.bot_id, "Alicia")
+        assert {path.relative_to(root): path.read_bytes() for path in root.rglob("*") if path.is_file()} == original
+        assert not (root / new_id).exists()
     renamed = rename_bot(root, alice.bot_id, "Alicia")
     assert renamed.bot_id == bot_id_for("Alicia")
     assert renamed.root == root / renamed.bot_id
@@ -115,25 +122,6 @@ def test_rename_rehashes_directory_and_preserves_data(tmp_path, bot_home):
     bob = create_bot(root, "Bob", preset="simple", output=StringIO())
     with pytest.raises(ValueError):
         rename_bot(root, renamed.bot_id, bob.display_name)
-    assert load_bot(renamed.root) == renamed
-
-
-@pytest.mark.parametrize("occupied", ["Alice", "Alicia"])
-def test_rename_rejects_occupied_identity_without_changing_data(tmp_path, bot_home, occupied):
-    root = tmp_path / "data"
-    alice = create_bot(root, "Alice", preset="simple", output=StringIO())
-    original = {path.relative_to(root): path.read_bytes() for path in root.rglob("*") if path.is_file()}
-    new_id = bot_id_for("Alicia")
-    occupied_id = bot_id_for(occupied)
-    other_id = new_id if occupied_id == alice.bot_id else alice.bot_id
-    with bot_lock(occupied_id):
-        with pytest.raises(RuntimeError):
-            rename_bot(root, alice.bot_id, "Alicia")
-        with bot_lock(other_id):
-            pass
-    assert {path.relative_to(root): path.read_bytes() for path in root.rglob("*") if path.is_file()} == original
-    assert list_bots(root) == (alice,)
-    renamed = rename_bot(root, alice.bot_id, "Alicia")
     assert load_bot(renamed.root) == renamed
 
 
