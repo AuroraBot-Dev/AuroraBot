@@ -2,19 +2,19 @@
   "schema_version": 2,
   "distribution": {
     "name": "aurora-mcp",
-    "version": "0.9.0",
+    "version": "0.10.0",
     "description": "Aurora MCP clients and optional tool/world bridges",
     "requires-python": ">=3.12",
     "dependencies": [
-      "aurora-core>=0.9.0,<0.10.0",
-      "aurora-config>=0.9.0,<0.10.0",
+      "aurora-core>=0.10.0,<0.11.0",
+      "aurora-config>=0.10.0,<0.11.0",
       "mcp==2.3.0",
       "httpx2>=2.16,<3",
       "anyio>=4.15,<5"
     ],
     "optional-dependencies": {
-      "tools": ["aurora-tools>=0.9.0,<0.10.0"],
-      "world": ["aurora-world[config]>=0.9.0,<0.10.0"]
+      "tools": ["aurora-tools>=0.10.0,<0.11.0"],
+      "world": ["aurora-world[config]>=0.10.0,<0.11.0"]
     },
     "entry-points": {
       "aurora.plugins": {

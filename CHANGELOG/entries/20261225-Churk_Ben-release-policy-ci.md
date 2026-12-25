@@ -25,3 +25,4 @@
 - `pnpm exec uv run --locked aurora check --full --scope frontend` 通过（148 项 Vitest、6 项原生终端、7 项跨端回归），`--scope python` 通过（1299 项 pytest）。
 - Windows、Python 3.12、已安装依赖，临时目录与 uv 缓存同盘。`uv run --locked aurora check` 墙钟 12.31 秒，`uv run --locked aurora check --full` 59.93 秒，均通过（1299 项 pytest、39 条警告，148 项 Vitest、6 项原生终端）。
 - [规则 PR 的 CI](https://github.com/AuroraBot-Dev/AuroraBot/actions/runs/51778779728) 和[同步 PR 的 CI](https://github.com/AuroraBot-Dev/AuroraBot/actions/runs/51779246219) 均选择全量，两版 Python、前端、wheel 构建和独立安装通过。一次性集成提交 `edd0dc01` 的双亲为 `2a2936a3` 与 `f435d492`，文件树与后者一致。
+- [手动 CI](https://github.com/AuroraBot-Dev/AuroraBot/actions/runs/51779298487) 在 `f435d492` 上执行全量检查通过。[仅修改变更记录的提交](https://github.com/AuroraBot-Dev/AuroraBot/actions/runs/51779756979) 仅执行分类和说明检查，用时 9 秒，未运行 Python 矩阵、前端测试或构建 wheel。

@@ -2,19 +2,19 @@
   "schema_version": 2,
   "distribution": {
     "name": "aurora-cli",
-    "version": "0.9.0",
+    "version": "0.10.0",
     "description": "AuroraBot command-line interface",
     "requires-python": ">=3.12",
     "dependencies": [
-      "aurora-host>=0.9.0,<0.10.0",
-      "aurora-core>=0.9.0,<0.10.0",
-      "aurora-config>=0.9.0,<0.10.0",
-      "aurora-logging>=0.9.0,<0.10.0",
+      "aurora-host>=0.10.0,<0.11.0",
+      "aurora-core>=0.10.0,<0.11.0",
+      "aurora-config>=0.10.0,<0.11.0",
+      "aurora-logging>=0.10.0,<0.11.0",
       "rich>=14,<15",
       "tomlkit>=0.13,<1"
     ],
     "optional-dependencies": {
-      "api": ["aurora-api>=0.9.0,<0.10.0"]
+      "api": ["aurora-api>=0.10.0,<0.11.0"]
     },
     "scripts": {
       "aurora": "aurora_cli.main:main"

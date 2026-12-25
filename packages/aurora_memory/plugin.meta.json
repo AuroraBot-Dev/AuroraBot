@@ -2,18 +2,18 @@
   "schema_version": 2,
   "distribution": {
     "name": "aurora-memory",
-    "version": "0.9.0",
+    "version": "0.10.0",
     "description": "Aurora owner-scoped text memory and tools",
     "requires-python": ">=3.12",
     "dependencies": [
-      "aurora-core>=0.9.0,<0.10.0",
-      "aurora-config>=0.9.0,<0.10.0",
-      "aurora-control>=0.9.0,<0.10.0",
-      "aurora-model>=0.9.0,<0.10.0",
-      "aurora-tools>=0.9.0,<0.10.0"
+      "aurora-core>=0.10.0,<0.11.0",
+      "aurora-config>=0.10.0,<0.11.0",
+      "aurora-control>=0.10.0,<0.11.0",
+      "aurora-model>=0.10.0,<0.11.0",
+      "aurora-tools>=0.10.0,<0.11.0"
     ],
     "optional-dependencies": {
-      "compaction": ["aurora-agent>=0.9.0,<0.10.0"]
+      "compaction": ["aurora-agent>=0.10.0,<0.11.0"]
     },
     "entry-points": {
       "aurora.plugins": {
