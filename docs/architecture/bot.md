@@ -92,6 +92,12 @@ data/
 - **Editor** 从「我的 Bots」按显示名和 ID 选择已有个体。核对 `bot.toml` 身份后，按 `config/host.toml` 的 `assembly_file` 在该 Bot 的 `config/` 内定位装配。[Agent 工作区](editor.md)只编辑该 Bot 的工作流程、装配、资产和提示词。装配经预览确认后保存，重启宿主需单独操作。
 - **Panel** 面向已运行的 Bot，按 API 地址显式添加连接并在同页切换。侧栏和当前目标同时显示 Bot 名称、ID、地址及 Agent，区分两个后端中同名的 `main`。每端独立保留订阅、运行回执及聊天草稿，切换不停止另一端运行；配置草稿受单独的丢弃确认约束。启动参数、凭证和重连边界见 [Panel 指南](panel.md)。
 
+## 自主行为
+
+Panel 在当前 Bot / Agent 下提供「自主行为」只读入口，可按来源或消息 / 记录 ID 查询，并单独筛选主动沉默。先核对 Bot 和 Agent 归属，再从材料引用查看决定、投递、工具、计划唤醒与记忆写入；存储边界和关联约束见[自主行为轨迹](context.md#自主行为轨迹)。
+
+默认预设的主动性保持不变：`default` 按配置来源原样转发，`simple` 不接入世界与主动引导。决策、自控和记忆仍需显式启用，具体文件和接线见[启用主动能力](../../apps/docsite/guide/context.md#启用主动能力)。
+
 ## 实现现状与迁移边界
 
 [正式启动入口](../../scripts/bot.py)支持选择 Bot 数据根目录：
@@ -126,3 +132,19 @@ Editor 按[双 Bot 保存与重开](editor.md#双-bot-保存与重开)检查草�
 3. 两者分别使用名为 `main` 的 Agent。只向 Alice 写入一条私有记忆，Bob 的检索、上下文和运行记录中均不出现这条内容。
 4. 同时运行两者，再分别停止并重启。核对各自的身份、记忆、计划和事件消费位置。重启 Alice 期间，Bob 仍能处理自己的事件，反之亦然。
 5. （后续；当前尚无备份与恢复能力）在支持备份和迁移后，单独备份并恢复 Alice。她保留自己的经历，Bob 的计划、记忆和事件消费位置保持不变。
+
+### 自主行为验收
+
+使用隔离的两个 Bot 数据目录、独立宿主和同名 `main` Agent，以模拟来源、假聊天 / 决策 / 向量模型验收；参考 [full 装配夹具](../../tests/fixtures/full.toml)和[双 Bot 隔离用例](../../tests/e2e/test_bot_isolation.py)。
+
+1. 同一模拟事件让 Alice 选择 `observe` 且处置为 `observed`、Bob 选择介入。在 Panel 分别查询来源、消息 / 记录 ID 和主动沉默，核对材料引用及省略，确认忙碌、暂停和失败未混入沉默。另查原样转发模式的记录。
+2. 核对决定与投递回执、实际接纳后的同运行工具调用，以及登记计划到期后的唤醒与后续动作；同一运行接收多条输入时保留共享关系，不断言单一因果。
+3. 只让 Bob 成功调用 `memory_write`，核对其 ID / 版本及读取结果。Alice 不出现该私有记忆，未写入的一侧没有自动生成记忆。
+4. 分别正常停止、重启，核对近期记录随各自快照保留、每个 `instance_id` 至多 64 条；另一侧的记录、计划、消费位置和记忆保持独立。
+
+回归命令（假模型与模拟来源）：
+
+```powershell
+uv run --locked pytest tests/e2e/test_bot_isolation.py tests/e2e/test_cadence_decision.py tests/e2e/test_cadence.py -q
+uv run --locked aurora check --full
+```
