@@ -27,6 +27,7 @@ assert not any(name == item or name.startswith(item + '.') for name in sys.modul
     for counts in ([2, 3], [4, 5]):
         result = subprocess.run(
             [sys.executable, "-c", launcher, str(fixture), str(tmp_path)],
+            cwd=Path(__file__).resolve().parents[2],
             capture_output=True,
             text=True,
             encoding="utf-8",

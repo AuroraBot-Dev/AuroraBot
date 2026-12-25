@@ -11,13 +11,59 @@ from io import StringIO
 import httpx
 import pytest
 import tomli_w
+from aurora_bot.bots import create_bot, load_bot
 from aurora_cli.commander import run_cli
+from aurora_host import Host, read_assembly
+from aurora_host.configuration import select_assembly
 from test_mcp_product import fake_plugin, seed, service
 
 from scripts import bot
 
 TOKEN = "test-root-product-token-1234567890"
 TOKEN_ENV = "AURORA_TEST_ROOT_TOKEN"
+
+
+def test_host_identity_lock_and_offline_cli_roundtrip(tmp_path, monkeypatch, bot_home):
+    record = create_bot(tmp_path / "data", "Alice", preset="simple", output=StringIO())
+    clone = create_bot(tmp_path / "other", "Alice", preset="simple", output=StringIO())
+    payload = record.root / "namespaces/example/record.bin"
+    payload.parent.mkdir(parents=True)
+    payload.write_bytes(b"offline-state")
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("离线管理命令不得启动宿主或读取环境文件")
+
+    monkeypatch.setattr(bot, "load_dotenv", forbidden)
+    archive = tmp_path / "backup"
+    backup_args = ["backup", record.bot_id, str(archive), "--data-dir", str(tmp_path / "data")]
+    host = Host.create(read_assembly(select_assembly(record.root)), (), record.root, workspace_root=bot.ROOT)
+    try:
+        with pytest.raises(RuntimeError):
+            Host.create(read_assembly(select_assembly(clone.root)), (), clone.root, workspace_root=bot.ROOT)
+        child = (
+            "import sys\n"
+            "from aurora_bot.ownership import bot_lock\n"
+            "try:\n"
+            "    with bot_lock(sys.argv[1]): pass\n"
+            "except RuntimeError:\n"
+            "    sys.exit(7)\n"
+        )
+        result = subprocess.run([sys.executable, "-c", child, record.bot_id], check=False, timeout=10)
+        assert result.returncode == 7
+        with pytest.raises(RuntimeError):
+            asyncio.run(bot.run(backup_args))
+        assert not archive.exists()
+    finally:
+        host.close()
+
+    monkeypatch.setattr(bot.Host, "create", forbidden)
+    restored_root = tmp_path / "restored"
+    assert asyncio.run(bot.run(backup_args)) == 0
+    assert asyncio.run(bot.run(["restore", str(archive), "--data-dir", str(restored_root)])) == 0
+    restored = load_bot(restored_root / record.bot_id)
+    assert restored.bot_id == record.bot_id
+    assert restored.display_name == record.display_name
+    assert (restored.root / payload.relative_to(record.root)).read_bytes() == b"offline-state"
 
 
 def test_help_does_not_load_environment_or_start_host(tmp_path):
@@ -81,7 +127,7 @@ def test_full_product_from_explicit_host_config(tmp_path, monkeypatch, edit_conf
     env_file.write_text("", encoding="utf-8")
 
     async def scenario():
-        async with service(tmp_path, "local") as (server, calls):
+        async with service(tmp_path, "remote") as (server, calls):
             name = seed(tmp_path, server)
             world = tmp_path / "config/org.aurora.world/plugin.config.toml"
             world.parent.mkdir(exist_ok=True)
@@ -151,6 +197,9 @@ def test_full_product_from_explicit_host_config(tmp_path, monkeypatch, edit_conf
                             await asyncio.sleep(0.02)
                     info = response.json()["result"]
                     assert len(clients) == 1
+                    # API 就绪时首次主动运行可能尚未创建 RUN 状态。
+                    while not clients[0].requests:
+                        await asyncio.sleep(0.02)
                     while True:
                         state = await http.post(
                             "/ctx/get", json={"key": str(bot.RUN), "location": {"instance_id": "main"}}
@@ -159,7 +208,6 @@ def test_full_product_from_explicit_host_config(tmp_path, monkeypatch, edit_conf
                         if state.json()["result"]["status"] == "completed":
                             break
                         await asyncio.sleep(0.02)
-                    assert clients[0].requests
                     assert (await http.post("/configuration/list", json={})).status_code == (
                         200 if edit_config else 404
                     )
@@ -204,3 +252,24 @@ def test_full_product_from_explicit_host_config(tmp_path, monkeypatch, edit_conf
             assert "org.aurora.bot:state/cadence" in snapshot
 
     asyncio.run(scenario())
+
+
+def test_simple_preset_exposes_only_registered_whitelisted_keys(tmp_path, monkeypatch):
+    from aurora_api.server import create_application
+    from aurora_core.ids import Id
+
+    monkeypatch.setattr(bot, "ROOT", tmp_path)
+    monkeypatch.setenv(TOKEN_ENV, TOKEN)
+    bot.initialize(tmp_path / "data", preset="simple", output=StringIO())
+
+    async def capture(argv, *, runtime):
+        readonly = json.loads(argv[argv.index("--read-only-keys") + 1])
+        registered = {str(entry.id) for entry in runtime.registry.view(kind="state_key")}
+        assert set(readonly) == {str(key) for key in bot.READ_ONLY_KEYS} & registered
+        assert str(bot.RUN) in readonly and str(bot.WORLD_STATUS) not in readonly
+        assert json.loads(argv[argv.index("--keys") + 1]) == []
+        create_application(runtime.registry, keys=[], read_only_keys=[Id(key) for key in readonly])
+        return 0
+
+    monkeypatch.setattr(bot, "run_cli", capture)
+    assert asyncio.run(bot.run(["--token-env", TOKEN_ENV])) == 0

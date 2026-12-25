@@ -8,6 +8,7 @@ import { ArrowLeft, Braces, Search, WrapText } from '@lucide/vue';
 import CopyButton from '../components/CopyButton.vue';
 import { usePreferences } from '../stores/preferences';
 import { useWorkbenchStore } from '../stores/workbench';
+import { botDetails, botName } from '../utils/bot';
 import { address } from '../utils/state';
 
 const prefs = usePreferences();
@@ -63,9 +64,15 @@ watch(
   },
   { immediate: true },
 );
-watch(instance, () => {
-  details.value = false;
-});
+watch(
+  () => store.targetKey,
+  () => {
+    details.value = false;
+    filter.value = '';
+    allInstances.value = false;
+    selectedAddress.value = '';
+  },
+);
 const lines = computed(() =>
   formatted.value?.length < 50_000
     ? formatted.value.split('\n').map((line) => line.match(/"(?:[^"\\]|\\.)*"|[^"]+/g) ?? [])
@@ -141,7 +148,12 @@ function move(event: KeyboardEvent, offset: number) {
       </div>
     </template>
     <template #end>
-      <section class="state-detail h-full min-h-0 overflow-auto" :key="selected?.key" aria-label="当前值" tabindex="0">
+      <section
+        class="state-detail h-full min-h-0 overflow-auto"
+        :key="`${store.targetKey}/${selected?.key}`"
+        aria-label="当前值"
+        tabindex="0"
+      >
         <button class="back sticky top-0 z-2 w-full" v-if="prefs.narrow" @click="details = false">
           <ArrowLeft :size="15" />
           状态列表
@@ -152,6 +164,8 @@ function move(event: KeyboardEvent, offset: number) {
             <small>只读</small>
           </div>
           <dl class="grid items-center gap-y-3">
+            <dt>所属 Bot</dt>
+            <dd>{{ botName(store.state) }} · {{ botDetails(store.state) }}</dd>
             <dt>状态 ID</dt>
             <dd>{{ selected.record.id }}</dd>
             <dt>位置</dt>

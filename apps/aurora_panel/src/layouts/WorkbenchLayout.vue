@@ -3,12 +3,13 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { RouterView, useRoute, useRouter } from 'vue-router';
 
 import { KunButton, KunTab } from '@kungal/ui-vue';
-import { Braces, MessagesSquare, Moon, PanelLeft, RefreshCw, Search, Sun } from '@lucide/vue';
+import { Braces, Clock, MessagesSquare, Moon, PanelLeft, RefreshCw, Search, Sun } from '@lucide/vue';
 
 import SettingsDialog from '../components/settings/SettingsDialog.vue';
 import WorkspaceSidebar from '../components/WorkspaceSidebar.vue';
 import { usePreferences } from '../stores/preferences';
 import { useWorkbenchStore } from '../stores/workbench';
+import { targetLabel } from '../utils/bot';
 
 const route = useRoute();
 const router = useRouter();
@@ -19,6 +20,7 @@ const folded = ref(false);
 const hidden = computed(() => (prefs.narrow ? !drawer.value : folded.value));
 const tabs = [
   { value: 'conversation', textValue: '交流', iconView: MessagesSquare },
+  { value: 'autonomy', textValue: '自主行为', iconView: Clock },
   { value: 'state', textValue: '公开状态', iconView: Braces },
 ];
 function toggleSidebar() {
@@ -41,7 +43,7 @@ function shortcuts(event: KeyboardEvent) {
     store.findOpen = true;
   }
 }
-watch([() => prefs.narrow, () => route.name, () => store.settings, () => store.state.instance], () => {
+watch([() => prefs.narrow, () => route.name, () => store.settings, () => store.targetKey], () => {
   drawer.value = false;
   store.findOpen = false;
 });
@@ -69,7 +71,7 @@ onUnmounted(() => window.removeEventListener('keydown', shortcuts));
         >
           <template #tab="{ item }">
             <span :data-testid="`nav-${item.value}`" class="tabtext flex items-center gap-2 font-medium">
-              <component :is="item.iconView" :size="16" />
+              <component v-if="item.value !== 'autonomy' || !prefs.narrow" :is="item.iconView" :size="16" />
               {{ item.textValue }}
             </span>
           </template>
@@ -109,6 +111,7 @@ onUnmounted(() => window.removeEventListener('keydown', shortcuts));
           <component :is="prefs.dark ? Sun : Moon" :size="17" />
         </KunButton>
       </header>
+      <div v-if="store.state.url" class="target-context" role="status">{{ targetLabel(store.state) }}</div>
       <div v-if="store.state.notice" class="workspace-notice" role="status">{{ store.state.notice }}</div>
       <div v-if="!store.state.ready && store.state.url" class="workspace-notice" role="status">
         连接未就绪，显示上次同步内容。

@@ -12,6 +12,7 @@ import ResourceSelect from '../shared/ResourceSelect.vue';
 import { useWorkspace } from '../shared/workspace';
 import { callTitle, describeLocation, shortId } from './agents';
 import FileButton from './FileButton.vue';
+import { fileTitle } from './files';
 import { useAgents } from './store';
 
 const props = defineProps<{ agent: Agent }>();
@@ -27,7 +28,7 @@ const rows = computed(() =>
       const file = w.snapshot?.assets?.[name];
       const users = a.users(name);
       const fileUsers = file && a.fileUsers(file.path);
-      const title = file?.ui.fields.system_prompt ? '系统提示词' : (file?.ui.title ?? declaration(plugin).title);
+      const title = fileTitle(file) ?? declaration(plugin).title;
       const detail = file ? file.path.split('/').slice(-1)[0] : (spec.options.profile ?? spec.component);
       return [
         { name, spec, file, users, fileUsers, title, detail, shared: users.length > 1 || (fileUsers?.length ?? 0) > 1 },

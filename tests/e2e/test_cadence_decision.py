@@ -7,6 +7,7 @@ from typing import cast
 import pytest
 from aurora_agent.react import AgentBusyError
 from aurora_bot.cadence.state import CHECKPOINT, CONFIG_STATE
+from aurora_bot.runtime import AUTONOMY_TRACE
 from aurora_bot.work_notes import WorkNotes
 from aurora_control import ExecutionRequest
 from aurora_core.json_data import encode_json
@@ -311,8 +312,22 @@ def test_decision_can_feed_the_existing_busy_run_and_direct_conversation(tmp_pat
             payloads = [item["payload"] for item in host.bot.agent.pending(ExecutionRequest("inspect"))]
             assert payloads[0] == "直接交流"
             assert isinstance(payloads[1], dict) and payloads[1]["kind"] == "cadence_decision"
+            receipt = state(host.ctx)["receipts"][0]
+            entries = cast(dict, host.ctx.get(AUTONOMY_TRACE, location={"instance_id": "main"}))["entries"]
+            submitted = next(entry for entry in entries if entry["id"] == receipt["decision"]["id"])
+            assert submitted["admissions"] == []
             release.set()
             assert (await direct.run.wait()).status == "completed"
+            entries = cast(dict, host.ctx.get(AUTONOMY_TRACE, location={"instance_id": "main"}))["entries"]
+            admitted = next(entry for entry in entries if entry["id"] == submitted["id"])
+            assert admitted["admissions"] == [
+                {
+                    "guidance_id": receipt["guidance_id"],
+                    "sequence": receipt["sequence"],
+                    "run_id": direct.run.run_id,
+                    "shared": True,
+                }
+            ]
         finally:
             release.set()
             await host.stop()
@@ -397,6 +412,14 @@ def test_receipt_window_does_not_roll_back_event_deduplication(tmp_path):
                 await until(lambda: host.bot.runtime.current is None)
                 assert state(host.ctx)["event_position"] == asdict(event.record.position)
             assert len(state(host.ctx)["receipts"]) == 64
+            entries = cast(dict, host.ctx.get(AUTONOMY_TRACE, location={"instance_id": "main"}))["entries"]
+            assert len(entries) == 64
+            assert len({entry["id"] for entry in entries}) == 64
+            assert [entry["at"] for entry in entries] == sorted(entry["at"] for entry in entries)
+            receipt = state(host.ctx)["receipts"][-1]
+            submitted = next(entry for entry in entries if entry["id"] == receipt["decision"]["id"])
+            assert submitted["disposition"] == "submitted"
+            assert submitted["receipt"] == {key: receipt[key] for key in ("guidance_id", "sequence", "run_id")}
             assert state(host.ctx)["receipts"][-1]["references"] == [
                 {
                     "kind": "world_event",
@@ -408,6 +431,15 @@ def test_receipt_window_does_not_roll_back_event_deduplication(tmp_path):
             await tick(clock, host.ctx)
             assert state(host.ctx)["observation"]["disposition"] == "no_material"
             assert len(state(host.ctx)["receipts"]) == 64
+            after = cast(dict, host.ctx.get(AUTONOMY_TRACE, location={"instance_id": "main"}))["entries"]
+            assert len(after) == 64
+            assert len({entry["id"] for entry in after}) == 64
+            previous_ids = {entry["id"] for entry in entries}
+            additions = [entry for entry in after if entry["id"] not in previous_ids]
+            assert additions
+            assert after == (entries + additions)[-64:]
+            observed = next(entry for entry in after if entry["id"] == state(host.ctx)["observation"]["id"])
+            assert observed["choice"] == "attend_events" and observed["disposition"] == "no_material"
         finally:
             await host.stop()
 

@@ -10,7 +10,7 @@ from aurora_bot.work_notes import WorkNotes
 from aurora_control import ExecutionRequest
 from aurora_model.testing import FakeReply
 
-from tests.fixtures.bot import seed, setup
+from tests.fixtures.bot import observation, seed, setup
 
 
 def configure(host, **options):
@@ -44,7 +44,7 @@ def test_tool_note_reference_and_query_after_restart(tmp_path, streaming):
 
         def respond(request):
             latest = request["messages"][-1]
-            view = json.loads(next(m["content"] for m in request["messages"] if m["role"] == "user"))
+            view = observation(request)
             if latest["role"] != "tool":
                 return FakeReply(tool_calls=({"id": "send", "name": "echo", "arguments": {"text": '消息😀\n"' * 500}},))
             if latest["tool_call_id"] == "send":
@@ -82,7 +82,7 @@ def test_tool_note_reference_and_query_after_restart(tmp_path, streaming):
         pages = []
 
         def retrieve(request):
-            view = json.loads(next(m["content"] for m in request["messages"] if m["role"] == "user"))
+            view = observation(request)
             assert view["notes"]["records"][0]["references"] == [reference]
             latest = request["messages"][-1]
             offset = 0.0

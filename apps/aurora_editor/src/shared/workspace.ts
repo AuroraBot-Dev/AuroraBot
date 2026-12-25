@@ -18,9 +18,20 @@ function initial(): Location {
   return { plugin: '', component: '', instance: '' };
 }
 
+export function post(path: string, body?: object) {
+  return fetch(`/__editor/${path}`, {
+    method: 'POST',
+    headers: { 'X-Aurora-Editor': '1', 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+}
+
 export const useWorkspace = defineStore('workspace', () => {
   const snapshot = shallowRef<Snapshot>();
-  const file = ref('default');
+  const file = ref('');
+  const generation = ref(0);
+  const writing = ref(false);
+  const saved = ref(false);
   const project = ref(false);
   const loading = ref(false);
   const error = ref('');
@@ -38,6 +49,10 @@ export const useWorkspace = defineStore('workspace', () => {
   function showDock(name: string) {
     dock.value = name;
     collapsed.value = false;
+  }
+  /** 仅选择草稿结果面板，保留当前折叠状态。 */
+  function selectDraftDock() {
+    dock.value = problems.value.length > 0 ? 'problems' : 'changes';
   }
   function showPorts(owner: null | string = null, id = '') {
     source.value = owner;
@@ -117,7 +132,7 @@ export const useWorkspace = defineStore('workspace', () => {
   function wire(name: string, role: string, calls: Call[]) {
     const value = calls.toSorted((a, b) => a.priority - b.priority);
     draft.edit({ kind: 'calls', name, role, value });
-    dock.value = problems.value.length > 0 ? 'problems' : 'changes';
+    selectDraftDock();
   }
   const focus = ref('');
   const all = ref(false);
@@ -141,7 +156,7 @@ export const useWorkspace = defineStore('workspace', () => {
     if (position) addedAt.set(name, position);
     else addedAt.delete(name);
     canvas(name, !position);
-    dock.value = problems.value.length > 0 ? 'problems' : 'changes';
+    selectDraftDock();
   }
   function repairSelection() {
     if (source.value !== null && !index.value.instances.has(source.value)) {
@@ -178,6 +193,15 @@ export const useWorkspace = defineStore('workspace', () => {
   const plugin = computed(() => catalog.value.get(current.value.plugin));
   const instance = computed(() => index.value.instances.get(current.value.instance));
   const problems = computed(() => [error.value, notice.value, ...index.value.problems].filter(Boolean));
+  const canSave = computed(
+    () =>
+      !!snapshot.value?.bot &&
+      !!snapshot.value.revision &&
+      !writing.value &&
+      !error.value &&
+      index.value.problems.length === 0 &&
+      draft.changes.value.length > 0,
+  );
   const references = computed(() => {
     const { point, instance: name } = current.value;
     return related(index.value.groups, name, point);
@@ -230,25 +254,38 @@ export const useWorkspace = defineStore('workspace', () => {
   }
 
   async function preview(rehearsal?: { fail: null | string; owner: string }) {
-    const key = file.value;
+    const request = generation.value;
     const revision = snapshot.value?.revision;
     const changes = draft.changes.value;
-    const response = await fetch(`/__editor/${key}/preview`, {
-      method: 'POST',
-      headers: { 'X-Aurora-Editor': '1', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ revision, changes, rehearsal }),
-    });
+    const response = await post(`${file.value}/preview`, { revision, changes, rehearsal });
     if (response.status === 413) throw new Error('草稿超过预览大小限制');
     const result = await response.json();
     if (!response.ok || result.error || !(rehearsal ? result.frames : result.toml))
       throw new Error(result.error ?? '无法生成装配副本');
-    if (key !== file.value || revision !== snapshot.value?.revision || changes !== draft.changes.value)
-      throw new Error('草稿已变更，请重新预览');
+    if (request !== generation.value || changes !== draft.changes.value) throw new Error('草稿已变更，请重新预览');
     return result;
   }
 
-  let generation = 0;
-  async function load(key = file.value) {
+  async function save() {
+    if (!canSave.value) return;
+    const key = file.value;
+    const request = generation.value;
+    writing.value = true;
+    let revision: string;
+    try {
+      const response = await post(`${key}/save`, { revision: snapshot.value?.revision, changes: draft.changes.value });
+      if (response.status === 413) throw new Error('草稿超过保存大小限制');
+      const result = await response.json();
+      if (!response.ok || result.error || !result.revision) throw new Error(result.error ?? '无法保存装配');
+      revision = result.revision;
+    } finally {
+      writing.value = false;
+    }
+    if (request === generation.value) await load(key, revision);
+  }
+
+  async function load(key = file.value, savedRevision?: string) {
+    if (writing.value) return;
     draft.clear();
     addedAt.clear();
     all.value = false;
@@ -258,30 +295,39 @@ export const useWorkspace = defineStore('workspace', () => {
     source.value = null;
     portRequest.value = { slot: '' };
     dragging.value = '';
-    const request = ++generation;
+    const request = ++generation.value;
     const previous = snapshot.value;
     const old = current.value;
     const changed = key !== file.value;
-    if (changed) project.value = false;
+    if (changed) {
+      project.value = false;
+      search.value = '';
+      mode.value = 'plugins';
+      files.value = {};
+    }
     file.value = key;
-    loading.value = true;
+    loading.value = !!key;
+    saved.value = false;
     error.value = '';
     notice.value = '';
     past.value = [];
     future.value = [];
     snapshot.value = undefined;
     current.value = initial();
+    if (!key) return;
     try {
-      const response = await fetch(`/__editor/${key}`, { method: 'POST', headers: { 'X-Aurora-Editor': '1' } });
-      if (request !== generation) return;
+      const response = await post(key);
+      if (request !== generation.value) return;
       const data: Snapshot = await response.json();
-      if (request !== generation) return;
-      if (!response.ok) throw new Error(data.error || response.statusText);
+      if (request !== generation.value) return;
+      if (!response.ok || !data.files) throw new Error(data.error || response.statusText);
+      if (data.bot ? key !== `bot/${data.bot.botId}` : key.startsWith('bot/'))
+        throw new Error(data.error || '返回的 Bot 身份与选择不一致');
       files.value = data.files;
       snapshot.value = data;
       error.value = data.error ?? '';
 
-      const retain = catalog.value.has(old.plugin);
+      const retain = !changed && catalog.value.has(old.plugin);
       const entry =
         (retain ? catalog.value.get(old.plugin) : [...catalog.value.values()].find((p) => p.manifest.components)) ??
         [...catalog.value.values()][0];
@@ -321,11 +367,16 @@ export const useWorkspace = defineStore('workspace', () => {
         }
       } else mode.value = 'plugins';
     } catch (error_) {
-      if (request !== generation) return;
+      if (request !== generation.value) return;
       error.value = String(error_);
       mode.value = 'plugins';
     } finally {
-      if (request === generation) {
+      if (request === generation.value) {
+        if (savedRevision) {
+          if (error.value) error.value = `装配已写入，重新读取失败。\n${error.value}`;
+          else if (snapshot.value?.revision === savedRevision) saved.value = true;
+          else notice.value = '装配已写入，磁盘版本随后发生变化，请核对。';
+        }
         loading.value = false;
         dock.value = focus.value ? 'changes' : 'output';
         if (problems.value.length > 0) showDock('problems');
@@ -333,6 +384,11 @@ export const useWorkspace = defineStore('workspace', () => {
     }
   }
   return {
+    generation,
+    writing,
+    saved,
+    canSave,
+    save,
     project,
     canvas,
     callsFor,
@@ -359,6 +415,7 @@ export const useWorkspace = defineStore('workspace', () => {
     dark,
     collapsed,
     showDock,
+    selectDraftDock,
     detail,
     ports,
     source,

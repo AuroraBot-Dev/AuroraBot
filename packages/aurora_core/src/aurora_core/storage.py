@@ -1,6 +1,8 @@
 """按命名空间组织的同步结构化存储服务。"""
 
 import sqlite3
+from collections.abc import Hashable
+from contextlib import AbstractContextManager, ExitStack
 from pathlib import Path
 from threading import get_ident
 from types import TracebackType
@@ -24,6 +26,8 @@ class StorageService:
         self._directories = DataDirectories(root)
         self._owner = get_ident()
         self._closed = False
+        self._resources = ExitStack()
+        self._held_resources: set[Hashable] = set()
         connection = sqlite3.connect(self._directories.structured_database())
         try:
             version = connection.execute("PRAGMA user_version").fetchone()[0]
@@ -71,6 +75,13 @@ class StorageService:
         self._check_open()
         return self._directories.configuration()
 
+    def hold_until_close(self, key: Hashable, manager: AbstractContextManager[None]) -> None:
+        """同一存储按键只获取一次保护，最终落盘并关闭数据库后释放。"""
+        self._check_open()
+        if key not in self._held_resources:
+            self._resources.enter_context(manager)
+            self._held_resources.add(key)
+
     def get(self, namespace: str, key: str) -> object:
         self._check_key(namespace, key)
         row = self._connection.execute(
@@ -109,6 +120,8 @@ class StorageService:
         if not self._closed:
             self._connection.close()
             self._closed = True
+            self._resources.close()
+            self._held_resources.clear()
 
     def __enter__(self) -> Self:
         self._check_open()

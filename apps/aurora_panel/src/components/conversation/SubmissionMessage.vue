@@ -5,6 +5,7 @@ import { KunButton } from '@kungal/ui-vue';
 
 import { statusNames } from '../../constants/status';
 import { useWorkbenchStore } from '../../stores/workbench';
+import { targetLabel, targetName } from '../../utils/bot';
 import MessageText from './MessageText.vue';
 defineProps<Submission & { term: string }>();
 defineEmits<{ retry: [] }>();
@@ -12,10 +13,12 @@ const store = useWorkbenchStore();
 </script>
 
 <template>
-  <article class="user-message mb-5 flex justify-end">
+  <article :data-bot-url="store.state.url" class="user-message mb-5 flex justify-end">
     <div class="message-body wrap-anywhere">
-      <div class="message-byline muted mb-1.5 flex justify-end gap-2">
-        <strong>你</strong>
+      <div class="message-byline muted mb-1.5 flex flex-wrap justify-end gap-2">
+        <strong :title="targetLabel(store.state, request.instance_id)"
+          >你 → {{ targetName(store.state, request.instance_id) }}</strong
+        >
         <span>{{ statusNames[status] }}</span>
       </div>
       <div v-if="request.text" class="user-bubble ml-auto w-fit whitespace-pre-wrap">

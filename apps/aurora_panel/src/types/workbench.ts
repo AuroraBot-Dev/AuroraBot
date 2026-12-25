@@ -42,6 +42,7 @@ export interface RunGroup {
 }
 
 export interface PanelState {
+  bot?: { bot_id: string; display_name: string };
   activities: Activity[];
   cancelling: boolean;
   connection: ConnectionState;

@@ -5,7 +5,7 @@ import sqlite3
 import time
 from copy import deepcopy
 from importlib.resources import files
-from typing import cast
+from typing import Literal, cast
 
 from aurora_config import ConfigSchema, ConfigSpec, ConfigTemplate
 from aurora_control import CallFrame, ExecutionRequest
@@ -16,6 +16,7 @@ from aurora_core.storage import StorageService
 from aurora_tools.contract import ToolBatchRequest, ToolCall, ToolResult
 from aurora_tools.execution import ToolExecutionError, ToolSpec
 
+from ._budget_search import _max_fitting_length
 from ._service_tool import ServiceTool
 from .plugins.actions._meta import (
     CLEAN,
@@ -46,6 +47,20 @@ _UNKNOWN = {
     "mcp_invalid_result",
     "mcp_input_required",
 }
+
+
+def tool_outcome(
+    result: ToolResult, *, started: bool | None = None
+) -> Literal["not_executed", "unknown", "completed", "failed"]:
+    """已知调用边界优先；缺少边界时按执行器错误判断未执行或待核实。"""
+    code = result.get("error", {}).get("code")
+    if started is False or (
+        started is None and code in ("not_executed", "unknown_tool", "invalid_arguments", "rejected")
+    ):
+        return "not_executed"
+    if code in _UNKNOWN or result["status"] == "cancelled":
+        return "unknown"
+    return "completed" if result["status"] == "completed" else "failed"
 
 
 class ActionEvidence:
@@ -156,14 +171,7 @@ class ActionEvidence:
 
     def finish(self, request: ExecutionRequest, result: ToolResult) -> None:
         record = self._get(request.run_id, result["call_id"])
-        code = result.get("error", {}).get("code")
-        if record["outcome"] == "not_executed":
-            outcome = "not_executed"
-        elif code in _UNKNOWN or result["status"] == "cancelled":
-            outcome = "unknown"
-        else:
-            outcome = "completed" if result["status"] == "completed" else "failed"
-        record.update(outcome=outcome, result=result)
+        record.update(outcome=tool_outcome(result, started=record["outcome"] != "not_executed"), result=result)
         self._save(record)
 
     def recent(self) -> list[dict]:
@@ -232,14 +240,8 @@ class ActionEvidence:
 
         if len(preview(0)) > max_chars:
             raise ValueError("工具观察预算无法容纳完整调用身份")
-        low, high = 0, len(encoded)
-        while low < high:
-            middle = (low + high + 1) // 2
-            if len(preview(middle)) <= max_chars:
-                low = middle
-            else:
-                high = middle - 1
-        return preview(low)
+        length = _max_fitting_length(len(encoded), lambda n: len(preview(n)) <= max_chars)
+        return preview(length)
 
     def read(self, run_id: str, call_id: str, offset: int = 0) -> dict:
         if type(offset) is not int or not 0 <= offset <= 2**63 - 2:
@@ -272,18 +274,15 @@ class ActionEvidence:
                 "next_offset": end if end < total else None,
             }
 
+        complete = page(len(text))
+        if len(encode_json(complete)) <= self.max_chars:
+            return complete
         if len(encode_json(page(0))) > self.max_chars:
             raise ToolExecutionError("action_metadata_too_large", "调用身份超过读取预算，未截断身份")
-        low, high = 0, len(text)
-        while low < high:
-            middle = (low + high + 1) // 2
-            if len(encode_json(page(middle))) <= self.max_chars:
-                low = middle
-            else:
-                high = middle - 1
-        if low == 0 and offset < total:
+        length = _max_fitting_length(len(text) - 1, lambda n: len(encode_json(page(n))) <= self.max_chars)
+        if length == 0 and offset < total:
             raise ToolExecutionError("action_budget_too_small", "读取预算无法容纳正文")
-        return page(low)
+        return page(length)
 
 
 class BoundTool(ServiceTool):

@@ -7,6 +7,7 @@ import { Braces, ChevronRight, SquareTerminal } from '@lucide/vue';
 
 import { BOT } from '../../constants/bot';
 import { useWorkbenchStore } from '../../stores/workbench';
+import { targetLabel, targetName } from '../../utils/bot';
 import BotAvatar from '../BotAvatar.vue';
 import CopyButton from '../CopyButton.vue';
 import MessageText from './MessageText.vue';
@@ -18,7 +19,7 @@ const store = useWorkbenchStore();
     <BotAvatar :index="store.state.instances.indexOf(activity.instance)" />
     <div class="answer min-w-0 wrap-anywhere">
       <div class="meta flex items-baseline gap-2.5">
-        <b>{{ activity.instance }}</b>
+        <b :title="targetLabel(store.state, activity.instance)">{{ targetName(store.state, activity.instance) }}</b>
       </div>
       <details v-if="activity.reasoning">
         <summary>

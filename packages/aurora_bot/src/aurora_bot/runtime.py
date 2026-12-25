@@ -11,9 +11,13 @@ from aurora_core.components import ComponentFactory, InstanceExport, bind_by_nam
 from aurora_core.ctx import StateKey
 from aurora_core.json_data import encode_json
 
+from .autonomy_trace import ActivationTrace, validate_trace
+from .bots import METADATA_FILE, load_bot
 from .operations import RunOperations
+from .ownership import bot_lock
 from .plugins.runtime._meta import (
     AGENTS,
+    AUTONOMY_TRACE,
     CLEAN,
     MESSAGES,
     PREPARE,
@@ -28,7 +32,7 @@ from .plugins.runtime._meta import (
     runtime_plugin,
 )
 
-__all__ = ["AGENTS", "MESSAGES", "RUN", "WORK", "RuntimeOwner", "plugin"]
+__all__ = ["AGENTS", "AUTONOMY_TRACE", "MESSAGES", "RUN", "WORK", "RuntimeOwner", "plugin"]
 
 
 class RuntimeOwner:
@@ -87,12 +91,15 @@ class RuntimeOwner:
         self._executing = True
         self._last_request = request
         failure: BaseException | None = None
+        trace = ActivationTrace(self, request)
+        trace.start()
         try:
             await self.agent.plug(request)
         except BaseException as error:
             failure = error
             raise
         finally:
+            trace.close()
             try:
                 self._compact()
             except BaseException as cleanup_error:
@@ -141,11 +148,20 @@ def validate_json(value):
     encode_json(value)
 
 
+def _operations(registry, storage):
+    root = storage.configuration_directory().parent
+    if (root / METADATA_FILE).exists():
+        record = load_bot(root)
+        storage.hold_until_close(("aurora_bot.ownership", record.bot_id), bot_lock(record.bot_id))
+    return registry.get(RUN_CONTROL).target
+
+
 def plugin():
     operations = RunOperations()
     return runtime_plugin(
         targets={
             **{identity: StateKey(validate_json) for identity in (AGENTS, MESSAGES, RUN, WORK)},
+            AUTONOMY_TRACE: StateKey(validate_trace),
             RUN_CONTROL: operations,
             RUN_SUBMIT: operations.submit,
             RUN_ACTIVATE: operations.activate,
@@ -153,7 +169,7 @@ def plugin():
         },
         components={
             "operations": ComponentFactory(
-                lambda registry: registry.get(RUN_CONTROL).target,
+                _operations,
                 lambda instance: InstanceExport(resources={"operations": instance}),
             ),
             "runtime": ComponentFactory.from_methods(

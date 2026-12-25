@@ -11,7 +11,10 @@ import type { PanelClient } from '../src/types/workbench.ts';
 
 import { RemoteError } from '@aurorabot/client';
 
+export const token = 'test-panel-runtime-token-1234567890';
+
 export class FakeClient implements PanelClient {
+  bot?: { bot_id: string; display_name: string };
   cancelled: ConversationCancelRequest[] = [];
   closed = false;
   configuration: PanelClient['configuration'] = {
@@ -24,7 +27,11 @@ export class FakeClient implements PanelClient {
     },
   };
   conversation = {
-    info: async () => ({ session_id: this.session, instance_ids: this.instances }),
+    info: async () => ({
+      session_id: this.session,
+      instance_ids: this.instances,
+      ...(this.bot ? { bot: this.bot } : {}),
+    }),
     submit: async (request: ConversationSubmitRequest) => {
       this.sent.push(request);
       if (this.loseRequest) throw new TypeError('网络中断');

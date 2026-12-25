@@ -10,6 +10,17 @@ def wire(hooks, identity, bindings, *, depends_on=(), stop_accepting=None):
     return LifecycleComponent(identity, depends_on=depends_on, stop_accepting=stop_accepting)
 
 
+def configuration_component(registry, ctx, hooks, storage):
+    from aurora_config._meta import LOAD
+    from aurora_config.service import ConfigurationService
+
+    service = ConfigurationService(registry, ctx, storage)
+    hooks.connect(
+        CONFIG, LOAD, slot_instance="aurora_config", handler_instance="aurora_config", target=service.configure
+    )
+    return LifecycleComponent("aurora_config", stop_accepting=service.close)
+
+
 def configured_world(ctx, hooks, records, *, depends_on=(), clients=None):
     from aurora_world.configuration import _SourceConfiguration
     from aurora_world.sources import WorldSources

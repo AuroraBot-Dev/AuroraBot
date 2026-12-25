@@ -5,41 +5,12 @@ import json
 from dataclasses import replace
 
 import pytest
+from _ctx_api_helpers import PRIVATE, PUBLIC, make_host
 from aiohttp import ClientSession
 from aurora_api.client import CtxClient, RemoteError
-from aurora_api.protocol import SUBSCRIBE, UNSUBSCRIBE
 from aurora_api.server import serve
-from aurora_core.bootstrap import bootstrap
-from aurora_core.ctx import StateKey, install_context
-from aurora_core.ids import Id
-from aurora_core.registry import RegistryEntry
+from aurora_core.ctx import StateKey
 from aurora_core.snapshots import JsonSnapshotStore
-
-PUBLIC = Id("dev.api:state/public")
-PRIVATE = Id("dev.api:state/private")
-
-
-def make_host():
-    registry = bootstrap()
-    registry.register_many(RegistryEntry(key, "state_key", StateKey(), "test") for key in (PUBLIC, PRIVATE))
-    ctx = install_context(registry)
-    active = set()
-    removed = asyncio.Event()
-
-    def subscribe(callback, **filters):
-        handle = ctx.subscribe(callback, **filters)
-        active.add(handle)
-        return handle
-
-    def unsubscribe(handle):
-        result = ctx.unsubscribe(handle)
-        active.remove(handle)
-        removed.set()
-        return result
-
-    registry.replace(replace(registry.get(SUBSCRIBE), target=subscribe))
-    registry.replace(replace(registry.get(UNSUBSCRIBE), target=unsubscribe))
-    return registry, ctx, active, removed
 
 
 def test_http_roundtrip_matches_ctx_and_exact_locations():
@@ -59,8 +30,9 @@ def test_http_roundtrip_matches_ctx_and_exact_locations():
             ]
             assert await client.request("delete", key=str(PUBLIC)) is True
             assert await client.request("delete", key=str(PUBLIC)) is False
-            with pytest.raises(RemoteError, match="not_found"):
+            with pytest.raises(RemoteError) as error:
                 await client.request("get", key=str(PUBLIC))
+            assert error.value.code == "not_found"
             assert ctx.get(PUBLIC, location=where) == value
         ctx.close()
 
@@ -114,12 +86,14 @@ def test_private_keys_are_hidden_from_every_action_and_error():
                 values = {"key": str(PRIVATE)}
                 if action == "set":
                     values["value"] = "replacement"
-                with pytest.raises(RemoteError, match="forbidden") as error:
+                with pytest.raises(RemoteError) as error:
                     await client.request(action, **values)
+                assert error.value.code == "forbidden"
                 assert secret not in str(error.value)
-            with pytest.raises(RemoteError, match="forbidden"):
+            with pytest.raises(RemoteError) as error:
                 async with client.watch(key=str(PRIVATE)):
                     pytest.fail("未开放的键不能订阅")
+            assert error.value.code == "forbidden"
             assert not active
             assert ctx.get(PRIVATE) == secret
         ctx.close()
@@ -200,8 +174,9 @@ def test_validator_error_does_not_expose_private_details():
 
         registry.replace(replace(registry.get(PUBLIC), target=StateKey(reject)))
         async with serve(registry, keys=[PUBLIC], port=0) as url, CtxClient(url) as client:
-            with pytest.raises(RemoteError, match="invalid_request") as error:
+            with pytest.raises(RemoteError) as error:
                 await client.request("set", key=str(PUBLIC), value=1)
+            assert error.value.code == "invalid_request"
             assert "secret-validation-detail" not in str(error.value)
             assert ctx.list() == ()
         ctx.close()
@@ -216,8 +191,9 @@ def test_slow_subscriber_is_disconnected_without_silently_dropping_changes():
             async with client.watch() as events:
                 ctx.set(PUBLIC, 1)
                 ctx.set(PUBLIC, 2)
-                with pytest.raises(RemoteError, match="slow_consumer"):
+                with pytest.raises(RemoteError) as error:
                     await anext(events)
+                assert error.value.code == "slow_consumer"
             await asyncio.wait_for(removed.wait(), 2)
             assert not active
             assert await client.request("get", key=str(PUBLIC)) == 2
@@ -253,13 +229,14 @@ def test_read_only_keys_allow_observation_and_reject_all_writes():
             async with client.watch(key=str(PUBLIC)) as events:
                 for location in ({}, {"instance_id": "one"}, {"instance_id": "two"}):
                     for action in ("set", "delete"):
-                        with pytest.raises(RemoteError, match="forbidden"):
+                        with pytest.raises(RemoteError) as error:
                             await client.request(
                                 action,
                                 key=str(PUBLIC),
                                 location=location,
                                 **({"value": "覆盖"} if action == "set" else {}),
                             )
+                        assert error.value.code == "forbidden"
                 ctx.set(PUBLIC, "新值", location={"instance_id": "one"})
                 assert (await anext(events))["value"] == "新值"
             await client.request("set", key=str(PRIVATE), value=1)

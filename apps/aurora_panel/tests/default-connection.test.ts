@@ -1,9 +1,22 @@
+import { createPinia, disposePinia, setActivePinia } from 'pinia';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { PanelWorkbench } from '../src/services/workbench.ts';
-import { FakeClient } from './fake-client.ts';
+import { useWorkbenchStore } from '../src/stores/workbench.ts';
+import { FakeClient, settle, token } from './fake-client.ts';
 
-const token = 'test-panel-runtime-token-1234567890';
+const prepared: FakeClient[] = [];
+function createClient() {
+  return prepared.shift() ?? new FakeClient();
+}
+vi.mock('@aurorabot/client', async (original) => {
+  const actual = await original<typeof import('@aurorabot/client')>();
+  return {
+    ...actual,
+    CtxClient: vi.fn(createClient),
+  };
+});
+
 const models: PanelWorkbench[] = [];
 function setup() {
   const client = new FakeClient();
@@ -70,7 +83,7 @@ describe('本地默认连接', () => {
     vi.stubGlobal('fetch', fetcher);
     const { model, factory } = setup();
     const pending = model.connectDefault();
-    await (action === 'connect' ? model.connect('http://localhost:10271', 'manual-token') : model.disconnect());
+    await (action === 'connect' ? model.connect('http://localhost:10271', token) : model.disconnect());
     delayed.resolve(Response.json({ url: 'http://localhost:10270', token }));
     await pending;
     expect(factory).toHaveBeenCalledTimes(action === 'connect' ? 1 : 0);
@@ -95,4 +108,34 @@ describe('本地默认连接', () => {
     await model.connect('http://localhost:10271', token);
     expect(model.state.ready).toBe(true);
   });
+});
+
+it('默认握手迟到时释放资源，不抢手动连接的选择', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json({ url: 'http://localhost:10270', token })),
+  );
+  const first = new FakeClient();
+  const manual = new FakeClient();
+  const info = Promise.withResolvers<Awaited<ReturnType<typeof first.conversation.info>>>();
+  first.conversation.info = () => info.promise;
+  prepared.push(first, manual);
+  const pinia = createPinia();
+  setActivePinia(pinia);
+  const store = useWorkbenchStore();
+  try {
+    const automatic = store.connectDefault();
+    await settle();
+    await store.connect('http://localhost:10271', () => token);
+    info.resolve({ session_id: 'default', instance_ids: ['main'] });
+    await automatic;
+    expect(store.state.url).toBe('http://localhost:10271');
+    expect(store.connections).toHaveLength(1);
+    expect(first.closed).toBe(true);
+    expect(manual.closed).toBe(false);
+  } finally {
+    await store.disconnectAll();
+    disposePinia(pinia);
+    prepared.length = 0;
+  }
 });

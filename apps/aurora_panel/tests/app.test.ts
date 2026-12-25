@@ -1,3 +1,4 @@
+import type { JsonValue } from '@aurorabot/client';
 import type { Pinia } from 'pinia';
 
 import type { App as VueApp } from 'vue';
@@ -108,6 +109,135 @@ describe('浏览器工作台页面交互', () => {
     vi.unstubAllGlobals();
   });
 
+  it('自主行为按目标隔离，筛选主动沉默并展示有界的关联结果', async () => {
+    const client = await connect();
+    const store = useWorkbenchStore(pinia);
+    await router.push('/autonomy');
+    await settle();
+    await nextTick();
+    expect(document.querySelector('[data-testid="autonomy-unavailable"]')).not.toBeNull();
+    const base = {
+      at: 1000,
+      choice: 'observe',
+      disposition: 'observed',
+      references: [{ kind: 'world_event', source_id: 'group', message_id: 'message-a', record_id: 'record-a' }],
+      omitted: 0,
+      admissions: [],
+      wakes: [],
+      actions: [],
+    };
+    const trace = (owner: string, entries: JsonValue[]) => ({
+      id: 'org.aurora.bot:state/autonomy_trace',
+      location: { instance_id: owner },
+      value: { entries },
+    });
+    client.emit(
+      trace('main', [
+        { ...base, id: 'silent' },
+        { ...base, id: 'paused', disposition: 'paused' },
+        {
+          ...base,
+          id: 'waiting',
+          choice: 'attend_events',
+          disposition: 'submitted',
+          receipt: { guidance_id: 'guide-waiting', sequence: 4, run_id: 'run-waiting' },
+        },
+
+        {
+          ...base,
+          id: 'acted',
+          choice: 'attend_events',
+          disposition: 'submitted',
+          receipt: { guidance_id: 'guide-shared', sequence: 2, run_id: 'run-before-cancel' },
+          admissions: [{ guidance_id: 'guide-shared', sequence: 2, run_id: 'run-trace', shared: true }],
+          wakes: [
+            {
+              wake_id: 'wake-trace',
+              revision: 1,
+              due_at: 1200,
+              status: 'submitted',
+              run_id: 'run-trace',
+              call_id: 'schedule',
+              receipt: { guidance_id: 'guide-wake', sequence: 3, run_id: 'run-wake' },
+            },
+          ],
+          actions: [
+            {
+              run_id: 'run-trace',
+              turn_id: 'turn-trace',
+              call_id: 'write',
+              name: 'memory_write',
+              outcome: 'completed',
+              memory: { memory_id: 'memory-trace', revision: 'revision-trace' },
+            },
+          ],
+        },
+      ]),
+    );
+    client.emit(trace('other', [{ ...base, id: 'other-only' }]));
+    await nextTick();
+    expect([...document.querySelectorAll<HTMLElement>('[data-trace-id]')].map((node) => node.dataset.traceId)).toEqual([
+      'acted',
+      'waiting',
+      'paused',
+      'silent',
+    ]);
+    element<HTMLButtonElement>('[data-trace-id="waiting"]').click();
+    await nextTick();
+    expect(element('[data-testid="autonomy-admission-count"]').textContent?.trim()).toBe('0');
+    expect(document.querySelector('[data-testid="autonomy-not-admitted"]')).not.toBeNull();
+    element<HTMLButtonElement>('[data-trace-id="acted"]').click();
+    await nextTick();
+    const detail = element('[data-testid="autonomy-detail"]');
+    expect(element('[data-testid="autonomy-admission-count"]').textContent?.trim()).toBe('1');
+    expect(element('[data-testid="autonomy-wake-admission-count"]').textContent?.trim()).toBe('0');
+    expect(document.querySelector('[data-testid="autonomy-not-admitted"]')).toBeNull();
+    expect(element('[data-testid="autonomy-overview"]').textContent).toContain('memory-trace');
+    expect([...detail.querySelectorAll('details')].every((node) => !node.open)).toBe(true);
+    for (const id of [
+      'record-a',
+      'run-before-cancel',
+      'guide-shared',
+      'wake-trace',
+      'run-wake',
+      'memory-trace',
+      'revision-trace',
+    ])
+      expect(detail.textContent).toContain(id);
+    input('input[aria-label="查找自主行为"]', 'missing-record');
+    await nextTick();
+    expect(document.querySelectorAll('[data-trace-id]')).toHaveLength(0);
+    expect(document.querySelector('[data-testid="autonomy-detail"]')).toBeNull();
+    input('input[aria-label="查找自主行为"]', 'message-a');
+    element<HTMLInputElement>('[data-testid="autonomy-silence"]').click();
+    await nextTick();
+    expect([...document.querySelectorAll<HTMLElement>('[data-trace-id]')].map((node) => node.dataset.traceId)).toEqual([
+      'silent',
+    ]);
+    element<HTMLButtonElement>('[data-trace-id="silent"]').click();
+    await nextTick();
+    store.select('other');
+    await nextTick();
+    expect(document.querySelector('[data-testid="autonomy-detail"]')).toBeNull();
+    expect(element<HTMLInputElement>('input[aria-label="查找自主行为"]').value).toBe('');
+    expect(element<HTMLInputElement>('[data-testid="autonomy-silence"]').checked).toBe(false);
+    expect([...document.querySelectorAll<HTMLElement>('[data-trace-id]')].map((node) => node.dataset.traceId)).toEqual([
+      'other-only',
+    ]);
+    await store.connect('http://localhost:10271', () => 'test-panel-runtime-token-1234567890');
+    await nextTick();
+    expect(document.querySelector('[data-testid="autonomy-unavailable"]')).not.toBeNull();
+    expect(document.querySelectorAll('[data-trace-id]')).toHaveLength(0);
+    store.switchBot('http://localhost:10270');
+    await nextTick();
+    expect(document.querySelector('[data-testid="autonomy-detail"]')).toBeNull();
+    client.observer?.({ type: 'status', status: { state: 'reconnecting' } });
+    await nextTick();
+    expect(document.querySelector('[data-testid="autonomy-disconnected"]')).not.toBeNull();
+    expect(document.querySelectorAll('[data-trace-id]')).toHaveLength(0);
+    expect(client.sent).toHaveLength(0);
+  });
+
   it('连接后清空令牌且不写入浏览器存储，页面卸载释放连接', async () => {
     const actionArguments: unknown[] = [];
     useWorkbenchStore(pinia).$onAction(({ args }) => actionArguments.push(args));
@@ -184,7 +314,7 @@ describe('浏览器工作台页面交互', () => {
     expect(JSON.stringify(actionArguments)).not.toContain('test-panel-runtime-token');
     element<HTMLButtonElement>('button[aria-label="连接设置"]').click();
     await nextTick();
-    expect(element<HTMLInputElement>('input[data-testid=endpoint]').value).toBe('http://127.0.0.1:10271');
+    expect(element<HTMLInputElement>('input[data-testid=endpoint]').value).toBe('');
     window.dispatchEvent(new Event('pagehide'));
     await settle();
     expect(clients.every((client) => client.closed)).toBe(true);
@@ -303,7 +433,10 @@ describe('浏览器工作台页面交互', () => {
     expect(client.closed).toBe(false);
   });
 
-  it('不同实例与后端的草稿互不覆盖，重连不提交草稿', async () => {
+  it('同名 Agent 在不同 Bot 间保留独立草稿和连接，切换清空搜索', async () => {
+    const first = new FakeClient();
+    first.bot = { bot_id: '3bc51062973c458d', display_name: 'Alice' };
+    prepared.push(first);
     const client = await connect();
     const store = useWorkbenchStore(pinia);
     input('.composer textarea', 'main 的草稿');
@@ -314,11 +447,38 @@ describe('浏览器工作台页面交互', () => {
     store.select('main');
     await nextTick();
     expect(element<HTMLTextAreaElement>('.composer textarea').value).toBe('main 的草稿');
+    const second = new FakeClient();
+    second.bot = { bot_id: 'cd9fb1e148ccd844', display_name: 'Bob' };
+    prepared.push(second);
     await store.connect('http://127.0.0.1:10271', () => 'test-panel-runtime-token-1234567890');
     await nextTick();
     expect(element<HTMLTextAreaElement>('.composer textarea').value).toBe('');
-    expect(client.closed).toBe(true);
-    expect(clients.every((item) => item.sent.length === 0)).toBe(true);
+    expect(client.closed).toBe(false);
+    expect(store.connections).toHaveLength(2);
+    input('.composer textarea', '第二个 Bot 的草稿');
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', ctrlKey: true }));
+    await nextTick();
+    input('.find input', '仅当前 Bot');
+    element<HTMLButtonElement>('.side-body [data-bot-url="http://localhost:10270"]').click();
+    await nextTick();
+    expect(store.state.url).toBe('http://localhost:10270');
+    expect(element<HTMLTextAreaElement>('.composer textarea').value).toBe('main 的草稿');
+    expect(store.findOpen).toBe(false);
+    element<HTMLButtonElement>('button[aria-label="查找消息"]').click();
+    await nextTick();
+    expect(element<HTMLInputElement>('.find:not(.find-leave-active) input').value).toBe('');
+    store.findOpen = false;
+    element<HTMLButtonElement>('.side-body [data-bot-url="http://127.0.0.1:10271"]').click();
+    await nextTick();
+    expect(element<HTMLTextAreaElement>('.composer textarea').value).toBe('第二个 Bot 的草稿');
+    expect(clients.every((item) => item.sent.length === 0 && !item.closed)).toBe(true);
+    await navigate('[data-testid=nav-state]');
+    input('#state-filter', 'only-second-bot');
+    await nextTick();
+    store.switchBot('http://localhost:10270');
+    await nextTick();
+    expect(element<HTMLInputElement>('#state-filter').value).toBe('');
+    expect(element<HTMLInputElement>('.state-scope input').checked).toBe(false);
   });
 
   it('按插件提供的表单编辑已有字段，保留注释和未知字段，冲突不重试', async () => {
@@ -370,6 +530,54 @@ describe('浏览器工作台页面交互', () => {
     expect(document.querySelector('.settings-content textarea')).toBeNull();
   });
 
+  it('配置草稿阻止切换 Bot，确认后按新后端读取同 ID 配置', async () => {
+    const first = await connect();
+    const store = useWorkbenchStore(pinia);
+    const firstUrl = store.state.url;
+    const file = {
+      id: 'test.sky:configs/instructions',
+      path: 'prompts.toml',
+      state: 'test.sky:state/instructions',
+      ui: { group: 'context', named_tables: false, fields: { prompt: { widget: 'textarea' } } },
+    };
+    const save = vi.fn();
+    first.configuration = {
+      list: async () => [file],
+      get: async ({ id }) => ({ id, revision: 'a'.repeat(64), content: 'prompt = "first"' }),
+      save,
+    };
+    const second = new FakeClient();
+    second.configuration = {
+      list: async () => [file],
+      get: async ({ id }) => ({ id, revision: 'b'.repeat(64), content: 'prompt = "second"' }),
+      save,
+    };
+    prepared.push(second);
+    await store.connect('http://127.0.0.1:10271', () => 'test-panel-runtime-token-1234567890');
+    store.switchBot(firstUrl);
+    clickButton('设置');
+    await settle();
+    clickButton('对话与上下文');
+    await settle();
+    input('.settings-content textarea', 'dirty');
+    await nextTick();
+    clickButton('连接管理');
+    await nextTick();
+    element<HTMLButtonElement>('.connections [data-bot-url="http://127.0.0.1:10271"]').click();
+    await nextTick();
+    expect(store.state.url).toBe(firstUrl);
+    expect(document.querySelectorAll('dialog[open]')).toHaveLength(2);
+    const discard = document.querySelector('dialog[aria-label="放弃未保存的修改"]');
+    if (!discard) throw new Error('缺少草稿确认');
+    discard.querySelector<HTMLButtonElement>('button:last-child')?.click();
+    await settle();
+    expect(store.state.url).toBe('http://127.0.0.1:10271');
+    clickButton('对话与上下文');
+    await settle();
+    expect(element<HTMLTextAreaElement>('.settings-content textarea').value).toBe('second');
+    expect(save).not.toHaveBeenCalled();
+  });
+
   it('已有回复排在新提交之前，查找按字面匹配且不改变消息顺序', async () => {
     const client = await connect();
     client.emit({
@@ -419,10 +627,7 @@ describe('浏览器工作台页面交互', () => {
     element('form.connection-form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     await settle();
     await nextTick();
-    const disconnect = [...document.querySelectorAll<HTMLButtonElement>('button')].find(
-      (button) => button.textContent?.trim() === '断开',
-    );
-    if (!disconnect) throw new Error('缺少断开入口');
+    const disconnect = element<HTMLButtonElement>('[data-testid=cancel-connect]');
     expect(disconnect.disabled).toBe(false);
     disconnect.click();
     await settle();

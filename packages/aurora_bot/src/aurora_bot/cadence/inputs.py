@@ -79,6 +79,28 @@ def guidance_references(guidance: dict) -> list[dict]:
     return references
 
 
+def observation_material(business: dict) -> tuple[list[dict], int]:
+    """仅引用本次输入中的记录；预算省略数不扩展成已观察材料。"""
+    references = []
+    omitted = 0
+    for section, kind in (("events", "world_event"), ("environment", "world_environment"), ("notes", "work_note")):
+        material = business.get(section, {})
+        omitted += material.get("omitted", 0)
+        fields = (
+            ("note_id", "revision", "abridged")
+            if section == "notes"
+            else ("source_id", "message_id", "journal_id", "record_id", "sequence", "abridged")
+        )
+        references.extend(
+            {
+                "kind": kind,
+                **{key: item[key] for key in fields if key in item and item[key] is not None and item[key] != ""},
+            }
+            for item in material.get("records", [])
+        )
+    return references, omitted
+
+
 def model_guidance(guidance: object, records: Iterable[WorldRecord]) -> JsonValue:
     """仅识别 QQ 消息段；不下载文件、不读取本地路径、不改写归档或旧引导。"""
     parts: list[ContentPart] = [{"type": "text", "text": encode_json(guidance)}]

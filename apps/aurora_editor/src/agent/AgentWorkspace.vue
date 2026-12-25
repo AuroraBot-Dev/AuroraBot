@@ -8,6 +8,7 @@ import { Bot, Boxes, ChevronDown, FolderTree, Hash, Library, Puzzle, Workflow } 
 import { useWorkspace } from '../shared/workspace';
 import AgentFlow from './AgentFlow.vue';
 import Assets from './Assets.vue';
+import { fileTitle } from './files';
 import IdBrowser from './IdBrowser.vue';
 import { useAgents } from './store';
 
@@ -57,7 +58,7 @@ const files = computed(() =>
             :class="{ picked: a.page === 'assets' && a.asset === name }"
             @click="a.showAsset(name)"
           >
-            <span class="nav-dot"></span>{{ file.ui.fields.system_prompt ? '系统提示词' : file.ui.title }}
+            <span class="nav-dot"></span>{{ fileTitle(file) }}
             <small v-if="files.filter((f) => f.file.id === file.id).length > 1">{{ name }}</small>
           </button>
         </template>

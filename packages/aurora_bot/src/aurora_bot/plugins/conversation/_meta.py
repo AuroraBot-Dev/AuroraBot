@@ -21,7 +21,7 @@ conversation_plugin = PluginDeclaration(
         "endpoint": ComponentDeclaration(
             plugs=(),
             slots=(),
-            inject=("registry",),
+            inject=("registry", "storage"),
             states=(),
             resources=("endpoint",),
             inputs=("operations",),

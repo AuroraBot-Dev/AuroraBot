@@ -51,6 +51,12 @@ def describe_conversation() -> dict:
         "ConversationCancelResponse": obj({"result": obj({**run, "cancelled": {"type": "boolean"}})}),
         "ConversationReceipt": obj(receipt),
     }
+    definitions["ConversationInfoResponse"]["properties"]["result"]["properties"]["bot"] = obj(
+        {
+            "bot_id": {"type": "string", "pattern": "^[0-9a-f]{16}$"},
+            "display_name": {"type": "string", "minLength": 1, "maxLength": 128},
+        }
+    )
     definitions["ConversationSubmitRequest"]["properties"]["files"] = {
         "type": "array",
         "maxItems": 8,

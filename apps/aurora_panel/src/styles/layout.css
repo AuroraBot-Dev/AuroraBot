@@ -83,3 +83,12 @@
   color: var(--sub);
   border-radius: var(--radius-control);
 }
+
+.target-context {
+  flex: none;
+  padding: 8px var(--reading-gutter);
+  font-size: var(--type-caption);
+  color: var(--sub);
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--border);
+}

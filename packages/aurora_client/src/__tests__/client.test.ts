@@ -373,6 +373,23 @@ describe('显式 HTTP ctx 访问', () => {
   });
 });
 
+describe('交流身份', () => {
+  it('保留公开 Bot 身份并接受省略身份的旧后端', async () => {
+    const instance = client();
+    const legacy = { session_id: 'session', instance_ids: ['main'] };
+    const identified = { ...legacy, bot: { bot_id: '3bc51062973c458d', display_name: 'Alice' } };
+    request.mockResolvedValueOnce(response(identified)).mockResolvedValueOnce(response(legacy));
+    expect(await instance.conversation.info()).toEqual(identified);
+    expect(await instance.conversation.info()).toEqual(legacy);
+  });
+
+  it('拒绝无效的 Bot 身份，避免将错误身份当作旧后端', async () => {
+    const bot = { bot_id: 'bad', display_name: 'Alice' };
+    request.mockResolvedValueOnce(response({ session_id: 'session', instance_ids: ['main'], bot }));
+    await expect(client().conversation.info()).rejects.toBeInstanceOf(ProtocolError);
+  });
+});
+
 describe('订阅、刷新与重连', () => {
   it('ready 之后读取状态，刷新时缓存事件，忽略全局修订号的合法间隔', async () => {
     const instance = client();

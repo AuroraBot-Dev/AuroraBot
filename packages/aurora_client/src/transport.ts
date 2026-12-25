@@ -117,7 +117,19 @@ function conversationResult(action: string, result: unknown, request: object): b
   const identity = (value: unknown) => typeof value === 'string' && value.trim().length > 0 && [...value].length <= 256;
   if (!identity(result.session_id)) return false;
   if (action === 'conversationInfo') {
-    return Array.isArray(result.instance_ids) && result.instance_ids.every(identity);
+    const bot = result.bot;
+    return (
+      Array.isArray(result.instance_ids) &&
+      result.instance_ids.every(identity) &&
+      (!Object.hasOwn(result, 'bot') ||
+        (record(bot) &&
+          Object.keys(bot).length === 2 &&
+          typeof bot.bot_id === 'string' &&
+          /^[0-9a-f]{16}$/u.test(bot.bot_id) &&
+          typeof bot.display_name === 'string' &&
+          bot.display_name.trim().length > 0 &&
+          [...bot.display_name].length <= 128))
+    );
   }
   for (const key of ['session_id', 'instance_id', 'request_id', 'run_id']) {
     if (Object.hasOwn(request, key) && result[key] !== (request as Record<string, unknown>)[key]) return false;

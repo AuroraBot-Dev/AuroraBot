@@ -11,6 +11,7 @@ AGENTS = Id("org.aurora.bot:state/agents")
 MESSAGES = Id("org.aurora.bot:state/messages")
 RUN = Id("org.aurora.bot:state/run")
 WORK = Id("org.aurora.bot:state/react_work")
+AUTONOMY_TRACE = Id("org.aurora.bot:state/autonomy_trace")
 PREPARE = Id("org.aurora.bot:handlers/runtime/prepare")
 START = Id("org.aurora.bot:handlers/runtime/start")
 STOP = Id("org.aurora.bot:handlers/runtime/stop")
@@ -76,6 +77,13 @@ runtime_plugin = PluginDeclaration(
             interface=None,
         ),
         Definition(
+            AUTONOMY_TRACE,
+            "state_key",
+            "aurora_bot.runtime",
+            register_to=Id("org.aurora.core:registries/state_keys"),
+            interface=None,
+        ),
+        Definition(
             PREPARE,
             "hook_handler",
             "aurora_bot.runtime",
@@ -107,7 +115,13 @@ runtime_plugin = PluginDeclaration(
     requires=("aurora_agent.react",),
     components={
         "operations": ComponentDeclaration(
-            plugs=(), slots=(), inject=("registry",), states=(), resources=("operations",), inputs=(), options=None
+            plugs=(),
+            slots=(),
+            inject=("registry", "storage"),
+            states=(),
+            resources=("operations",),
+            inputs=(),
+            options=None,
         ),
         "runtime": ComponentDeclaration(
             plugs=(

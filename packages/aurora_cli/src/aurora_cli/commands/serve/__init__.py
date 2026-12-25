@@ -8,6 +8,14 @@ from aurora_core.ids import Id
 from ...declarations import CONFIG, CommandContext, builtin_commands
 
 
+def _id_array(value: object, *, default: tuple[Id, ...] = (), error: str) -> list[Id]:
+    if value is None:
+        return list(default)
+    if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
+        raise ValueError(error)
+    return [Id(item) for item in value]
+
+
 async def dispatch(
     context: CommandContext,
     port: int = 10270,
@@ -30,24 +38,9 @@ async def dispatch(
             access_values[name] = tuple(value)
     access = AccessPolicy(token=token_from_env(token_env), **access_values)
 
-    if keys is None:
-        allowed = [CONFIG]
-    elif isinstance(keys, list) and all(isinstance(key, str) for key in keys):
-        allowed = [Id(key) for key in keys]
-    else:
-        raise ValueError("--keys 须为完整状态 ID 的 JSON 数组")
-    if read_only_keys is None:
-        readonly = []
-    elif isinstance(read_only_keys, list) and all(isinstance(key, str) for key in read_only_keys):
-        readonly = [Id(key) for key in read_only_keys]
-    else:
-        raise ValueError("--read-only-keys 须为完整状态 ID 的 JSON 数组")
-    if endpoints is None:
-        selected = []
-    elif isinstance(endpoints, list) and all(isinstance(endpoint, str) for endpoint in endpoints):
-        selected = [Id(endpoint) for endpoint in endpoints]
-    else:
-        raise ValueError("--endpoints 须为产品端点 ID 的 JSON 数组")
+    allowed = _id_array(keys, default=(CONFIG,), error="--keys 须为完整状态 ID 的 JSON 数组")
+    readonly = _id_array(read_only_keys, error="--read-only-keys 须为完整状态 ID 的 JSON 数组")
+    selected = _id_array(endpoints, error="--endpoints 须为产品端点 ID 的 JSON 数组")
     async with serve(
         context.registry, keys=allowed, read_only_keys=readonly, port=port, endpoints=selected, access=access
     ) as url:

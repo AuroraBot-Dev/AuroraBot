@@ -47,6 +47,10 @@ BINDINGS_SCHEMA = ConfigSchema(
 def check_bindings(values: Mapping[Id, object]) -> None:
     profiles = cast(dict, values[CONFIG])
     bindings = cast(dict, values[BINDINGS])
+    _check_binding_references(profiles, bindings)
+
+
+def _check_binding_references(profiles: Mapping[str, ModelProfile], bindings: Mapping[str, str]) -> None:
     if any(name not in profiles for name in bindings.values()):
         raise ValueError("模型绑定引用了不存在的配置")
 
@@ -104,8 +108,7 @@ def _profile(profiles: object, bindings: object, role: str) -> tuple[str, ModelP
     bindings = cast(dict[str, str], bindings)
     if role not in bindings:
         raise ValueError(f"模型角色未绑定：{role}")
-    if any(name not in profiles for name in bindings.values()):
-        raise ValueError("模型绑定引用了不存在的配置")
+    _check_binding_references(profiles, bindings)
     name = bindings[role]
     profile = profiles[name]
     capabilities = profile.get("capabilities")

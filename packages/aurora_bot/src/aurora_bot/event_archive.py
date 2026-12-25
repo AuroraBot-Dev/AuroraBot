@@ -12,6 +12,7 @@ from aurora_core.json_data import encode_json
 from aurora_tools.execution import ToolExecutionError
 from aurora_world import CursorError, WorldContentPage, WorldRecords
 
+from ._budget_search import _max_fitting_length
 from ._service_tool import ServiceTool
 from .plugins.world_view._meta import COMPONENT, EXECUTE, READ_EVENT
 
@@ -73,16 +74,12 @@ class EventArchive:
             return value
         if len(encode_json(_value(page, ""))) > self.max_chars:
             raise ToolExecutionError("archive_metadata_too_large", "事件身份与元数据超过单次读取预算，未截断身份")
-        low, high = 0, len(page.text)
-        while low < high:
-            middle = (low + high + 1) // 2
-            if len(encode_json(_value(page, page.text[:middle]))) <= self.max_chars:
-                low = middle
-            else:
-                high = middle - 1
-        if not low:
+        length = _max_fitting_length(
+            len(page.text), lambda n: len(encode_json(_value(page, page.text[:n]))) <= self.max_chars
+        )
+        if not length:
             raise ToolExecutionError("archive_budget_too_small", "单次读取预算无法容纳正文，未返回不推进的分页位置")
-        return _value(page, page.text[:low])
+        return _value(page, page.text[:length])
 
 
 class BoundTool(ServiceTool):

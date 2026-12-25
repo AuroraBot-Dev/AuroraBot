@@ -15,11 +15,7 @@ from aurora_world.configuration import plugin as configuration_plugin
 from aurora_world.records import plugin as records_plugin
 from aurora_world.sources import plugin as world_plugin
 
-from tests.fixtures.bot import json_content, seed, setup
-
-
-def observation(request):
-    return json.loads(next(message["content"] for message in request["messages"] if message["role"] == "user"))
+from tests.fixtures.bot import json_content, observation, seed, setup
 
 
 def write_call(identity, revision, text, references) -> ToolCall:

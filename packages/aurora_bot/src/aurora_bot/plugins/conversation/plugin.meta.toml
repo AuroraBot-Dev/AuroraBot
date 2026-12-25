@@ -19,6 +19,7 @@ id = "org.aurora.api:registries/endpoints"
 [components.endpoint]
 inject = [
     "registry",
+    "storage",
 ]
 
 [components.endpoint.resources]
