@@ -10,6 +10,7 @@ export interface CheckOptions {
   fix?: boolean;
   full?: boolean;
   lint?: boolean;
+  scope?: string;
   test?: boolean;
   'unsafe-fixes'?: boolean;
 }
@@ -22,6 +23,17 @@ export interface CheckTask {
 
 /** 根据显式选项选择检查，不在导入时运行外部进程。 */
 export function planChecks(options: CheckOptions): CheckTask[] {
+  if (options.scope !== undefined) {
+    if (!['frontend', 'python'].includes(options.scope)) {
+      throw new Error('--scope 只支持 python 或 frontend');
+    }
+    const { full, scope: _scope, ...other } = options;
+    if (!full || Object.values(other).some(Boolean)) {
+      throw new Error('--scope 只能与 --full 单独配套');
+    }
+  }
+  const python = options.scope !== 'frontend';
+  const frontend = options.scope !== 'python';
   const lint = options.lint || !(options.test || options.coverage);
   const test = options.test || options.coverage || !options.lint;
   if ((options.fix || options.check || options['unsafe-fixes']) && !lint) {
@@ -34,24 +46,61 @@ export function planChecks(options: CheckOptions): CheckTask[] {
   const pnpm = (...args: string[]) => tasks.push({ tool: 'pnpm', args });
   const uv = (...args: string[]) => tasks.push({ tool: 'uv', args: ['run', '--locked', ...args] });
   if (lint) {
-    pnpm('run', options.fix && !options.check ? 'format' : 'format:check');
-    pnpm('run', 'lint');
-    pnpm('run', 'typecheck');
-    uv('ruff', 'check', ...(options.fix ? ['--fix'] : []), ...(options['unsafe-fixes'] ? ['--unsafe-fixes'] : []), '.');
-    uv('ruff', 'format', ...(options.fix && !options.check ? [] : ['--check']), '.');
-    for (const app of ['aurora_tui', 'aurora_panel']) {
-      tasks.push({
-        tool: 'node',
-        args: ['--experimental-strip-types', '--input-type=module', '-e', 'await import("@aurorabot/client");'],
-        cwd: `apps/${app}`,
-      });
+    if (frontend) {
+      pnpm('run', options.fix && !options.check ? 'format' : 'format:check');
+      pnpm('run', 'lint');
+    }
+    const typecheck = python ? 'typecheck:python' : 'typecheck:typescript';
+    pnpm('run', options.scope ? typecheck : 'typecheck');
+    if (python) {
+      uv(
+        'ruff',
+        'check',
+        ...(options.fix ? ['--fix'] : []),
+        ...(options['unsafe-fixes'] ? ['--unsafe-fixes'] : []),
+        '.',
+      );
+      uv('ruff', 'format', ...(options.fix && !options.check ? [] : ['--check']), '.');
+    }
+    if (frontend) {
+      for (const app of ['aurora_tui', 'aurora_panel']) {
+        tasks.push({
+          tool: 'node',
+          args: ['--experimental-strip-types', '--input-type=module', '-e', 'await import("@aurorabot/client");'],
+          cwd: `apps/${app}`,
+        });
+      }
     }
   }
   if (test) {
     if (options.full || options.coverage) {
-      pnpm('run', 'test');
-      pnpm('--filter', '@aurorabot/tui', 'test:terminal');
-      uv('pytest', '-n', '4', '--dist=worksteal', ...(options.coverage ? ['--cov', '--cov-report=term-missing'] : []));
+      if (frontend) {
+        pnpm('run', 'test');
+        pnpm('--filter', '@aurorabot/tui', 'test:terminal');
+      }
+      if (python) {
+        uv(
+          'pytest',
+          '-n',
+          '4',
+          '--dist=worksteal',
+          ...(options.coverage ? ['--cov', '--cov-report=term-missing'] : []),
+        );
+      } else {
+        pnpm(
+          'exec',
+          'uv',
+          'run',
+          '--locked',
+          'pytest',
+          'tests/e2e/test_panel.py',
+          'tests/e2e/test_tui.py',
+          'tests/e2e/test_tui_recovery.py',
+          'tests/e2e/test_ts_client.py',
+          'tests/e2e/test_default_assembly.py::test_typescript_direct_conversation_uses_real_bot_runtime',
+          '-q',
+        );
+      }
     } else {
       pnpm('exec', 'vitest', 'run', 'packages/aurora_client', 'scripts/__tests__/check-plan.test.ts');
       uv('pytest', 'tests/contract');
@@ -92,6 +141,7 @@ if (import.meta.main) {
         test: { type: 'boolean' },
         coverage: { type: 'boolean' },
         full: { type: 'boolean' },
+        scope: { type: 'string' },
         fix: { type: 'boolean' },
         'unsafe-fixes': { type: 'boolean' },
         check: { type: 'boolean' },
@@ -99,9 +149,8 @@ if (import.meta.main) {
     });
     const tasks = planChecks(values);
     if (tasks.some(({ args }) => args.includes('pytest'))) {
-      console.log(
-        values.full || values.coverage ? '测试范围：完整测试。' : '测试范围：快速边界测试；完整测试使用 --full。',
-      );
+      const range = values.full || values.coverage ? '完整测试' : '快速边界测试；完整测试使用 --full';
+      console.log(`测试范围：${values.scope ?? range}。`);
     }
     const execute = (task: CheckTask) => {
       let command: string = task.tool;

@@ -9,6 +9,8 @@ CONFIGURATION = Id("org.aurora.cli:configs/default")
 CONFIG = Id("org.aurora.cli:state/config")
 CMD_ABOUT = Id("org.aurora.cli:commands/about")
 CMD_CHECK = Id("org.aurora.cli:commands/check")
+CMD_CI_CLASSIFY = Id("org.aurora.cli:commands/ci/classify")
+CMD_CI_DOCS = Id("org.aurora.cli:commands/ci/docs")
 CMD_CTX_GET = Id("org.aurora.cli:commands/ctx/get")
 CMD_CTX_SET = Id("org.aurora.cli:commands/ctx/set")
 CMD_CTX_DELETE = Id("org.aurora.cli:commands/ctx/delete")
@@ -20,6 +22,8 @@ CMD_DONK_BUMP = Id("org.aurora.cli:commands/donk/bump")
 CMD_DONK_MAJOR = Id("org.aurora.cli:commands/donk/major")
 CMD_DONK_MINOR = Id("org.aurora.cli:commands/donk/minor")
 CMD_DONK_PATCH = Id("org.aurora.cli:commands/donk/patch")
+CMD_RELEASE_VALIDATE = Id("org.aurora.cli:commands/release/validate")
+CMD_RELEASE_PREFLIGHT = Id("org.aurora.cli:commands/release/preflight")
 CMD_HELP = Id("org.aurora.cli:commands/help")
 CMD_ID_LIST = Id("org.aurora.cli:commands/id/list")
 CMD_BOT = Id("org.aurora.cli:commands/bot")
@@ -46,6 +50,12 @@ HOST_DEFINITIONS = {
     ),
     CMD_CHECK: Definition(
         CMD_CHECK, "command", "aurora_cli.commands.check", register_to=Id("org.aurora.cli:registries/commands")
+    ),
+    CMD_CI_CLASSIFY: Definition(
+        CMD_CI_CLASSIFY, "command", "aurora_cli.commands.ci", register_to=Id("org.aurora.cli:registries/commands")
+    ),
+    CMD_CI_DOCS: Definition(
+        CMD_CI_DOCS, "command", "aurora_cli.commands.ci", register_to=Id("org.aurora.cli:registries/commands")
     ),
     CMD_CTX_GET: Definition(
         CMD_CTX_GET, "command", "aurora_cli.commands.ctx", register_to=Id("org.aurora.cli:registries/commands")
@@ -79,6 +89,18 @@ HOST_DEFINITIONS = {
     ),
     CMD_DONK_PATCH: Definition(
         CMD_DONK_PATCH, "command", "aurora_cli.commands.donk", register_to=Id("org.aurora.cli:registries/commands")
+    ),
+    CMD_RELEASE_VALIDATE: Definition(
+        CMD_RELEASE_VALIDATE,
+        "command",
+        "aurora_cli.commands.release",
+        register_to=Id("org.aurora.cli:registries/commands"),
+    ),
+    CMD_RELEASE_PREFLIGHT: Definition(
+        CMD_RELEASE_PREFLIGHT,
+        "command",
+        "aurora_cli.commands.release",
+        register_to=Id("org.aurora.cli:registries/commands"),
     ),
     CMD_HELP: Definition(
         CMD_HELP, "command", "aurora_cli.commands.help", register_to=Id("org.aurora.cli:registries/commands")

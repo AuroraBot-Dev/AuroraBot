@@ -88,6 +88,8 @@ AuroraBot 欢迎使用 AI 辅助开发，但生成的内容同样受项目边界
 3. 日常贡献的合并目标设为 `nightly`，说明行为变化、验证结果和相关 Issue；阶段性集成按 `nightly → dev → main` 推进。
 4. 等待 CI 与评审通过后合并，并删除已经完成的分支。
 
+日常贡献不必追随发布版本，可按需要运行 `aurora donk bump`，不同分支允许使用不同版本。`nightly → dev` 是预发布与稳定候选通道：在 `dev` 打预发布标签并手动发布，稳定就绪后 `dev → main`，在 `main` 打稳定标签并发布。不创建专门发布分支或要求版本 PR，也不在发版后跨分支回传版本号；发布校验与完整说明规则见[CI 与发布](../docs/development/workflow.md#ci-与发布)。
+
 ## 验证
 
 提交前运行统一检查：
@@ -109,7 +111,7 @@ pnpm typecheck
 
 先运行 `uv sync --locked --all-packages` 和 `pnpm install --frozen-lockfile` 安装开发依赖。
 包级测试位于 `packages/<包>/tests/unit` 和 `tests/contract`，跨包契约位于根 `tests/contract`，进程与集成测试位于 `tests/e2e`；共享夹具位于 `tests/fixtures` 和根 `conftest.py`。
-日常检查运行快速边界测试，`--full` 与 `--coverage` 使用完整测试范围；CI 运行 `--full`，显式覆盖率检查使用 20% 总体下限。门槛不作为删减目标，也不要求为简单代码补测试。
+日常检查运行快速边界测试，`--full` 与 `--coverage` 使用完整测试范围。CI 按影响范围检查：说明类文档只验证链接与格式，Docs 保留站点构建；纯前后端分别验证，混合、共享配置、无法确定范围、手动运行和 Release 均全量验证。`donk verify` 用于本地和发布调用，不是普通 CI 硬门槛。显式覆盖率检查使用 20% 总体下限，门槛不作为删减目标，也不要求为简单代码补测试。
 优先验证认知循环、持久化一致性、幂等与失败恢复、权限和路径边界、凭据脱敏、记忆时间正确性。
 避免重复用例、对测试辅助函数自身的测试，以及只为覆盖行数添加的断言。
 
