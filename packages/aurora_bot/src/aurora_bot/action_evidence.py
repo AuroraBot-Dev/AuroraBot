@@ -16,6 +16,7 @@ from aurora_core.storage import StorageService
 from aurora_tools.contract import ToolBatchRequest, ToolCall, ToolResult
 from aurora_tools.execution import ToolExecutionError, ToolSpec
 
+from ._budget_search import _max_fitting_length
 from ._service_tool import ServiceTool
 from .plugins.actions._meta import (
     CLEAN,
@@ -239,14 +240,8 @@ class ActionEvidence:
 
         if len(preview(0)) > max_chars:
             raise ValueError("工具观察预算无法容纳完整调用身份")
-        low, high = 0, len(encoded)
-        while low < high:
-            middle = (low + high + 1) // 2
-            if len(preview(middle)) <= max_chars:
-                low = middle
-            else:
-                high = middle - 1
-        return preview(low)
+        length = _max_fitting_length(len(encoded), lambda n: len(preview(n)) <= max_chars)
+        return preview(length)
 
     def read(self, run_id: str, call_id: str, offset: int = 0) -> dict:
         if type(offset) is not int or not 0 <= offset <= 2**63 - 2:
@@ -281,16 +276,10 @@ class ActionEvidence:
 
         if len(encode_json(page(0))) > self.max_chars:
             raise ToolExecutionError("action_metadata_too_large", "调用身份超过读取预算，未截断身份")
-        low, high = 0, len(text)
-        while low < high:
-            middle = (low + high + 1) // 2
-            if len(encode_json(page(middle))) <= self.max_chars:
-                low = middle
-            else:
-                high = middle - 1
-        if low == 0 and offset < total:
+        length = _max_fitting_length(len(text), lambda n: len(encode_json(page(n))) <= self.max_chars)
+        if length == 0 and offset < total:
             raise ToolExecutionError("action_budget_too_small", "读取预算无法容纳正文")
-        return page(low)
+        return page(length)
 
 
 class BoundTool(ServiceTool):
