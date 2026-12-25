@@ -1203,6 +1203,7 @@ raise SystemExit(entry.main())
 """
     result = subprocess.run(
         [sys.executable, "-c", launcher, str(Path(__file__).resolve()), str(tmp_path)],
+        cwd=Path(__file__).resolve().parents[2],
         check=False,
         capture_output=True,
         text=True,

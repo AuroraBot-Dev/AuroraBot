@@ -115,7 +115,13 @@ runtime_plugin = PluginDeclaration(
     requires=("aurora_agent.react",),
     components={
         "operations": ComponentDeclaration(
-            plugs=(), slots=(), inject=("registry",), states=(), resources=("operations",), inputs=(), options=None
+            plugs=(),
+            slots=(),
+            inject=("registry", "storage"),
+            states=(),
+            resources=("operations",),
+            inputs=(),
+            options=None,
         ),
         "runtime": ComponentDeclaration(
             plugs=(

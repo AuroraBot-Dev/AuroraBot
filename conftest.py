@@ -7,6 +7,15 @@ from pathlib import Path
 import pytest
 
 
+@pytest.fixture
+def bot_home(tmp_path, monkeypatch):
+    """为同名 Bot 的并行用例隔离用户锁目录，子进程继承同一用户目录。"""
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
+
+
 @pytest.fixture(scope="session")
 def internal_version_range() -> str:
     """按根包版本核对已安装发行包的兼容范围，采用 wheel 元数据的排列顺序。"""

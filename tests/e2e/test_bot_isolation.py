@@ -9,22 +9,27 @@ from io import StringIO
 from pathlib import Path
 from typing import Any, cast
 
+import pytest
 import tomli_w
+from aurora_bot.backup import backup_bot, restore_bot
 from aurora_bot.bots import BotRecord, create_bot, load_bot
 from aurora_bot.cadence.state import CHECKPOINT
 from aurora_bot.cadence.timing import CadenceTiming
-from aurora_bot.runtime import AUTONOMY_TRACE
+from aurora_bot.runtime import AUTONOMY_TRACE, MESSAGES
 from aurora_control import ExecutionRequest
 from aurora_core import Id
 from aurora_core.discovery import Plugin
 from aurora_core.registry import RegistryEntry
 from aurora_host import Host, read_assembly
+from aurora_memory.store import MemoryStore
 from aurora_model import ChatRequest
 from aurora_model.registry import ADAPTERS, ModelAdapter
 from aurora_model.testing import FakeModel, FakeReply
 from aurora_world import SOURCES, SourceInstance, SourceSpec
 
 from tests.fixtures.bot import json_content
+
+pytestmark = pytest.mark.usefixtures("bot_home")
 
 FULL_ASSEMBLY = Path(__file__).resolve().parents[1] / "fixtures/full.toml"
 PLUGIN = "dev.botiso"
@@ -567,8 +572,16 @@ def test_same_main_agent_keeps_private_memory_and_world_data_per_bot(tmp_path):
     asyncio.run(scenario())
 
 
-def test_restart_preserves_bot_identity_cursor_plan_and_memory_while_peer_runs(tmp_path):
+def test_restart_preserves_bot_identity_cursor_plan_and_memory_while_peer_runs(tmp_path, monkeypatch):
     private = "Alice 重启后仍保留的秘密"
+    writes = []
+    original_write = MemoryStore.write
+
+    async def write(store, memory_id, text, source, expected_revision):
+        writes.append(memory_id)
+        return await original_write(store, memory_id, text, source, expected_revision)
+
+    monkeypatch.setattr(MemoryStore, "write", write)
 
     async def scenario():
         data, chat = tmp_path / "data", GroupChat()
@@ -579,6 +592,38 @@ def test_restart_preserves_bot_identity_cursor_plan_and_memory_while_peer_runs(t
 
         def alice_respond(request: ChatRequest) -> FakeReply:
             current = latest_user_text(request)
+            if current == "中断动作":
+                return FakeReply(
+                    tool_calls=tuple(
+                        {
+                            "id": identity,
+                            "name": "memory_write",
+                            "arguments": {
+                                "memory_id": identity,
+                                "expected_revision": "",
+                                "text": identity,
+                                "source": "中断验收",
+                            },
+                        }
+                        for identity in ("unconfirmed", "not-started")
+                    )
+                )
+            if "planned_wakeup" in current:
+                return FakeReply(
+                    tool_calls=(
+                        {
+                            "id": "wake-once",
+                            "name": "memory_write",
+                            "arguments": {
+                                "memory_id": "wake-once",
+                                "expected_revision": "",
+                                "text": "原计划已唤醒",
+                                "source": "计划验收",
+                            },
+                        },
+                        {"id": "finish-wake", "name": "bot_finish", "arguments": {}},
+                    )
+                )
             if "cadence_decision" in current and "第一条共享消息" in current:
                 return FakeReply(
                     tool_calls=(
@@ -629,7 +674,67 @@ def test_restart_preserves_bot_identity_cursor_plan_and_memory_while_peer_runs(t
             assert alice.checkpoint()["event_position"]["sequence"] == 1
             assert bob.checkpoint()["event_position"]["sequence"] == 1
 
+            await bob.memory.store.write("bob-private", "Bob 私有", "Bob", "")
+            bob.control.schedule(
+                {
+                    "wake_id": "bob-later",
+                    "expected_revision": 0,
+                    "text": "Bob 的原计划",
+                    "delay_seconds": 200000,
+                },
+                ExecutionRequest("bob-plan"),
+                "schedule",
+            )
+            bob_state, bob_plan = bob.checkpoint(), bob.control.state()
+            bob_memory = bob.memory.store.read("bob-private")
+            assert alice.host is not None
+            evidence = alice.host.graph.instances["actions"].instance
+
+            def fail_confirmation(request, result):
+                raise sqlite3.OperationalError("动作确认不可用")
+
+            with monkeypatch.context() as patch:
+                patch.setattr(evidence, "finish", fail_confirmation)
+                interrupted = alice.runtime.submit("中断动作")
+                assert (await interrupted.run.wait()).status == "failed"
+            uncertain_memory = alice.memory.store.read("unconfirmed")
+            assert writes.count("unconfirmed") == 1 and "not-started" not in writes
+            context = cast(dict, alice.host.ctx.get(MESSAGES, location={"instance_id": "main"}))
+            assert context["pending"]["run_id"] == interrupted.run.run_id
+            original, plan, history = alice.record, alice.control.state(), alice.trace()
+            config = {
+                path.relative_to(alice.root): path.read_bytes()
+                for path in (alice.root / "config").rglob("*")
+                if path.is_file()
+            }
             await alice.stop()
+            snapshot = json.loads((alice.root / "framework/ctx.json").read_text(encoding="utf-8"))
+            saved_context = next(entry["value"] for entry in snapshot["entries"] if entry["id"] == str(MESSAGES))
+            assert saved_context["pending"] == context["pending"]
+            evidence_path = Path("namespaces/ns-org.aurora.bot/actions.sqlite3")
+            action_query = "SELECT run_id, call_id, evidence FROM actions ORDER BY sequence"
+            saved_actions = rows(alice.root / evidence_path, action_query)
+            outcomes = {
+                call_id: json.loads(record)["outcome"]
+                for run_id, call_id, record in saved_actions
+                if run_id == interrupted.run.run_id
+            }
+            assert outcomes == {"unconfirmed": "unknown", "not-started": "not_executed"}
+            archive = tmp_path / "alice-backup"
+            assert backup_bot(data, original.bot_id, archive) == original
+            migrated = restore_bot(tmp_path / "migrated", archive)
+            assert (migrated.bot_id, migrated.display_name) == (original.bot_id, original.display_name)
+            assert migrated.root == tmp_path / "migrated" / original.bot_id
+            assert load_bot(original.root) == original
+            assert (original.root / "framework/ctx.json").read_bytes() == (
+                migrated.root / "framework/ctx.json"
+            ).read_bytes()
+            assert all((migrated.root / path).read_bytes() == content for path, content in config.items())
+            assert rows(original.root / evidence_path, action_query) == saved_actions
+            assert rows(migrated.root / evidence_path, action_query) == saved_actions
+            assert not bob.stopped and len(chat.subscribers) == 1
+            assert bob.checkpoint() == bob_state and bob.control.state() == bob_plan
+            assert bob.memory.store.read("bob-private") == bob_memory
             chat.publish("m2", {"kind": "chat", "text": "Alice 停止期间的消息"})
             await until(lambda: [record.message_id for record in bob.records.read()] == ["m1", "m2"])
             await bob.advance()
@@ -637,13 +742,21 @@ def test_restart_preserves_bot_identity_cursor_plan_and_memory_while_peer_runs(t
             assert bob.checkpoint()["event_position"]["sequence"] == 2
             assert [record.message_id for record in bob.records.read()] == ["m1", "m2"]
 
-            restored = BotNode(alice.record, chat, tmp_path, clock=alice.clock, configure=False)
+            restored = BotNode(migrated, chat, tmp_path, clock=alice.clock, configure=False)
             restored.respond = alice_respond
             restored.choices.values = ["attend_events", "attend_events", "attend_events"]
             alice = await start(restored)
+            assert alice.host is not None
             assert load_bot(alice.root) == alice.record
-            assert alice.memory_rows() == [("main", "private", private)]
-            assert alice.control.state()["wakes"][0]["status"] == "scheduled"
+            assert alice.memory.store.read("private")["text"] == private
+            assert alice.memory.store.read("unconfirmed") == uncertain_memory
+            assert alice.control.state() == plan and alice.trace() == history
+            assert (
+                cast(dict, alice.host.ctx.get(MESSAGES, location={"instance_id": "main"}))["pending"]
+                == saved_context["pending"]
+            )
+            assert all(not model.requests for model in alice.models)
+            assert writes.count("unconfirmed") == 1 and "not-started" not in writes
             cp = alice.checkpoint()
             assert cp["position"]["sequence"] == 1 and cp["event_position"]["sequence"] == 1
             assert len(cp["receipts"]) == 1
@@ -653,6 +766,9 @@ def test_restart_preserves_bot_identity_cursor_plan_and_memory_while_peer_runs(t
             await until(lambda: len(alice.records.read()) == 2 and len(bob.records.read()) == 3)
             await alice.advance()
             await alice.wait_settled(2)
+            assert cast(dict, alice.host.ctx.get(MESSAGES, location={"instance_id": "main"}))["pending"] is None
+            assert alice.memory.store.read("unconfirmed") == uncertain_memory
+            assert writes.count("unconfirmed") == 1 and "not-started" not in writes
             await bob.advance()
             await bob.wait_settled(3)
             assert alice.checkpoint()["event_position"]["sequence"] == 2
@@ -671,7 +787,8 @@ def test_restart_preserves_bot_identity_cursor_plan_and_memory_while_peer_runs(t
             bob_restored.choices.values = ["attend_events", "attend_events"]
             bob = await start(bob_restored)
             assert load_bot(bob.root) == bob.record
-            assert bob.memory_rows() == []
+            assert bob.memory.store.read("bob-private") == bob_memory
+            assert bob.control.state() == bob_plan
             assert bob.checkpoint()["event_position"]["sequence"] == 3
             assert [record.message_id for record in bob.records.read()] == ["m1", "m2", "m3"]
 
@@ -684,12 +801,59 @@ def test_restart_preserves_bot_identity_cursor_plan_and_memory_while_peer_runs(t
             assert alice.checkpoint()["event_position"]["sequence"] == 4
             assert bob.checkpoint()["event_position"]["sequence"] == 4
             assert private not in bob.model_requests()
+            assert writes.count("private") == 1
+
+            await alice.advance(plan["wakes"][0]["due_at"] - alice.clock.now)
+            await until(
+                lambda: alice.control.state()["wakes"][0]["status"] == "submitted" and alice.runtime.current is None
+            )
+            assert writes.count("wake-once") == 1
+            submitted_plan = alice.control.state()
+            wake = submitted_plan["wakes"][0]
+            assert wake["due_at"] == plan["wakes"][0]["due_at"] and wake["writer"] == plan["wakes"][0]["writer"]
+            origin = next(entry for entry in alice.trace() if entry["id"] == history[0]["id"])
+            assert any(item.get("receipt") == wake["receipt"] for item in origin["wakes"])
+            assert any(
+                action["run_id"] == wake["receipt"]["run_id"]
+                and action["call_id"] == "wake-once"
+                and action["outcome"] == "completed"
+                for action in origin["actions"]
+            )
+            checkpoint, history = alice.checkpoint(), alice.trace()
+            saved_actions = rows(alice.root / evidence_path, action_query)
+            wake_evidence = next(
+                json.loads(record)
+                for run_id, call_id, record in saved_actions
+                if run_id == wake["receipt"]["run_id"] and call_id == "wake-once"
+            )
+            assert wake_evidence["outcome"] == "completed"
+            assert wake_evidence["result"]["value"] == alice.memory.store.read("wake-once")
+            await alice.stop()
+            restarted = BotNode(alice.record, chat, tmp_path, clock=alice.clock, configure=False)
+            restarted.respond = alice_respond
+            alice = await start(restarted)
+            assert load_bot(alice.root) == migrated
+            assert alice.checkpoint() == checkpoint and alice.trace() == history
+            assert alice.control.state() == submitted_plan
+            await alice.advance(100)
+            assert all(not model.requests for model in alice.models)
+            assert (await alice.runtime.submit("恢复后的新输入").run.wait()).status == "completed"
+            assert writes.count("wake-once") == writes.count("private") == writes.count("unconfirmed") == 1
+            assert "not-started" not in writes
+            assert rows(alice.root / evidence_path, action_query) == saved_actions
+            assert alice.memory.store.read("unconfirmed") == uncertain_memory
+            assert bob.control.state() == bob_plan
+            assert bob.memory.store.read("bob-private") == bob_memory
+            assert bob.checkpoint()["event_position"]["sequence"] == 4
+            assert all((alice.root / path).read_bytes() == content for path, content in config.items())
+            assert load_bot(original.root) == original
+            assert json.loads((original.root / "framework/ctx.json").read_text(encoding="utf-8")) == snapshot
         finally:
             for node in reversed(nodes):
                 await node.stop()
 
-        assert alice.memory_rows() == [("main", "private", private)]
-        assert bob.memory_rows() == []
+        assert {identity for _, identity, _ in alice.memory_rows()} == {"private", "unconfirmed", "wake-once"}
+        assert bob.memory_rows() == [("main", "bob-private", "Bob 私有")]
         assert alice.event_rows() == [("m1",), ("m3",), ("m4",), ("m5",)]
         assert bob.event_rows() == [("m1",), ("m2",), ("m3",), ("m5",)]
 

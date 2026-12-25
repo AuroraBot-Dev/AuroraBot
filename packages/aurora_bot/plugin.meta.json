@@ -168,7 +168,7 @@
       "components": {
         "operations": {
           "plugin": "runtime",
-          "inject": ["registry"],
+          "inject": ["registry", "storage"],
           "resources": ["operations"],
           "plugs": [],
           "slots": [],

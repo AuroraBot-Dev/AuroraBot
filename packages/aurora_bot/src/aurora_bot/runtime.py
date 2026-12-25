@@ -12,7 +12,9 @@ from aurora_core.ctx import StateKey
 from aurora_core.json_data import encode_json
 
 from .autonomy_trace import ActivationTrace, validate_trace
+from .bots import METADATA_FILE, load_bot
 from .operations import RunOperations
+from .ownership import bot_lock
 from .plugins.runtime._meta import (
     AGENTS,
     AUTONOMY_TRACE,
@@ -146,6 +148,14 @@ def validate_json(value):
     encode_json(value)
 
 
+def _operations(registry, storage):
+    root = storage.configuration_directory().parent
+    if (root / METADATA_FILE).exists():
+        record = load_bot(root)
+        storage.hold_until_close(("aurora_bot.ownership", record.bot_id), bot_lock(record.bot_id))
+    return registry.get(RUN_CONTROL).target
+
+
 def plugin():
     operations = RunOperations()
     return runtime_plugin(
@@ -159,7 +169,7 @@ def plugin():
         },
         components={
             "operations": ComponentFactory(
-                lambda registry: registry.get(RUN_CONTROL).target,
+                _operations,
                 lambda instance: InstanceExport(resources={"operations": instance}),
             ),
             "runtime": ComponentFactory.from_methods(

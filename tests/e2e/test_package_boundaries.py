@@ -31,6 +31,7 @@ assert not blocked.intersection(name.split('.')[0] for name in sys.modules)
     example = Path(__file__).resolve().parents[2] / "tests" / "fixtures" / "runtime_apps" / "control_flow" / "main.py"
     result = subprocess.run(
         [sys.executable, "-c", launcher, str(example), "--data-dir", str(tmp_path), "--delay", "0"],
+        cwd=Path(__file__).resolve().parents[2],
         capture_output=True,
         text=True,
         encoding="utf-8",
@@ -103,6 +104,7 @@ assert not blocked.intersection(name.split('.')[0] for name in sys.modules)
     for options in (["--guide", "保持计算进度"], ["--text", "无需行动"]):
         result = subprocess.run(
             [sys.executable, "-c", launcher, str(example), "--data-dir", str(tmp_path), *options],
+            cwd=Path(__file__).resolve().parents[2],
             capture_output=True,
             text=True,
             encoding="utf-8",
@@ -179,6 +181,7 @@ assert not any(name.split('.')[0] in {'aurora_cli', 'aurora_api'} for name in sy
     example = Path(__file__).resolve().parents[2] / "tests" / "fixtures" / "runtime_apps" / "default_bot" / "main.py"
     result = subprocess.run(
         [sys.executable, "-c", launcher, str(example), "--data-dir", str(tmp_path), "--text", "隔离验收"],
+        cwd=Path(__file__).resolve().parents[2],
         capture_output=True,
         text=True,
         encoding="utf-8",

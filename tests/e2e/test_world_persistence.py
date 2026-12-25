@@ -110,6 +110,7 @@ assert not blocked.intersection(name.split('.')[0] for name in sys.modules)
     for _ in range(2):
         result = subprocess.run(
             [sys.executable, "-c", launcher, str(fixture), str(tmp_path), *(["--configured"] if configured else [])],
+            cwd=Path(__file__).resolve().parents[2],
             capture_output=True,
             text=True,
             encoding="utf-8",

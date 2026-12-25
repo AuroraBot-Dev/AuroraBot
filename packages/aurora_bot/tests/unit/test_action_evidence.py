@@ -79,6 +79,23 @@ def test_result_is_durable_bounded_and_independent_of_notes(evidence):
         evidence.read("run", "one", 999999)
     assert failure.value.code == "action_invalid_offset"
 
+    identity = "long-" + "x" * 900
+    request = begin(evidence, call(identity))
+    evidence.finish(request, {"call_id": identity, "name": "send", "status": "completed", "value": "x" * 100000})
+    raw = encode_json(evidence._get("run", identity))
+    for remaining in (64, 1, 0):
+        offset = len(raw) - remaining
+        evidence.max_chars = 32000
+        complete = evidence.read("run", identity, offset)
+        assert complete["text"] == raw[offset:] and complete["next_offset"] is None
+        budget = len(encode_json(complete))
+        assert budget >= 1024
+        if remaining:
+            shorter = {**complete, "text": complete["text"][:-1], "next_offset": len(raw) - 1}
+            assert len(encode_json(shorter)) > budget
+        evidence.max_chars = budget
+        assert evidence.read("run", identity, offset) == complete
+
 
 def test_duplicate_reference_rejects_entire_batch_without_overwriting(evidence):
     begin(evidence)

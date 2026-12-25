@@ -274,9 +274,12 @@ class ActionEvidence:
                 "next_offset": end if end < total else None,
             }
 
+        complete = page(len(text))
+        if len(encode_json(complete)) <= self.max_chars:
+            return complete
         if len(encode_json(page(0))) > self.max_chars:
             raise ToolExecutionError("action_metadata_too_large", "调用身份超过读取预算，未截断身份")
-        length = _max_fitting_length(len(text), lambda n: len(encode_json(page(n))) <= self.max_chars)
+        length = _max_fitting_length(len(text) - 1, lambda n: len(encode_json(page(n))) <= self.max_chars)
         if length == 0 and offset < total:
             raise ToolExecutionError("action_budget_too_small", "读取预算无法容纳正文")
         return page(length)
