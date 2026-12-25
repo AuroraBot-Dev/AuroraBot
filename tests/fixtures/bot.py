@@ -35,6 +35,11 @@ def json_content(message: Message) -> dict:
     return json.loads(content)
 
 
+def observation(request):
+    """解析模型请求中第一条用户消息的 JSON 观察。"""
+    return json.loads(next(message["content"] for message in request["messages"] if message["role"] == "user"))
+
+
 def settings(*, tools=True):
     return {
         "instance_id": "main",
