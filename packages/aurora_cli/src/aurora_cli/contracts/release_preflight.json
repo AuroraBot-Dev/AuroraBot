@@ -1,0 +1,9 @@
+{
+  "help": "使用只读 gh API 检查远端标签 SHA 和已有 Release（含草稿），不执行发布",
+  "runtime": false,
+  "arguments": [
+    { "name": "tag", "option": true, "required": true },
+    { "name": "sha", "option": true, "required": true },
+    { "name": "repository", "option": true, "required": true }
+  ]
+}

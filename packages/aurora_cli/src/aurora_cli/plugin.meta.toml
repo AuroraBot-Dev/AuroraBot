@@ -50,11 +50,31 @@ id = "org.aurora.cli:registries/commands"
 [definitions.CMD_CHECK]
 id = "org.aurora.cli:commands/check"
 kind = "command"
-summary = "默认运行静态检查与快速边界测试；--full 运行完整测试，--coverage 统计完整覆盖率"
+summary = "默认运行静态检查与快速边界测试；--full 可按 --scope 选择 Python 或前端，--coverage 统计完整覆盖率"
 provider = "aurora_cli.commands.check"
 contract = "check"
 
 [definitions.CMD_CHECK.register_to]
+id = "org.aurora.cli:registries/commands"
+
+[definitions.CMD_CI_CLASSIFY]
+id = "org.aurora.cli:commands/ci/classify"
+kind = "command"
+summary = "按 Git 变更范围选择持续集成检查"
+provider = "aurora_cli.commands.ci"
+contract = "ci_classify"
+
+[definitions.CMD_CI_CLASSIFY.register_to]
+id = "org.aurora.cli:registries/commands"
+
+[definitions.CMD_CI_DOCS]
+id = "org.aurora.cli:commands/ci/docs"
+kind = "command"
+summary = "检查 Markdown 格式与仓库内链接"
+provider = "aurora_cli.commands.ci"
+contract = "ci_docs"
+
+[definitions.CMD_CI_DOCS.register_to]
 id = "org.aurora.cli:registries/commands"
 
 [definitions.CMD_CTX_GET]
@@ -167,6 +187,26 @@ contract = "donk_patch"
 [definitions.CMD_DONK_PATCH.register_to]
 id = "org.aurora.cli:registries/commands"
 
+[definitions.CMD_RELEASE_VALIDATE]
+id = "org.aurora.cli:commands/release/validate"
+kind = "command"
+summary = "核对发布标签、分支归属与工作区版本，生成发布正文"
+provider = "aurora_cli.commands.release"
+contract = "release_validate"
+
+[definitions.CMD_RELEASE_VALIDATE.register_to]
+id = "org.aurora.cli:registries/commands"
+
+[definitions.CMD_RELEASE_PREFLIGHT]
+id = "org.aurora.cli:commands/release/preflight"
+kind = "command"
+summary = "只读核对远端标签和现有 GitHub Release"
+provider = "aurora_cli.commands.release"
+contract = "release_preflight"
+
+[definitions.CMD_RELEASE_PREFLIGHT.register_to]
+id = "org.aurora.cli:registries/commands"
+
 [definitions.CMD_HELP]
 id = "org.aurora.cli:commands/help"
 kind = "command"
@@ -245,6 +285,14 @@ file = "contracts/about.json"
 format = "json"
 file = "contracts/check.json"
 
+[contracts.ci_classify]
+format = "json"
+file = "contracts/ci_classify.json"
+
+[contracts.ci_docs]
+format = "json"
+file = "contracts/ci_docs.json"
+
 [contracts.ctx_get]
 format = "json"
 file = "contracts/ctx_get.json"
@@ -288,6 +336,14 @@ file = "contracts/donk_minor.json"
 [contracts.donk_patch]
 format = "json"
 file = "contracts/donk_patch.json"
+
+[contracts.release_validate]
+format = "json"
+file = "contracts/release_validate.json"
+
+[contracts.release_preflight]
+format = "json"
+file = "contracts/release_preflight.json"
 
 [contracts.help]
 format = "json"

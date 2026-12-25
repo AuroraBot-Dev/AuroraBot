@@ -56,4 +56,21 @@ describe('工作区检查选项', () => {
     expect(() => planChecks({ 'unsafe-fixes': true })).toThrow('需要同时指定 --fix');
     expect(() => planChecks({ test: true, fix: true })).toThrow('需要启用 lint');
   });
+
+  it('后端使用完整 pytest，前端只附带跨端回归', () => {
+    const python = planChecks({ full: true, scope: 'python' });
+    const frontend = planChecks({ full: true, scope: 'frontend' });
+    const full = planChecks({ full: true });
+    expect(python.filter(({ tool }) => tool === 'uv')).toEqual(full.filter(({ tool }) => tool === 'uv'));
+    expect(python.some(({ args }) => args.includes('test:terminal'))).toBe(false);
+    expect(frontend.some(({ args }) => args.includes('test:terminal'))).toBe(true);
+    expect(frontend.find(({ args }) => args.includes('pytest'))?.args).toContain('tests/e2e/test_panel.py');
+    expect(frontend.some(({ tool }) => tool === 'uv')).toBe(false);
+  });
+
+  it('scope 只接受已声明范围，并且只能与 full 单独配套', () => {
+    expect(() => planChecks({ full: true, scope: 'other' })).toThrow(Error);
+    expect(() => planChecks({ scope: 'python' })).toThrow(Error);
+    expect(() => planChecks({ full: true, scope: 'frontend', coverage: true })).toThrow(Error);
+  });
 });
