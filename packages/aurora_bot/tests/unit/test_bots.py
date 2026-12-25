@@ -1,11 +1,14 @@
 """Bot 身份哈希、目录创建发现、改名回滚和旧数据迁移。"""
 
+import hashlib
+import json
+import os
 import tomllib
 from io import StringIO
 from pathlib import Path
 
 import pytest
-from aurora_bot import bots
+from aurora_bot import backup, bots
 from aurora_bot.bots import (
     bot_id_for,
     create_bot,
@@ -201,3 +204,123 @@ def test_migrate_keeps_other_bot_directories(tmp_path):
     assert bob.root.is_dir()
     assert (root / "config").exists() is False
     assert set(list_bots(root)) == {migrated, bob}
+
+
+_KEPT = ("config/foo.log.toml", "namespaces/ns-org.log.data/state.sqlite", "namespaces/log/evidence.json")
+_OMITTED = (
+    ".env",
+    "config/.env.local",
+    "config/production.env",
+    "config/debug.log.1",
+    "framework/run.lock",
+    "logs/run.txt",
+)
+
+
+@pytest.fixture
+def backup_case(tmp_path, bot_home):
+    alice = create_bot(tmp_path / "data", "Alice", preset="simple", output=StringIO())
+    for name in (*_KEPT, *_OMITTED):
+        path = alice.root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(name.encode())
+    for name in ("config/Z", "config/a/sub", "config/a-sub"):
+        (alice.root / name).mkdir(parents=True)
+    source = tmp_path / "backup"
+    assert backup.backup_bot(alice.root.parent, alice.bot_id, source) == alice
+    return alice, source, tmp_path / "restored"
+
+
+def test_backup_roundtrip_order_and_precise_exclusions(backup_case):
+    alice, source, target = backup_case
+    manifest = json.loads((source / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["directories"] == sorted(manifest["directories"])
+    assert set(_KEPT) <= manifest["files"].keys()
+    restored = backup.restore_bot(target, source)
+    assert load_bot(restored.root) == restored
+    assert restored.bot_id == alice.bot_id and restored.display_name == alice.display_name
+    for name, digest in manifest["files"].items():
+        content = (restored.root / name).read_bytes()
+        assert content == (alice.root / name).read_bytes() and hashlib.sha256(content).hexdigest() == digest
+    assert (restored.root / "config/a/sub").is_dir()
+    assert all(not (restored.root / name).exists() for name in _OMITTED)
+
+
+@pytest.mark.parametrize("damage", ["checksum", "escape"])
+def test_restore_rejects_corruption_before_writing(backup_case, damage):
+    alice, source, target = backup_case
+    if damage == "checksum":
+        (source / alice.bot_id / _KEPT[0]).write_bytes(b"corrupt")
+    else:
+        path = source / "manifest.json"
+        document = json.loads(path.read_text(encoding="utf-8"))
+        document["files"]["../../escaped"] = "0" * 64
+        path.write_text(json.dumps(document), encoding="utf-8")
+    with pytest.raises(ValueError):
+        backup.restore_bot(target, source)
+    assert not target.exists() and not (source.parent / "escaped").exists()
+    assert (alice.root / _KEPT[0]).read_bytes() == _KEPT[0].encode()
+
+
+def test_backup_restore_rejects_conflicts_and_nested_targets(backup_case):
+    alice, source, target = backup_case
+    with pytest.raises(FileExistsError):
+        backup.backup_bot(alice.root.parent, alice.bot_id, source)
+    with pytest.raises(FileExistsError):
+        backup.restore_bot(alice.root.parent, source)
+    with pytest.raises(ValueError):
+        backup.backup_bot(alice.root.parent, "../escape", target)
+    with pytest.raises(ValueError):
+        backup.backup_bot(alice.root.parent, alice.bot_id, alice.root / "backup")
+    with pytest.raises(ValueError):
+        backup.restore_bot(source / "nested", source)
+    other = create_bot(target, "aLiCe", preset="simple", output=StringIO())
+    with pytest.raises(ValueError):
+        backup.restore_bot(target, source)
+    assert list_bots(target) == (other,)
+
+
+@pytest.mark.parametrize("link_kind", ["hardlink", "symlink"])
+def test_backup_restore_rejects_links(backup_case, link_kind):
+    alice, source, target = backup_case
+    external = source.parent / "external"
+    external.write_bytes(b"private")
+    for tree in (alice.root, source / alice.bot_id):
+        link = tree / "config/link"
+        try:
+            os.link(external, link) if link_kind == "hardlink" else link.symlink_to(external)
+        except OSError:
+            pytest.skip("当前环境不允许创建链接")
+    with pytest.raises(ValueError):
+        backup.backup_bot(alice.root.parent, alice.bot_id, source.parent / "linked")
+    with pytest.raises(ValueError):
+        backup.restore_bot(target, source)
+    assert not target.exists() and external.read_bytes() == b"private"
+
+
+@pytest.mark.parametrize("operation", ["backup", "restore", "corrupt-copy"])
+def test_atomic_failure_preserves_existing_data_and_cleans_staging(backup_case, monkeypatch, operation):
+    alice, source, target = backup_case
+    publish = backup._publish
+    inodes = []
+
+    def race(staging, destination):
+        destination.mkdir()
+        inodes.append(destination.stat().st_ino)
+        publish(staging, destination)
+
+    monkeypatch.setattr(backup, "_publish", race)
+    if operation == "corrupt-copy":
+        monkeypatch.setattr(backup.shutil, "copyfile", lambda src, dst, **kwargs: dst.write_bytes(b"bad"))
+    with pytest.raises((OSError, ValueError)):
+        if operation == "restore":
+            backup.restore_bot(target, source)
+        else:
+            backup.backup_bot(alice.root.parent, alice.bot_id, target)
+    published = target / alice.bot_id if operation == "restore" else target
+    if operation == "corrupt-copy":
+        assert not published.exists()
+    else:
+        assert published.stat().st_ino == inodes[0] and list(published.iterdir()) == []
+    assert not list(source.parent.rglob(".bot-*-*"))
+    assert (source / alice.bot_id / _KEPT[0]).read_bytes() == (alice.root / _KEPT[0]).read_bytes()

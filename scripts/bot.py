@@ -38,7 +38,7 @@ READ_ONLY_KEYS = (
     WORLD_STATUS,
 )
 ORIGINS = ("http://127.0.0.1:5173", "http://localhost:5173")
-MANAGEMENT_COMMANDS = ("create", "list", "rename", "migrate")
+MANAGEMENT_COMMANDS = ("create", "list", "rename", "migrate", "backup", "restore")
 
 
 def _manage(argv: list[str]) -> int:
@@ -54,6 +54,11 @@ def _manage(argv: list[str]) -> int:
         parser.add_argument("name", help="新的显示名")
     elif command == "migrate":
         parser.add_argument("name", help="迁移后新 Bot 的显示名")
+    elif command == "backup":
+        parser.add_argument("bot_id", help="待离线备份 Bot 的稳定 ID")
+        parser.add_argument("destination", type=Path, help="备份目录")
+    elif command == "restore":
+        parser.add_argument("source", type=Path, help="待恢复的备份目录")
     args = parser.parse_args(rest)
     if command == "create":
         record = create_bot(args.data_dir, args.name, preset=args.preset)
@@ -64,9 +69,19 @@ def _manage(argv: list[str]) -> int:
     elif command == "rename":
         record = rename_bot(args.data_dir, args.bot_id, args.name)
         print(f"已改名为 {record.display_name}（{record.bot_id}）：{record.root}")
-    else:
+    elif command == "migrate":
         record = migrate_legacy_bot(args.data_dir, args.name)
         print(f"已迁移旧数据为 Bot {record.display_name}（{record.bot_id}）：{record.root}")
+    elif command == "backup":
+        from aurora_bot.backup import backup_bot
+
+        record = backup_bot(args.data_dir, args.bot_id, args.destination)
+        print(f"已备份 Bot {record.display_name}（{record.bot_id}）：{args.destination}")
+    else:
+        from aurora_bot.backup import restore_bot
+
+        record = restore_bot(args.data_dir, args.source)
+        print(f"已恢复 Bot {record.display_name}（{record.bot_id}）：{record.root}")
     return 0
 
 
@@ -78,7 +93,7 @@ async def run(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description=__doc__,
         allow_abbrev=False,
-        epilog="管理 Bot：scripts/bot.py create|list|rename|migrate --help",
+        epilog="管理 Bot：scripts/bot.py create|list|rename|migrate|backup|restore --help",
     )
     parser.add_argument("--data-dir", type=Path, default=ROOT / "data", help="数据根目录，默认项目根目录的 data")
     parser.add_argument("--bot", help="选择 data 目录下指定 bot_id 的 Bot")

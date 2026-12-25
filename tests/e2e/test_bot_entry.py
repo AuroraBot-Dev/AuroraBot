@@ -11,13 +11,59 @@ from io import StringIO
 import httpx
 import pytest
 import tomli_w
+from aurora_bot.bots import create_bot, load_bot
 from aurora_cli.commander import run_cli
+from aurora_host import Host, read_assembly
+from aurora_host.configuration import select_assembly
 from test_mcp_product import fake_plugin, seed, service
 
 from scripts import bot
 
 TOKEN = "test-root-product-token-1234567890"
 TOKEN_ENV = "AURORA_TEST_ROOT_TOKEN"
+
+
+def test_host_identity_lock_and_offline_cli_roundtrip(tmp_path, monkeypatch, bot_home):
+    record = create_bot(tmp_path / "data", "Alice", preset="simple", output=StringIO())
+    clone = create_bot(tmp_path / "other", "Alice", preset="simple", output=StringIO())
+    payload = record.root / "namespaces/example/record.bin"
+    payload.parent.mkdir(parents=True)
+    payload.write_bytes(b"offline-state")
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("离线管理命令不得启动宿主或读取环境文件")
+
+    monkeypatch.setattr(bot, "load_dotenv", forbidden)
+    archive = tmp_path / "backup"
+    backup_args = ["backup", record.bot_id, str(archive), "--data-dir", str(tmp_path / "data")]
+    host = Host.create(read_assembly(select_assembly(record.root)), (), record.root, workspace_root=bot.ROOT)
+    try:
+        with pytest.raises(RuntimeError):
+            Host.create(read_assembly(select_assembly(clone.root)), (), clone.root, workspace_root=bot.ROOT)
+        child = (
+            "import sys\n"
+            "from aurora_bot.ownership import bot_lock\n"
+            "try:\n"
+            "    with bot_lock(sys.argv[1]): pass\n"
+            "except RuntimeError:\n"
+            "    sys.exit(7)\n"
+        )
+        result = subprocess.run([sys.executable, "-c", child, record.bot_id], check=False, timeout=10)
+        assert result.returncode == 7
+        with pytest.raises(RuntimeError):
+            asyncio.run(bot.run(backup_args))
+        assert not archive.exists()
+    finally:
+        host.close()
+
+    monkeypatch.setattr(bot.Host, "create", forbidden)
+    restored_root = tmp_path / "restored"
+    assert asyncio.run(bot.run(backup_args)) == 0
+    assert asyncio.run(bot.run(["restore", str(archive), "--data-dir", str(restored_root)])) == 0
+    restored = load_bot(restored_root / record.bot_id)
+    assert restored.bot_id == record.bot_id
+    assert restored.display_name == record.display_name
+    assert (restored.root / payload.relative_to(record.root)).read_bytes() == b"offline-state"
 
 
 def test_help_does_not_load_environment_or_start_host(tmp_path):
