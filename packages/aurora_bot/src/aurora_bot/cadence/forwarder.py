@@ -160,6 +160,8 @@ class Cadence:
     async def prepare(self) -> None:
         config = cast(dict, CADENCE_CONFIG.parse(self.ctx.get(CONFIG_STATE)))
         self._decision_config = config.get("decision")
+        if self._decision_config is not None and (self._decision_client is None or self._decision_view is None):
+            raise ValueError("cadence 决策模式必须显式绑定 choice 和 view 资源")
         self._location = {"instance_id": self.owner}
         try:
             stored = self.ctx.get(CHECKPOINT, location=self._location)
