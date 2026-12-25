@@ -5,7 +5,7 @@ import sqlite3
 import time
 from copy import deepcopy
 from importlib.resources import files
-from typing import cast
+from typing import Literal, cast
 
 from aurora_config import ConfigSchema, ConfigSpec, ConfigTemplate
 from aurora_control import CallFrame, ExecutionRequest
@@ -46,6 +46,20 @@ _UNKNOWN = {
     "mcp_invalid_result",
     "mcp_input_required",
 }
+
+
+def tool_outcome(
+    result: ToolResult, *, started: bool | None = None
+) -> Literal["not_executed", "unknown", "completed", "failed"]:
+    """已知调用边界优先；缺少边界时按执行器错误判断未执行或待核实。"""
+    code = result.get("error", {}).get("code")
+    if started is False or (
+        started is None and code in ("not_executed", "unknown_tool", "invalid_arguments", "rejected")
+    ):
+        return "not_executed"
+    if code in _UNKNOWN or result["status"] == "cancelled":
+        return "unknown"
+    return "completed" if result["status"] == "completed" else "failed"
 
 
 class ActionEvidence:
@@ -156,14 +170,7 @@ class ActionEvidence:
 
     def finish(self, request: ExecutionRequest, result: ToolResult) -> None:
         record = self._get(request.run_id, result["call_id"])
-        code = result.get("error", {}).get("code")
-        if record["outcome"] == "not_executed":
-            outcome = "not_executed"
-        elif code in _UNKNOWN or result["status"] == "cancelled":
-            outcome = "unknown"
-        else:
-            outcome = "completed" if result["status"] == "completed" else "failed"
-        record.update(outcome=outcome, result=result)
+        record.update(outcome=tool_outcome(result, started=record["outcome"] != "not_executed"), result=result)
         self._save(record)
 
     def recent(self) -> list[dict]:

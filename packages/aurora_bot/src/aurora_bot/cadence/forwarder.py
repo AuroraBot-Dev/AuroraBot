@@ -19,12 +19,13 @@ from aurora_model.usage import usage_scope
 from aurora_world import ENVIRONMENT, RECORDS, CursorError, WorldRecords
 
 from .._timing import wait_for_change_or_timer
+from ..autonomy_trace import record_decision
 from ..context_view import BusinessContextView
 from ..plugins.cadence._meta import CLEAN, PREPARE, START, STOP
-from ..plugins.runtime._meta import AGENTS, MESSAGES, RUN, WORK
+from ..plugins.runtime._meta import AGENTS, AUTONOMY_TRACE, MESSAGES, RUN, WORK
 from ..self_control_state import SELF_CONTROL
 from .decision_state import CHOICES, initial_state
-from .inputs import decision_guidance, decision_request, guidance_references, model_guidance
+from .inputs import decision_guidance, decision_request, guidance_references, model_guidance, observation_material
 from .rhythm import CadenceRhythm
 from .state import CADENCE_CONFIG, CHECKPOINT, CONFIG_STATE, position, upgrade_checkpoint
 from .timing import CadenceTiming
@@ -75,6 +76,9 @@ class Cadence:
         self._rhythm: CadenceRhythm | None = None
         self._last_material: str | None = None
         self._last_evaluated_at = 0.0
+        self._trace_entry: dict | None = None
+        self._trace_handoff = False
+        self._trace_paused = False
 
     def bind(self, *, runtime, records, choice=None, view=None, control=None):
         self.runtime, self.records = runtime, records
@@ -87,6 +91,65 @@ class Cadence:
         state = {**self._state, **changes}
         self.ctx.set(CHECKPOINT, state, location=self._location)
         self._state = state
+
+    def _begin_trace(self, *, choice=None, references=(), omitted=0) -> None:
+        self._trace_handoff = False
+        self._trace_entry = {
+            "id": uuid4().hex,
+            "at": self._timing.now(),
+            "choice": choice,
+            "disposition": "pending",
+            "references": list(references),
+            "omitted": omitted,
+        }
+
+    def _trace(self, disposition: str, **changes: object) -> None:
+        """旁路记录不参与调度，失败不改变既有交接状态。"""
+        if self._trace_entry is None:
+            return
+        self._trace_entry = {**self._trace_entry, **changes, "disposition": disposition}
+        record_decision(self.ctx, self.owner, self._trace_entry)
+
+    def _trace_pause(self) -> None:
+        if not self._trace_paused:
+            self._begin_trace()
+            self._trace("paused")
+            self._trace_entry = None
+            self._trace_paused = True
+
+    def _trace_interrupted(self) -> None:
+        """取消不覆盖已明确的处置，只有自动引导暂停才记 paused。"""
+        if self._trace_entry is not None and self._trace_entry["disposition"] == "pending":
+            self._trace("uncertain" if self._trace_handoff else "paused" if self._paused() else "failed")
+
+    def _recover_trace(self) -> None:
+        """核对已有待定记录；接纳回执优先，不重放或补造观察历史。"""
+        try:
+            trace = self.ctx.get(AUTONOMY_TRACE, location=self._location)
+        except KeyError:
+            return
+        for entry in cast(dict, trace)["entries"]:
+            if entry["disposition"] != "pending":
+                continue
+
+            def matches(saved, entry=entry):
+                if saved is None:
+                    return False
+                if self._state["version"] == 4:
+                    return entry["id"] == saved["decision"]["id"]
+                message = saved.get("message", saved)
+                return entry["choice"] == "forward" and any(
+                    reference.get("source_id") == message["source_id"]
+                    and all(reference.get(key) == value for key, value in message["position"].items())
+                    for reference in entry["references"]
+                )
+
+            receipt = next((item for item in reversed(self._state["receipts"]) if matches(item)), None)
+            disposition = "submitted" if receipt else "uncertain" if matches(self._state["pending"]) else "failed"
+            recovered = {key: entry[key] for key in ("id", "at", "choice", "references", "omitted")}
+            if receipt is not None:
+                recovered["receipt"] = {key: receipt[key] for key in ("guidance_id", "sequence", "run_id")}
+            record_decision(self.ctx, self.owner, {**recovered, "disposition": disposition})
 
     def _pause(self, error: str) -> None:
         self.stop_accepting()
@@ -123,6 +186,7 @@ class Cadence:
             self._save()
             if stored is not None:
                 logger.info("cadence 消费状态已升级至版本 %s，保留历史游标和回执", self._state["version"])
+        self._recover_trace()
         if self._state["pending"] is not None:
             self._pause("TransferUncertain")
 
@@ -147,6 +211,8 @@ class Cadence:
         self._changed.set()
 
     def _context_changed(self, change: StateChange) -> None:
+        if change.address.key == AUTONOMY_TRACE:
+            return
         if change.existed and change.action == "set" and change.value == change.previous:
             return
         feedback = change.address.key in (CHECKPOINT, AGENTS, MESSAGES, RUN, WORK) or self.runtime.current is not None
@@ -179,7 +245,12 @@ class Cadence:
             while self._accepting:
                 await self._changed.wait()
                 self._changed.clear()
+                if self._paused():
+                    self._trace_pause()
                 while self._accepting and not self._paused():
+                    self._trace_paused = False
+                    self._trace_entry = None
+                    self._trace_handoff = False
                     batch = self.records.read(after=position(self._state["position"]), limit=1)
                     observations = self.records.observations() if not batch else ()
                     fresh = [
@@ -203,11 +274,27 @@ class Cadence:
                         "message_id": record.message_id,
                         "payload": record.payload,
                     }
+                    self._begin_trace(
+                        choice="forward",
+                        references=[
+                            {
+                                "kind": "world_event" if kind == "event" else "world_environment",
+                                **{key: value for key, value in anchor.items() if value is not None},
+                                "source_id": record.source_id,
+                                **({"message_id": record.message_id} if record.message_id else {}),
+                                "abridged": False,
+                            }
+                        ],
+                    )
                     guidance = model_guidance(record.payload, (record,))
                     self._save(pending=message)
+                    self._trace("pending")
                     try:
+                        self._trace_handoff = True
                         receipt = self.runtime.submit(guidance)
                     except AgentBusyError:
+                        self._trace_handoff = False
+                        self._trace("busy")
                         self._save(pending=None)
                         current = self.runtime.current
                         if current is None:
@@ -217,6 +304,7 @@ class Cadence:
                         await asyncio.sleep(0)
                         continue
                     except Exception:  # noqa: BLE001 - 提交可能已写入 inbox，禁止自动重放。
+                        self._trace("uncertain")
                         self._pause("TransferUncertain")
                         return
                     self._save(
@@ -236,12 +324,31 @@ class Cadence:
                             },
                         ],
                     )
+                    self._trace(
+                        "submitted",
+                        receipt={
+                            "guidance_id": receipt.guidance_id,
+                            "sequence": receipt.sequence,
+                            "run_id": receipt.run.run_id,
+                        },
+                    )
+                    self._trace_entry = None
+                    self._trace_handoff = False
                     await asyncio.sleep(0)
+                if self._accepting and self._paused():
+                    self._trace_pause()
         except asyncio.CancelledError:
+            self._trace_interrupted()
             return
         except CursorError:
+            if self._trace_entry is None:
+                self._begin_trace()
+            self._trace("failed")
             self._pause("CursorInvalid")
         except Exception:  # noqa: BLE001 - 保留 pending 与游标，状态写入失败继续向宿主报告。
+            if self._trace_entry is None:
+                self._begin_trace()
+            self._trace("uncertain" if self._trace_handoff else "failed")
             self._pause("TransferUncertain" if self._state.get("pending") is not None else "ForwarderFailed")
 
     def _new_environment(self, source_id: str, anchor: dict) -> bool:
@@ -298,20 +405,27 @@ class Cadence:
             while self._accepting:
                 self._changed.clear()
                 if self._paused():
+                    self._trace_pause()
                     await self._changed.wait()
                     continue
+                self._trace_paused = False
                 delay = self._rhythm.deadline - self._timing.monotonic()
                 if delay > 0:
                     await wait_for_change_or_timer(self._changed, self._timing.sleep(delay))
                     continue
                 self._rhythm.begin(self._timing.monotonic())
                 await self._evaluate()
+                self._trace_entry = None
+                self._trace_handoff = False
                 self._rhythm.finish(self._timing.monotonic())
         except asyncio.CancelledError:
+            self._trace_interrupted()
             return
         except CursorError:
+            self._trace("failed")
             self._pause("CursorInvalid")
         except Exception:  # noqa: BLE001 - 不记录供应商正文或凭证，故障不会降级成引导。
+            self._trace("uncertain" if self._trace_handoff else "failed")
             self._pause("TransferUncertain" if self._state.get("pending") is not None else "DecisionFailed")
 
     def _decision_material(self, identity: str) -> dict:
@@ -329,11 +443,13 @@ class Cadence:
 
     async def _evaluate(self) -> None:
         assert self._decision_config is not None and self._decision_client is not None
+        self._begin_trace()
         config = self._decision_config
         anchor = position(self._state["position"])
         if anchor is not None:
             self.records.read(after=anchor, limit=1)
-        identity = uuid4().hex
+        assert self._trace_entry is not None
+        identity = self._trace_entry["id"]
         observed_at = self._timing.now()
         business = self._decision_material(identity)
         events = business["events"]["records"]
@@ -360,12 +476,18 @@ class Cadence:
         )
         if len(encode_json(request)) > config["max_chars"]:
             raise ValueError("cadence 决策请求超出完整字符预算")
+        references, omitted = observation_material(business)
+        self._trace("pending", references=references, omitted=omitted)
         with usage_scope("cadence", decision_id=identity):
             async with asyncio.timeout(config["timeout_seconds"]):
                 choice = await self._decision_client.choose(request)
         if choice not in CHOICES:
             raise ValueError("决策模型返回未声明的选项")
+        if self._trace_entry is not None:
+            self._trace_entry["choice"] = choice
         if not self._accepting or self._paused():
+            self._trace_interrupted()
+            self._trace_paused = self._paused()
             return
 
         self._last_material = material
@@ -374,11 +496,13 @@ class Cadence:
         decision = {"id": identity, "at": evaluated_at, "choice": choice, "disposition": "observed"}
         self._save(position=observed, observation=decision)
         if choice == "observe":
+            self._trace("observed")
             return
         if (choice == "attend_events" and not events and not environment) or (
             choice == "review_work" and not business["notes"]["records"]
         ):
             self._save(observation={**decision, "disposition": "no_material"})
+            self._trace("no_material")
             return
 
         guidance = decision_guidance(business, decision_id=identity, choice=choice, observed_at=observed_at)
@@ -403,9 +527,13 @@ class Cadence:
                 "environment_positions": environment_positions,
             },
         )
+        self._trace("pending")
         try:
+            self._trace_handoff = True
             receipt = self.runtime.submit(model_input)
         except AgentBusyError:
+            self._trace_handoff = False
+            self._trace("busy")
             self._last_material = None
             self._save(pending=None, observation={**decision, "disposition": "busy"})
             return
@@ -425,6 +553,15 @@ class Cadence:
             environment_positions=environment_positions,
             last_guided_at=evaluated_at,
             receipts=[*self._state["receipts"][-63:], entry],
+        )
+
+        self._trace(
+            "submitted",
+            receipt={
+                "guidance_id": receipt.guidance_id,
+                "sequence": receipt.sequence,
+                "run_id": receipt.run.run_id,
+            },
         )
 
     def _material_key(self, business: dict, *, busy: bool) -> str:

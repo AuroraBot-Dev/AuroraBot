@@ -28,4 +28,10 @@ world 持有来源和事件归档，业务视图提供近期有界材料。caden
 
 主动决策与计划唤醒都可注入计时函数。每次调用 `sleep(delay)` 应返回独立的可等待对象，可以是协程或 `Future`。状态变化会打断等待，调度方会取消并收回尚未结束的计时器。
 
+### 自主行为轨迹
+
+`org.aurora.bot:state/autonomy_trace` 以 `location.instance_id` 区分 Agent，近期至多 64 条随所属 Bot 的 ctx 业务快照保留。只记录实际观察的事件、环境和笔记引用及省略、决定与投递结果，不收正文或模型推理。主动沉默仅指 `choice = "observe"` 且 `disposition = "observed"`；忙碌、暂停和失败不计入，原样转发单独记录。
+
+工具关联以实际接纳的引导和 `run_id` 为边界，保留多输入共享运行的事实，不推断单一因果。计划登记、到期唤醒和后续动作分别关联；成功 `memory_write` 才记录记忆 ID / 版本，没有写入不自动造长期记忆。轨迹不替代工具证据或记忆存储，恢复也不重试外部动作。查询与隔离验收见 [Bot 自主行为](bot.md#自主行为)。
+
 用户可见行为见[上下文与运行](../../apps/docsite/guide/context.md)和[长期记忆](../../apps/docsite/guide/memory.md)。具体配置值由相应模板与组件契约维护。

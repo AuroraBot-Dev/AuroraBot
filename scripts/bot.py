@@ -12,7 +12,7 @@ from aurora_bot.bots import create_bot, list_bots, migrate_legacy_bot, rename_bo
 from aurora_bot.cadence.state import CHECKPOINT
 from aurora_bot.conversation import CONVERSATION
 from aurora_bot.preset import PRESETS, initialize
-from aurora_bot.runtime import AGENTS, MESSAGES, RUN, WORK
+from aurora_bot.runtime import AGENTS, AUTONOMY_TRACE, MESSAGES, RUN, WORK
 from aurora_cli.commander import run_cli
 from aurora_config import CONFIGURATION
 from aurora_host import Host, read_assembly
@@ -26,6 +26,7 @@ from dotenv import load_dotenv
 ROOT = Path(__file__).resolve().parents[1]
 READ_ONLY_KEYS = (
     AGENTS,
+    AUTONOMY_TRACE,
     MESSAGES,
     RUN,
     WORK,
