@@ -2,17 +2,17 @@
   "schema_version": 2,
   "distribution": {
     "name": "aurora-tools",
-    "version": "0.8.0",
+    "version": "0.9.0",
     "description": "Aurora tool contracts, definitions and execution",
     "requires-python": ">=3.12",
     "dependencies": [
-      "aurora-core>=0.8.0,<0.9.0",
-      "aurora-control>=0.8.0,<0.9.0",
+      "aurora-core>=0.9.0,<0.10.0",
+      "aurora-control>=0.9.0,<0.10.0",
       "jsonschema>=4.26.0",
       "referencing>=0.37.0"
     ],
     "optional-dependencies": {
-      "config": ["aurora-config>=0.8.0,<0.9.0"]
+      "config": ["aurora-config>=0.9.0,<0.10.0"]
     },
     "entry-points": {
       "aurora.plugins": {

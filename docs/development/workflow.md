@@ -60,9 +60,9 @@ catalog 读取已安装发行包的静态目录，不导入插件或创建资源
 
 日常开发从 `nightly` 切出短期分支，验证后合并回 `nightly`；阶段性集成按 `nightly → dev → main` 推进。仓库保留同名历史 `nightly` 标签，命令中需要明确分支时使用 `refs/heads/nightly`，例如 `git switch -c feat/<功能名> refs/heads/nightly`。
 
-发布准备从 `main` 切出 `release/<目标版本>`，隔离该版本的验收与必要修复。分支名不等于已发布版本；不得借发布准备夹带下一周期功能。发布修复应合回 `main` 并同步至 `dev`、`nightly`。当前 Release 工作流仍要求标签提交属于 `main`，因此发布前需将相应发布准备合入 `main`；仅创建 release 分支不会启用从该分支直接发布。
+发布准备使用 `release/<目标版本>`，隔离该版本的验收与必要修复：预发布（alpha/beta/rc）从 `dev` 切出并合回 `dev`，稳定版从 `main` 切出并合回 `main`。在对应的 `dev` / `main` 分支打标签并手动运行 Release，不从 release 分支直接发布。分支名不等于已发布版本，不得借发布准备夹带下一周期功能；修复按需同步至后续集成分支。
 
-新架构继续使用 `0.x`。不同次版本之间可能调整公共接口。`release/v0.8.0` 承载 0.8.0 系列的发布准备。预发布标签如 `v0.8.0-alpha.1` 使用基础版本 `0.8.0` 校验工作区，GitHub Release 标记为预发布。wheel 和 CLI 显示基础版本，保存构建产物时请按完整标签分目录，复现问题时记录完整标签及提交。
+新架构继续使用 `0.x`。不同次版本之间可能调整公共接口。以 `release/v0.9.0-alpha.1` 为例，预发布标签 `v0.9.0-alpha.1` 使用基础版本 `0.9.0` 校验工作区，GitHub Release 标记为预发布。wheel 和 CLI 显示基础版本，保存构建产物时请按完整标签分目录，复现问题时记录完整标签及提交。
 
 ## 工作区版本
 
@@ -70,14 +70,14 @@ catalog 读取已安装发行包的静态目录，不导入插件或创建资源
 
 ```powershell
 uv run --locked aurora donk show
-uv run --locked aurora donk bump 0.8.0
+uv run --locked aurora donk bump 0.9.0
 uv run --locked aurora donk verify
 ```
 
 目标使用 `X.Y.Z`，不含标签前缀。也可以用 `donk patch`、`donk minor` 或 `donk major` 递增对应部分。版本不一致时先按 `show` 的输出核对各包。命令不会提交、创建标签或发布。
 
 - 根安装包、uv 工作区成员、前端根项目和 `apps/`、`packages/` 下的 `@aurorabot/*` 共用版本。外部工具链保留各自版本。
-- 内部运行依赖包含可选功能，最低版本为本次版本，上界为下一个次版本。例如 `0.8.0` 使用 `>=0.8.0,<0.9.0`。同一系列的补丁须保持向后兼容。构建和开发使用的 `aurora-meta-build` 精确匹配工作区版本。
+- 内部运行依赖包含可选功能，最低版本为本次版本，上界为下一个次版本。例如 `0.9.0` 使用 `>=0.9.0,<0.10.0`。同一系列的补丁须保持向后兼容。构建和开发使用的 `aurora-meta-build` 精确匹配工作区版本。
 - 命令从清单重新生成受影响的 `plugin.meta.json`，使用工作区 Prettier 格式化，再执行 `uv lock`。写入、格式化或锁定失败时恢复原文件。前端内部依赖保留 `workspace:*`，通过 `pnpm install --frozen-lockfile` 验证现有锁文件。
 - `donk verify` 核对各包版本、内部依赖范围、插件产物与 `uv.lock`。更新后还需按上文执行完整检查、构建 wheel 并在独立环境验收。
 
@@ -87,6 +87,20 @@ GitHub 的 `CI` 工作流对 `nightly`、`dev`、`main` 和 `release/**` 的 pus
 
 `apps/docsite` 使用 VitePress 2.x，独立维护使用指南；`docs/` 维护架构、决策和开发参考。根目录执行 `pnpm --filter @aurorabot/docsite dev` 启动文档站，`pnpm --filter @aurorabot/docsite build` 构建静态产物到 `apps/docsite/.vitepress/dist`。独立 `Docs` 工作流在相关 PR 中验证构建，合入 `main` 后自动发布到 GitHub Pages；支持从 `main` 手动重新发布，未绑定自定义域名。部署路径、环境设置与维护说明见[维护文档站](docsite.md)。
 
-维护者发布时先在单独的版本 PR 中同步工作区包版本，然后为已合入 `main` 的提交创建尚未使用的 `vX.Y.Z` 或 `vX.Y.Z-alpha/beta/rc.N` 标签。在 Actions 中从 `main` 手动运行 `Release` 并填写该标签。流程验证标签存在、主线归属及全部 Python 包版本，复用 CI 验证标签指向的确定提交，通过后创建附带 wheel 的 GitHub Release；不上传 PyPI，不自动创建或移动标签，不覆盖现有 Release。
+维护者先在版本 PR 中同步工作区基础版本与发布摘要，合回对应通道后创建尚未使用的标签：
+
+- `vX.Y.Z-alpha.N`、`vX.Y.Z-beta.N`、`vX.Y.Z-rc.N`：标签提交须属于 `dev` 的历史，在 Actions 中选择 `dev` 手动运行 `Release`。
+- `vX.Y.Z`：标签提交须属于 `main` 的历史，在 Actions 中选择 `main` 手动运行 `Release`。
+- 数字不允许前导零（单独的 `0` 除外）。错分支、从标签或 release 分支触发、格式错误、缺失标签均明确失败，不静默跳过。归属以触发时 `GITHUB_SHA` 固定的分支快照判断，不随执行期间分支前进改变。
+
+流程从标签解析固定 commit SHA，读取该提交的根 `pyproject.toml` 与 `tool.uv.workspace.members` 全部成员（包括构建工具，支持成员模式及 exclude），核对基础版本 `X.Y.Z`；不会执行标签中的说明或校验脚本。复用 CI 的 `ref` 输入验证同一 SHA，并使用该轮 CI 的 wheel。发布前通过远端确切的 `refs/tags/<tag>` 对象逐层解析附注标签，确认最终 commit 仍是该 SHA；已有 Release（包括草稿）一律拒绝覆盖。只创建附带 wheel 的 GitHub Release，不上传 PyPI，不自动创建或移动标签。检查与创建之间不能原子锁定远端引用，维护者应同时保护发布标签、禁止并行手动改写或创建 Release。
+
+### Release 说明格式
+
+说明全文来自标签提交上的 `CHANGELOG/releases/<完整标签>.md`，例如 `CHANGELOG/releases/v0.9.0-alpha.1.md`，须与版本准备一起合入。工作流直接使用该文件生成正文。
+
+- 可以有独立一行 `**待发布**` 作为仓库状态；上传正文时仅移除此行。其他正文保留，不截取标题或摘要；缺失、移除状态后为空，或仍含“待发布 / 待补 / 待填写 / 待完善 / TODO / TBD / FIXME”占位内容时拒绝发布。
+- 文档引用使用 Markdown 行内链接：`[条目](../entries/文件.md)`、`[指南](../../docs/文件.md#锚点)`。相对路径按摘要文件所在目录解析，转换为 GitHub `blob/<固定 SHA>/...` 的绝对链接；仓库根路径、纯 `#锚点`、尖括号包裹的目标及双引号标题也支持。既有绝对链接保留，代码块与行内代码不作链接转换。
+- 使用上述行内格式，不使用引用式链接或 HTML 链接；路径中的空格应百分号编码。普通目标支持一层括号，复杂目标请编码括号。摘要中的命令、代码和 shell 特殊字符只作为文本传给 `--notes-file`，不会被执行。
 
 历史标签和 Release 保持原样。`archive/pre-next` 保存历史接入前的旧主线，`archive/next/*` 原样保存 AuroraBot-next 的各分支引用，未合并分支的保留不表示其功能被并入 `main`。历史接入 PR 必须选择 merge commit，不能 squash 或 rebase。

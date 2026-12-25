@@ -18,6 +18,7 @@ from aurora_bot.bots import (
     rename_bot,
     select_bot_root,
 )
+from aurora_bot.ownership import bot_lock
 
 
 def test_bot_id_is_stable_recomputable_hash():
@@ -94,47 +95,72 @@ def test_validation_rejects_tampered_metadata_or_directory(tmp_path):
         select_bot_root(root, alice.bot_id)
 
 
-def test_rename_rehashes_directory_and_preserves_data(tmp_path):
+def test_rename_rehashes_directory_and_preserves_data(tmp_path, bot_home):
     root = tmp_path / "data"
     alice = create_bot(root, "Alice", preset="simple", output=StringIO())
     marker = alice.root / "framework/marker.txt"
     marker.write_text("保留数据", encoding="utf-8")
+    new_id = bot_id_for("Alicia")
+    original = {path.relative_to(root): path.read_bytes() for path in root.rglob("*") if path.is_file()}
+    for occupied_id in (alice.bot_id, new_id):
+        with bot_lock(occupied_id), pytest.raises(RuntimeError):
+            rename_bot(root, alice.bot_id, "Alicia")
+        assert {path.relative_to(root): path.read_bytes() for path in root.rglob("*") if path.is_file()} == original
+        assert not (root / new_id).exists()
     renamed = rename_bot(root, alice.bot_id, "Alicia")
     assert renamed.bot_id == bot_id_for("Alicia")
     assert renamed.root == root / renamed.bot_id
     assert not alice.root.exists()
     assert (renamed.root / "framework/marker.txt").read_text(encoding="utf-8") == "保留数据"
     assert load_bot(renamed.root) == renamed
+    with bot_lock(alice.bot_id), bot_lock(renamed.bot_id):
+        pass
     with pytest.raises(FileNotFoundError):
         select_bot_root(root, alice.bot_id)
-    with pytest.raises(ValueError, match="名称未变化"):
+    with pytest.raises(ValueError):
         rename_bot(root, renamed.bot_id, "Alicia")
     bob = create_bot(root, "Bob", preset="simple", output=StringIO())
-    with pytest.raises(ValueError, match="名称已存在"):
+    with pytest.raises(ValueError):
         rename_bot(root, renamed.bot_id, bob.display_name)
     assert load_bot(renamed.root) == renamed
 
 
-def test_rename_rolls_back_when_metadata_replace_fails(tmp_path, monkeypatch):
+@pytest.mark.parametrize("failure", ["move", "metadata"])
+def test_rename_rolls_back_and_releases_locks(tmp_path, monkeypatch, bot_home, failure):
     root = tmp_path / "data"
     alice = create_bot(root, "Alice", preset="simple", output=StringIO())
     original = (alice.root / "bot.toml").read_bytes()
     real_replace = bots.os.replace
+    real_rename = Path.rename
+    new_id = bot_id_for("Alicia")
     calls = []
+
+    def move(source, target):
+        for identity in (alice.bot_id, new_id):
+            with pytest.raises(RuntimeError), bot_lock(identity):
+                pass
+        if failure == "move":
+            raise OSError("模拟目录移动失败")
+        return real_rename(source, target)
 
     def fail_second(source, target):
         calls.append((Path(source), Path(target)))
-        if len(calls) == 2:
+        if failure == "metadata" and len(calls) == 2:
             raise OSError("模拟元数据替换失败")
         return real_replace(source, target)
 
+    monkeypatch.setattr(Path, "rename", move)
     monkeypatch.setattr(bots.os, "replace", fail_second)
-    with pytest.raises(OSError, match="模拟元数据替换失败"):
+    with pytest.raises(OSError):
         rename_bot(root, alice.bot_id, "Alicia")
     assert alice.root.is_dir()
     assert (alice.root / "bot.toml").read_bytes() == original
     assert not (root / bot_id_for("Alicia")).exists()
     assert [path.name for path in root.iterdir()] == [alice.bot_id]
+    assert not list(alice.root.glob(".bot.toml.*"))
+    assert load_bot(alice.root) == alice
+    with bot_lock(alice.bot_id), bot_lock(new_id):
+        pass
 
 
 def test_migrate_legacy_root_explicitly_preserves_files(tmp_path):

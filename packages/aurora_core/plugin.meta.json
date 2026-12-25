@@ -2,7 +2,7 @@
   "schema_version": 2,
   "distribution": {
     "name": "aurora-core",
-    "version": "0.8.0",
+    "version": "0.9.0",
     "description": "AuroraBot microkernel",
     "requires-python": ">=3.12",
     "dependencies": []
