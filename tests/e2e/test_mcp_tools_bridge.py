@@ -45,6 +45,7 @@ assert not blocked.intersection(name.split('.')[0] for name in sys.modules)
             *(["--bot"] if with_bot else []),
             *(["--automatic"] if automatic else []),
         ],
+        cwd=Path(__file__).resolve().parents[2],
         capture_output=True,
         text=True,
         encoding="utf-8",

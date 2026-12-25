@@ -63,6 +63,7 @@ async def workshop(root, initial=None):
         "serve",
         "--port",
         "0",
+        cwd=Path(__file__).resolve().parents[2],
         env={**os.environ, "PYTHONIOENCODING": "utf-8", "NO_COLOR": "1", "COLUMNS": "180"},
         stdout=asyncio.subprocess.DEVNULL,
         stderr=asyncio.subprocess.PIPE,

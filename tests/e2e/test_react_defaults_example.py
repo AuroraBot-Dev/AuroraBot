@@ -47,6 +47,7 @@ source["main"]()
 """
     result = subprocess.run(
         [sys.executable, "-c", launcher, str(APPLICATION), str(tmp_path)],
+        cwd=Path(__file__).resolve().parents[2],
         check=False,
         capture_output=True,
         text=True,
