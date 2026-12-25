@@ -3,7 +3,7 @@
 - 日期：2026-12-25
 - 贡献者：Churk_Ben
 - 来源：[PR #129](https://github.com/AuroraBot-Dev/AuroraBot/pull/129) 回顾
-- 关联 PR：待创建
+- 关联 PR：[#130](https://github.com/AuroraBot-Dev/AuroraBot/pull/130)
 
 ## 行为变化
 
