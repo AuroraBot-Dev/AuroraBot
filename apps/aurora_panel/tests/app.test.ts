@@ -1,3 +1,4 @@
+import type { JsonValue } from '@aurorabot/client';
 import type { Pinia } from 'pinia';
 
 import type { App as VueApp } from 'vue';
@@ -106,6 +107,135 @@ describe('浏览器工作台页面交互', () => {
     await vi.advanceTimersByTimeAsync(3000);
     vi.useRealTimers();
     vi.unstubAllGlobals();
+  });
+
+  it('自主行为按目标隔离，筛选主动沉默并展示有界的关联结果', async () => {
+    const client = await connect();
+    const store = useWorkbenchStore(pinia);
+    await router.push('/autonomy');
+    await settle();
+    await nextTick();
+    expect(document.querySelector('[data-testid="autonomy-unavailable"]')).not.toBeNull();
+    const base = {
+      at: 1000,
+      choice: 'observe',
+      disposition: 'observed',
+      references: [{ kind: 'world_event', source_id: 'group', message_id: 'message-a', record_id: 'record-a' }],
+      omitted: 0,
+      admissions: [],
+      wakes: [],
+      actions: [],
+    };
+    const trace = (owner: string, entries: JsonValue[]) => ({
+      id: 'org.aurora.bot:state/autonomy_trace',
+      location: { instance_id: owner },
+      value: { entries },
+    });
+    client.emit(
+      trace('main', [
+        { ...base, id: 'silent' },
+        { ...base, id: 'paused', disposition: 'paused' },
+        {
+          ...base,
+          id: 'waiting',
+          choice: 'attend_events',
+          disposition: 'submitted',
+          receipt: { guidance_id: 'guide-waiting', sequence: 4, run_id: 'run-waiting' },
+        },
+
+        {
+          ...base,
+          id: 'acted',
+          choice: 'attend_events',
+          disposition: 'submitted',
+          receipt: { guidance_id: 'guide-shared', sequence: 2, run_id: 'run-before-cancel' },
+          admissions: [{ guidance_id: 'guide-shared', sequence: 2, run_id: 'run-trace', shared: true }],
+          wakes: [
+            {
+              wake_id: 'wake-trace',
+              revision: 1,
+              due_at: 1200,
+              status: 'submitted',
+              run_id: 'run-trace',
+              call_id: 'schedule',
+              receipt: { guidance_id: 'guide-wake', sequence: 3, run_id: 'run-wake' },
+            },
+          ],
+          actions: [
+            {
+              run_id: 'run-trace',
+              turn_id: 'turn-trace',
+              call_id: 'write',
+              name: 'memory_write',
+              outcome: 'completed',
+              memory: { memory_id: 'memory-trace', revision: 'revision-trace' },
+            },
+          ],
+        },
+      ]),
+    );
+    client.emit(trace('other', [{ ...base, id: 'other-only' }]));
+    await nextTick();
+    expect([...document.querySelectorAll<HTMLElement>('[data-trace-id]')].map((node) => node.dataset.traceId)).toEqual([
+      'acted',
+      'waiting',
+      'paused',
+      'silent',
+    ]);
+    element<HTMLButtonElement>('[data-trace-id="waiting"]').click();
+    await nextTick();
+    expect(element('[data-testid="autonomy-admission-count"]').textContent?.trim()).toBe('0');
+    expect(document.querySelector('[data-testid="autonomy-not-admitted"]')).not.toBeNull();
+    element<HTMLButtonElement>('[data-trace-id="acted"]').click();
+    await nextTick();
+    const detail = element('[data-testid="autonomy-detail"]');
+    expect(element('[data-testid="autonomy-admission-count"]').textContent?.trim()).toBe('1');
+    expect(element('[data-testid="autonomy-wake-admission-count"]').textContent?.trim()).toBe('0');
+    expect(document.querySelector('[data-testid="autonomy-not-admitted"]')).toBeNull();
+    expect(element('[data-testid="autonomy-overview"]').textContent).toContain('memory-trace');
+    expect([...detail.querySelectorAll('details')].every((node) => !node.open)).toBe(true);
+    for (const id of [
+      'record-a',
+      'run-before-cancel',
+      'guide-shared',
+      'wake-trace',
+      'run-wake',
+      'memory-trace',
+      'revision-trace',
+    ])
+      expect(detail.textContent).toContain(id);
+    input('input[aria-label="查找自主行为"]', 'missing-record');
+    await nextTick();
+    expect(document.querySelectorAll('[data-trace-id]')).toHaveLength(0);
+    expect(document.querySelector('[data-testid="autonomy-detail"]')).toBeNull();
+    input('input[aria-label="查找自主行为"]', 'message-a');
+    element<HTMLInputElement>('[data-testid="autonomy-silence"]').click();
+    await nextTick();
+    expect([...document.querySelectorAll<HTMLElement>('[data-trace-id]')].map((node) => node.dataset.traceId)).toEqual([
+      'silent',
+    ]);
+    element<HTMLButtonElement>('[data-trace-id="silent"]').click();
+    await nextTick();
+    store.select('other');
+    await nextTick();
+    expect(document.querySelector('[data-testid="autonomy-detail"]')).toBeNull();
+    expect(element<HTMLInputElement>('input[aria-label="查找自主行为"]').value).toBe('');
+    expect(element<HTMLInputElement>('[data-testid="autonomy-silence"]').checked).toBe(false);
+    expect([...document.querySelectorAll<HTMLElement>('[data-trace-id]')].map((node) => node.dataset.traceId)).toEqual([
+      'other-only',
+    ]);
+    await store.connect('http://localhost:10271', () => 'test-panel-runtime-token-1234567890');
+    await nextTick();
+    expect(document.querySelector('[data-testid="autonomy-unavailable"]')).not.toBeNull();
+    expect(document.querySelectorAll('[data-trace-id]')).toHaveLength(0);
+    store.switchBot('http://localhost:10270');
+    await nextTick();
+    expect(document.querySelector('[data-testid="autonomy-detail"]')).toBeNull();
+    client.observer?.({ type: 'status', status: { state: 'reconnecting' } });
+    await nextTick();
+    expect(document.querySelector('[data-testid="autonomy-disconnected"]')).not.toBeNull();
+    expect(document.querySelectorAll('[data-trace-id]')).toHaveLength(0);
+    expect(client.sent).toHaveLength(0);
   });
 
   it('连接后清空令牌且不写入浏览器存储，页面卸载释放连接', async () => {

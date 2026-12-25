@@ -3,7 +3,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { RouterView, useRoute, useRouter } from 'vue-router';
 
 import { KunButton, KunTab } from '@kungal/ui-vue';
-import { Braces, MessagesSquare, Moon, PanelLeft, RefreshCw, Search, Sun } from '@lucide/vue';
+import { Braces, Clock, MessagesSquare, Moon, PanelLeft, RefreshCw, Search, Sun } from '@lucide/vue';
 
 import SettingsDialog from '../components/settings/SettingsDialog.vue';
 import WorkspaceSidebar from '../components/WorkspaceSidebar.vue';
@@ -20,6 +20,7 @@ const folded = ref(false);
 const hidden = computed(() => (prefs.narrow ? !drawer.value : folded.value));
 const tabs = [
   { value: 'conversation', textValue: '交流', iconView: MessagesSquare },
+  { value: 'autonomy', textValue: '自主行为', iconView: Clock },
   { value: 'state', textValue: '公开状态', iconView: Braces },
 ];
 function toggleSidebar() {
@@ -70,7 +71,7 @@ onUnmounted(() => window.removeEventListener('keydown', shortcuts));
         >
           <template #tab="{ item }">
             <span :data-testid="`nav-${item.value}`" class="tabtext flex items-center gap-2 font-medium">
-              <component :is="item.iconView" :size="16" />
+              <component v-if="item.value !== 'autonomy' || !prefs.narrow" :is="item.iconView" :size="16" />
               {{ item.textValue }}
             </span>
           </template>
