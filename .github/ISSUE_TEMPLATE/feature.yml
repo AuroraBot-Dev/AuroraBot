@@ -43,9 +43,9 @@ body:
       options:
         - Agent runtime / Agents
         - Core / Control / Persistence
-        - Adapter / Model
+        - Model
         - CLI / TUI / Panel / API
-        - Adapter / MCP / World
+        - MCP / World
         - Configuration / Plugins
         - Documentation / Landing Page
         - 其他 / Other

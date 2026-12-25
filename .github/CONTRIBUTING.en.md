@@ -32,7 +32,7 @@ Initialization creates missing onboarding assistant files in the separate `build
 
 ### 2. Fill in the required configuration
 
-Set `provider`, `model`, and any required `base_url` in `build/onboarding/config/org.aurora.adapter/model/profiles.toml`. Set `AURORA_MODEL_API_KEY` in the root `.env`; `credential` contains only the environment variable name.
+Set `provider`, `model`, and any required `base_url` in `build/onboarding/config/org.aurora.model/profiles.toml`. Set `AURORA_MODEL_API_KEY` in the root `.env`; `credential` contains only the environment variable name.
 
 ### 3. Start from the terminal
 
@@ -56,7 +56,7 @@ While contributing code, hold the boundaries that keep AuroraBot reliable:
 
 - The model decides, the runtime executes: assistant may only reply or request tools; real external effects run only through the Tool contract, and plain model text is not an effect.
 - Each agent instance has one AgentRuntime owner; conversations, cadence and scheduled wakeups submit guidance to that same owner.
-- Execution dependencies follow `bot → agent → control → core`; `aurora_adapter` connects models and MCP, and `aurora_config` declares configuration. CLI, API and interfaces reuse backend execution semantics.
+- Execution dependencies follow `bot → agent → tools → control → core`; `aurora_model` and `aurora_mcp` provide model and MCP integration, respectively, and `aurora_config` declares configuration. CLI, API and interfaces reuse backend execution semantics.
 - Structural configuration stays in TOML; keys keep coming only from environment variables.
 - `aurora_logging` configures shared logging, obtained through `logging.getLogger(__name__)`; never record full prompts, model replies, or sensitive payloads.
 

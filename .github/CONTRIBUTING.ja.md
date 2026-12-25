@@ -32,7 +32,7 @@ uv run --locked python examples/onboarding/main.py --init
 
 ### 2. 必要な設定を記入
 
-`build/onboarding/config/org.aurora.adapter/model/profiles.toml` に `provider`、`model`、必要に応じて `base_url` を設定します。ルートの `.env` に `AURORA_MODEL_API_KEY` を設定し、`credential` には環境変数名だけを記入します。
+`build/onboarding/config/org.aurora.model/profiles.toml` に `provider`、`model`、必要に応じて `base_url` を設定します。ルートの `.env` に `AURORA_MODEL_API_KEY` を設定し、`credential` には環境変数名だけを記入します。
 
 ### 3. ターミナルから起動
 
@@ -56,7 +56,7 @@ uv run --locked python examples/onboarding/main.py --text "環境を確認し、
 
 - モデルが判断し、runtime が実行します。assistant は応答するか tool を要求するだけです。実際の外部 effect は Tool contract を通してのみ実行され、通常の model text は effect ではありません。
 - 各 agent インスタンスは一つの AgentRuntime が管理し、会話、cadence、予定された起床は同じ所有者へガイダンスを送ります。
-- 実行系の依存方向は `bot → agent → control → core` です。`aurora_adapter` がモデルと MCP を接続し、`aurora_config` が設定を宣言します。CLI、API、画面はバックエンドの実行契約を再利用します。
+- 実行系の依存方向は `bot → agent → tools → control → core` です。モデルとの連携は `aurora_model`、MCP との連携は `aurora_mcp` がそれぞれ担い、`aurora_config` が設定を宣言します。CLI、API、画面はバックエンドの実行契約を再利用します。
 - 構造設定は引き続き TOML を使い、キーは環境変数だけから読み取ります。
 - 共有ログは `aurora_logging` で設定し、`logging.getLogger(__name__)` 経由で取得します。完全な prompt、モデル応答、機密 payload は記録しません。
 

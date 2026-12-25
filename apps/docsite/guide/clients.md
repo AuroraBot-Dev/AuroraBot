@@ -65,4 +65,4 @@ uv run --locked python examples/onboarding/main.py --token-env AURORA_API_TOKEN 
 
 上翻阅读时暂停跟随输出，点击「回到最新」恢复。公开状态默认展示当前实例与全局状态，勾选「显示所有实例」可跨实例查看。按 ID 或位置筛选，聚焦列表后用 ↑↓ 切换地址，列表与详情可分别滚动。
 
-单独安装命令行包时，本地命令使用 `aurora-cli`；`serve` 和 `--connect` 需要 `aurora-cli[api]`。项目统一安装已包含 API 依赖。
+安装 `aurora-cli` 后，使用 `aurora` 命令。单独安装命令行包时，如需使用 `serve` 或 `--connect`，请安装 `aurora-cli[api]`。项目统一安装已包含 API 依赖。

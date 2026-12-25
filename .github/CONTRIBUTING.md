@@ -33,7 +33,7 @@ uv run --locked python examples/onboarding/main.py --init
 
 ### 2. 填写必要配置
 
-在 `build/onboarding/config/org.aurora.adapter/model/profiles.toml` 中填写模型的 `provider`、`model` 和必要的 `base_url`；在根目录 `.env` 中设置 `AURORA_MODEL_API_KEY`，`credential` 只填环境变量名。
+在 `build/onboarding/config/org.aurora.model/profiles.toml` 中填写模型的 `provider`、`model` 和必要的 `base_url`；在根目录 `.env` 中设置 `AURORA_MODEL_API_KEY`，`credential` 只填环境变量名。
 
 ### 3. 从终端启动
 
@@ -57,7 +57,7 @@ uv run --locked python examples/onboarding/main.py --text "请检查我的环境
 
 - 模型决定、运行时执行：assistant 只能回复或请求工具，真实外部效果只由 Tool 契约执行，普通模型文本不是效果；
 - 每个 agent 实例由一个 AgentRuntime 调度，用户交流、cadence 与计划唤醒向同一所有者提交引导；
-- 执行依赖方向为 `bot → agent → control → core`，模型与 MCP 由 `aurora_adapter` 接入，配置由 `aurora_config` 声明；CLI、API 和界面复用后端执行语义；
+- 执行依赖方向为 `bot → agent → tools → control → core`，模型与 MCP 分别由 `aurora_model` 和 `aurora_mcp` 接入，配置由 `aurora_config` 声明；CLI、API 和界面复用后端执行语义；
 - 结构配置使用 TOML，密钥只来自环境变量；
 - 日志由 `aurora_logging` 统一配置，通过 `logging.getLogger(__name__)` 获取，不记录完整提示词、模型回复或敏感载荷。
 
