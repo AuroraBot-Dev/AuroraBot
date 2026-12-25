@@ -15,11 +15,7 @@ from aurora_world.configuration import plugin as configuration_plugin
 from aurora_world.records import plugin as records_plugin
 from aurora_world.sources import plugin as world_plugin
 
-from tests.fixtures.bot import COMPONENT, TOOL, seed, setup
-
-
-def view(request):
-    return json.loads(next(message["content"] for message in request["messages"] if message["role"] == "user"))
+from tests.fixtures.bot import COMPONENT, TOOL, observation, seed, setup
 
 
 @pytest.mark.parametrize("streaming", [False, True])
@@ -64,10 +60,10 @@ def test_tool_changes_refresh_view_without_persisting_snapshots_and_restore(tmp_
             assert run is not None and (await run.wait()).status == "completed"
             first, second = host.clients[0].requests
             assert first["messages"][0] == {"role": "system", "content": "保持稳定的规则"}
-            assert view(first)["events"]["records"][0]["record_id"] == initial.record_id
-            assert json.loads(view(first)["environment"]["records"][-1]["text"]) == {"temperature": 18}
-            assert view(second)["events"]["records"][-1]["text"] == "检查完成"
-            assert json.loads(view(second)["environment"]["records"][-1]["text"]) == {"temperature": 20}
+            assert observation(first)["events"]["records"][0]["record_id"] == initial.record_id
+            assert json.loads(observation(first)["environment"]["records"][-1]["text"]) == {"temperature": 18}
+            assert observation(second)["events"]["records"][-1]["text"] == "检查完成"
+            assert json.loads(observation(second)["environment"]["records"][-1]["text"]) == {"temperature": 20}
             assert [message["role"] for message in second["messages"]] == [
                 "system",
                 "user",
@@ -94,7 +90,7 @@ def test_tool_changes_refresh_view_without_persisting_snapshots_and_restore(tmp_
             assert host.ctx.get(MESSAGES, location={"instance_id": "main"}) == history
             assert (await host.bot.runtime.submit("继续查看").run.wait()).status == "completed"
             request = host.clients[0].requests[0]
-            assert view(request)["events"]["records"][-1]["text"] == "检查完成"
+            assert observation(request)["events"]["records"][-1]["text"] == "检查完成"
             assert len([message for message in request["messages"] if message["role"] == "user"]) == 3
         finally:
             await host.stop()

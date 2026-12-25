@@ -5,6 +5,7 @@ import { FilePenLine } from '@lucide/vue';
 
 import { useWorkspace } from '../shared/workspace';
 import FileEditor from './FileEditor.vue';
+import { fileTitle } from './files';
 
 const props = defineProps<{ name: string }>();
 const w = useWorkspace();
@@ -14,8 +15,7 @@ const open = ref(false);
 <template>
   <template v-if="file">
     <button class="file-button" :disabled="!file.exists" :title="file.path" @click="open = true">
-      <FilePenLine />{{ file.exists ? '编辑' : '缺少'
-      }}{{ file.ui.fields.system_prompt ? '系统提示词' : file.ui.title }}
+      <FilePenLine />{{ file.exists ? '编辑' : '缺少' }}{{ fileTitle(file) }}
       <small>{{ file.template ? '发行模板' : w.file === 'onboarding' ? '示例文件' : '项目文件' }}</small>
     </button>
     <Teleport to="body"><FileEditor v-if="open" :name="name" :file="file" @close="open = false" /></Teleport>

@@ -10,6 +10,7 @@ from aurora_core.json_data import encode_json
 from aurora_tools.execution import ToolSpec
 from aurora_world import ENVIRONMENT, RECORDS, WorldRecords
 
+from ._budget_search import _max_fitting_length
 from .action_evidence import ActionEvidence
 from .event_archive import READ_EVENT_DEFINITION, BoundTool, EventArchive, create_reader
 from .plugins.world_view._meta import (
@@ -43,15 +44,13 @@ def _fit(item: dict, budget: int) -> dict | None:
     candidate = {**item, "text": "", "abridged": True}
     if len(encode_json(candidate)) > budget:
         return None
-    low, high = 0, min(len(text), budget)
-    while low < high:
-        middle = (low + high + 1) // 2
-        candidate["text"] = text[:middle]
-        if len(encode_json(candidate)) <= budget:
-            low = middle
-        else:
-            high = middle - 1
-    return {**candidate, "text": text[:low]}
+
+    def fits(length: int) -> bool:
+        candidate["text"] = text[:length]
+        return len(encode_json(candidate)) <= budget
+
+    length = _max_fitting_length(min(len(text), budget), fits)
+    return {**candidate, "text": text[:length]}
 
 
 class BusinessContextView:

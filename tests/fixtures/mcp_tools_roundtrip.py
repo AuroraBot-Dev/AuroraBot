@@ -16,7 +16,7 @@ from aurora_core.bootstrap import bootstrap
 from aurora_core.ctx import StateKey, install_context
 from aurora_core.discovery import load_plugins, register_plugins
 from aurora_core.hooks import HookConnections
-from aurora_core.lifecycle import Lifecycle, install_lifecycle_slots
+from aurora_core.lifecycle import CLEAN, CONFIG, PREPARE, STOP, Lifecycle, install_lifecycle_slots
 from aurora_core.persistence import ContextPersistence
 from aurora_core.registry import RegistryEntry
 from aurora_core.storage import StorageService
@@ -26,45 +26,12 @@ from aurora_mcp.tools import MCPTools
 from aurora_tools.execution import ToolExecutor, ToolSpec
 from mcp.server import MCPServer
 
+if __package__ is None:
+    from lifecycle_graph import configuration_component, wire
+else:
+    from tests.fixtures.lifecycle_graph import configuration_component, wire
+
 STATE = Id("dev.mcp:state/work")
-
-
-from aurora_core.declarations import plug_id
-from aurora_core.lifecycle import CLEAN, CONFIG, PREPARE, START, STOP, LifecycleComponent
-
-
-def wire(hooks, identity, bindings, *, depends_on=(), stop_accepting=None):
-    for phase, method in bindings:
-        hooks.connect(phase, plug_id(method), slot_instance=identity, handler_instance=identity, target=method)
-    return LifecycleComponent(identity, depends_on=depends_on, stop_accepting=stop_accepting)
-
-
-def configured_world(ctx, hooks, records, *, depends_on=(), clients=None):
-    from aurora_world.configuration import _SourceConfiguration
-    from aurora_world.sources import WorldSources
-
-    sources = WorldSources(ctx, records)
-    configuration = _SourceConfiguration(ctx)
-    resources = {}
-    if clients is not None:
-        from aurora_mcp.world import WORLD_SOURCE
-
-        resources = {str(WORLD_SOURCE): {"ctx": ctx, "clients": clients}}
-        depends_on = (*depends_on, clients.instance_id)
-    configuration.bind(sources=sources, source_resources=resources)
-    return wire(
-        hooks,
-        "aurora_world/sources",
-        (
-            (CONFIG, configuration.configure),
-            (PREPARE, sources.prepare),
-            (START, sources.start),
-            (STOP, sources.stop),
-            (CLEAN, sources.clean),
-        ),
-        depends_on=("aurora_config", *depends_on),
-        stop_accepting=sources.stop_accepting,
-    )
 
 
 def echo_service(record) -> MCPServer:
@@ -80,18 +47,6 @@ def echo_service(record) -> MCPServer:
         return {"text": text}
 
     return service
-
-
-def configuration_component(registry, ctx, hooks, storage):
-    from aurora_config._meta import LOAD
-    from aurora_config.service import ConfigurationService
-    from aurora_core.lifecycle import CONFIG, LifecycleComponent
-
-    service = ConfigurationService(registry, ctx, storage)
-    hooks.connect(
-        CONFIG, LOAD, slot_instance="aurora_config", handler_instance="aurora_config", target=service.configure
-    )
-    return LifecycleComponent("aurora_config", stop_accepting=service.close)
 
 
 async def run(

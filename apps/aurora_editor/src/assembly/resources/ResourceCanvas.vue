@@ -63,7 +63,7 @@ function detach() {
   if (!e?.targetHandle || e.data?.member !== undefined) return;
   w.edit({ kind: 'bind', name: e.target, role: e.targetHandle, value: null });
   selected.value = '';
-  w.dock = w.problems.length > 0 ? 'problems' : 'changes';
+  w.selectDraftDock();
 }
 function remove(event: KeyboardEvent) {
   if (

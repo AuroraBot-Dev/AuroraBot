@@ -3,11 +3,11 @@
 import asyncio
 
 import pytest
+from _ctx_api_helpers import PRIVATE, PUBLIC, make_host
 from aiohttp import ClientSession, WSServerHandshakeError
 from aurora_api.access import AccessPolicy, token_from_env
 from aurora_api.client import CtxClient, RemoteError
 from aurora_api.server import serve
-from test_ctx_api import PRIVATE, PUBLIC, make_host
 
 TOKEN = "test-browser-access-token-1234567890"
 ORIGIN = "http://localhost:5173"
@@ -141,8 +141,9 @@ def test_websocket_authenticates_before_subscription_and_reconnects():
                     ctx.set(PUBLIC, "Python 认证")
                     assert (await anext(events))["value"] == "Python 认证"
             async with CtxClient(url) as native:
-                with pytest.raises(RemoteError, match="unauthorized"):
+                with pytest.raises(RemoteError) as error:
                     await native.request("list")
+                assert error.value.code == "unauthorized"
         assert not active
         ctx.close()
 
