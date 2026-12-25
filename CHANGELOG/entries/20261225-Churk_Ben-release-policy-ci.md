@@ -2,7 +2,7 @@
 
 - 日期：2026-12-25
 - 贡献者：Churk_Ben
-- 关联 PR：[发布规则与 CI #134](https://github.com/AuroraBot-Dev/AuroraBot/pull/134)
+- 关联 PR：[发布规则与 CI #134](https://github.com/AuroraBot-Dev/AuroraBot/pull/134)、[一次性同步 #135](https://github.com/AuroraBot-Dev/AuroraBot/pull/135)
 
 ## 行为变化
 
@@ -24,3 +24,4 @@
 - 临时 Git 仓库回归覆盖 PR 与 push 差异、改名、缺失基线、说明链接、标签归属、包版本和固定快照正文；模拟 GitHub API 验证附注标签、标签变动及已有草稿。检查规划回归验证两个范围保留各自任务以及前端所需的跨端回归。
 - `pnpm exec uv run --locked aurora check --full --scope frontend` 通过（148 项 Vitest、6 项原生终端、7 项跨端回归），`--scope python` 通过（1299 项 pytest）。
 - Windows、Python 3.12、已安装依赖，临时目录与 uv 缓存同盘。`uv run --locked aurora check` 墙钟 12.31 秒，`uv run --locked aurora check --full` 59.93 秒，均通过（1299 项 pytest、39 条警告，148 项 Vitest、6 项原生终端）。
+- [规则 PR 的 CI](https://github.com/AuroraBot-Dev/AuroraBot/actions/runs/51778779728) 和[同步 PR 的 CI](https://github.com/AuroraBot-Dev/AuroraBot/actions/runs/51779246219) 均选择全量，两版 Python、前端、wheel 构建和独立安装通过。一次性集成提交 `edd0dc01` 的双亲为 `2a2936a3` 与 `f435d492`，文件树与后者一致。
