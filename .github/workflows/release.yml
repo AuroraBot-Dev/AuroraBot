@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 已存在且与包版本一致的标签（如 v0.8.0 或 v0.8.0-alpha.1）
+        description: 已存在的标签（dev 预发布如 v0.9.0-alpha.1，main 稳定版如 v0.9.0）
         required: true
         type: string
 
@@ -17,47 +17,102 @@ concurrency:
 
 jobs:
   validate:
-    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     outputs:
       sha: ${{ steps.tag.outputs.sha }}
       prerelease: ${{ steps.tag.outputs.prerelease }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - name: 验证标签、主线归属与工作区版本
+      - name: 验证发布通道、标签、工作区版本与说明
         id: tag
         env:
           RELEASE_TAG: ${{ inputs.tag }}
         run: |
           python3 - <<'PY'
+          import fnmatch
           import os
+          import posixpath
           import re
           import subprocess
           import tomllib
           from pathlib import Path
+          from urllib.parse import quote, urlsplit
 
           tag = os.environ['RELEASE_TAG']
-          match = re.fullmatch(r'v(\d+\.\d+\.\d+)(?:-(alpha|beta|rc)\.\d+)?', tag)
+          number = r'(?:0|[1-9][0-9]*)'
+          match = re.fullmatch(rf'v({number}\.{number}\.{number})(?:-(alpha|beta|rc)\.{number})?', tag)
           if match is None:
               raise SystemExit('标签格式必须为 vX.Y.Z 或 vX.Y.Z-alpha/beta/rc.N')
+          branch = 'dev' if match[2] else 'main'
+          if os.environ['GITHUB_REF'] != f'refs/heads/{branch}':
+              raise SystemExit(f'{tag} 必须从 {branch} 分支手动运行 Release')
           sha = subprocess.check_output(['git', 'rev-parse', f'refs/tags/{tag}^{{commit}}'], text=True).strip()
-          subprocess.run(['git', 'merge-base', '--is-ancestor', sha, 'origin/main'], check=True)
-          paths = ['pyproject.toml', 'tooling/aurora_meta_build/pyproject.toml'] + [
-              f'packages/{name}/pyproject.toml'
-              for name in ('aurora_core', 'aurora_config', 'aurora_host', 'aurora_control', 'aurora_agent',
-                           'aurora_tools', 'aurora_memory', 'aurora_model', 'aurora_mcp', 'aurora_bot', 'aurora_cli', 'aurora_api',
-                           'aurora_logging', 'aurora_world')
-          ]
+          subprocess.run(['git', 'merge-base', '--is-ancestor', sha, os.environ['GITHUB_SHA']], check=True)
+
+          def read(path):
+              return subprocess.check_output(['git', 'show', f'{sha}:{path}'], text=True)
+
+          root = tomllib.loads(read('pyproject.toml'))
+          workspace = root['tool']['uv']['workspace']
+          projects = subprocess.check_output(['git', 'ls-tree', '-r', '--name-only', sha], text=True).splitlines()
+          paths = {'pyproject.toml'}
+          for member in workspace['members']:
+              matches = {
+                  path for path in projects
+                  if path.endswith('/pyproject.toml') and fnmatch.fnmatchcase(posixpath.dirname(path), member)
+                  and not any(fnmatch.fnmatchcase(posixpath.dirname(path), excluded)
+                              for excluded in workspace.get('exclude', []))
+              }
+              if not matches:
+                  raise SystemExit(f'工作区成员未找到项目：{member}')
+              paths.update(matches)
           for path in paths:
-              content = subprocess.check_output(['git', 'show', f'{sha}:{path}'], text=True)
-              if tomllib.loads(content)['project']['version'] != match[1]:
+              if tomllib.loads(read(path))['project']['version'] != match[1]:
                   raise SystemExit(f'{path} 版本与标签不一致')
+
+          notes_path = f'CHANGELOG/releases/{tag}.md'
+          notes = read(notes_path)
+          notes = re.sub(r'(?m)^[ \t]*\*\*待发布\*\*[ \t]*\r?$\n?', '', notes)
+          if not notes.strip() or re.search(r'待发布|待补|待填写|待完善|\b(?:TODO|TBD|FIXME)\b', notes, re.I):
+              raise SystemExit('发布说明为空或仍包含待补内容')
+          base = f'{os.environ["GITHUB_SERVER_URL"]}/{os.environ["GITHUB_REPOSITORY"]}/blob/{sha}/'
+
+          def link(match):
+              target = match['target']
+              if urlsplit(target).scheme or target.startswith('//'):
+                  return match[0]
+              path, separator, fragment = target.partition('#')
+              if not path:
+                  path = notes_path
+              elif path.startswith('/'):
+                  path = posixpath.normpath(path.lstrip('/'))
+              else:
+                  path = posixpath.normpath(posixpath.join(posixpath.dirname(notes_path), path))
+              if path.startswith('../'):
+                  raise SystemExit('发布说明链接超出仓库根目录')
+              return match['prefix'] + base + quote(path, safe='/%?=&') + separator + fragment + match['suffix']
+
+          # 正文使用行内链接；代码块和行内代码保持原样，不解释为链接或命令。
+          pattern = re.compile(
+              r'(?P<code>```[\s\S]*?```|~~~[\s\S]*?~~~|`+[^`\n]*`+)'
+              r'|(?P<prefix>!?\[[^\]\n]*\]\(\s*<?)'
+              r'(?P<target>(?:[^\s()<>]|\([^()\n]*\))+)'
+              r'(?P<suffix>>?(?:\s+"[^"\n]*")?\s*\))'
+          )
+          notes = pattern.sub(lambda match: match[0] if match['code'] else link(match), notes)
+          Path('release-notes.md').write_text(notes, encoding='utf-8')
           with Path(os.environ['GITHUB_OUTPUT']).open('a') as output:
               output.write(f'sha={sha}\nprerelease={str(match[2] is not None).lower()}\n')
           PY
+      - uses: actions/upload-artifact@v6
+        with:
+          name: aurorabot-release-notes
+          path: release-notes.md
+          if-no-files-found: error
 
   verify:
     needs: validate
@@ -71,10 +126,13 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: aurorabot-wheels
           path: wheels
+      - uses: actions/download-artifact@v7
+        with:
+          name: aurorabot-release-notes
       - name: 创建带 wheel 的 GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -83,10 +141,26 @@ jobs:
           RELEASE_SHA: ${{ needs.validate.outputs.sha }}
           PRERELEASE: ${{ needs.validate.outputs.prerelease }}
         run: |
-          current_sha=$(gh api "repos/$GH_REPO/commits/$RELEASE_TAG" --jq .sha)
+          set -euo pipefail
+          test -s release-notes.md
+          existing=$(gh api --paginate --slurp "repos/$GH_REPO/releases?per_page=100" |
+            jq --arg tag "$RELEASE_TAG" '[.[][] | select(.tag_name == $tag)] | length')
+          if [ "$existing" != 0 ]; then
+            echo '该标签已有 Release（含草稿），拒绝覆盖' >&2
+            exit 1
+          fi
+          object=$(gh api "repos/$GH_REPO/git/ref/tags/$RELEASE_TAG")
+          object_type=$(jq -r .object.type <<< "$object")
+          current_sha=$(jq -r .object.sha <<< "$object")
+          while [ "$object_type" = tag ]; do
+            object=$(gh api "repos/$GH_REPO/git/tags/$current_sha")
+            object_type=$(jq -r .object.type <<< "$object")
+            current_sha=$(jq -r .object.sha <<< "$object")
+          done
+          test "$object_type" = commit
           test "$current_sha" = "$RELEASE_SHA"
           flags=()
           if [ "$PRERELEASE" = true ]; then
             flags+=(--prerelease)
           fi
-          gh release create "$RELEASE_TAG" wheels/*.whl --verify-tag --generate-notes "${flags[@]}"
+          gh release create "$RELEASE_TAG" wheels/*.whl --verify-tag --title "$RELEASE_TAG" --notes-file release-notes.md "${flags[@]}"
